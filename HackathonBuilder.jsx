@@ -61,7 +61,7 @@ const hkLlmPicks = () => {
     name: p.model, q: p.question.replace(' (candidate)', ''), lcoe: p.lcoe, co2: p.co2 / 1000, passed: p.passed, rebuilt: true,
     design: `${p.doublets} doublet${p.doublets > 1 ? 's' : ''} at ${hkFmt(p.depth)} m · ${p.boiler} MW boiler`,
   }));
-  const own = [['hydrogen', 'Gemini 4 Hydrogen', 916]]
+  const own = [] // every pick is now rebuilt on our basis; a model's own-run pick could be listed here
     .filter(([k]) => HACK_DATA.agents[k])
     .map(([k, name, id]) => {
       const p = HACK_DATA.agents[k].pts.find(q => q[6] === id);
@@ -226,7 +226,7 @@ const HkBuilder = () => {
             <span className="hk-key hk-key--star">our pick</span>
             <span className="hk-key hk-key--opt">cheapest plant in the screen</span>
             <span className="hk-key hk-key--llm">an LLM’s pick, rebuilt on our basis</span>
-            <span className="hk-key hk-key--llmown">an LLM’s pick from its own run</span>
+
           </div>
           <figcaption>
             The grey cloud is the 720-plant screen. Most LLM picks sit below it on cost: they also tune boiler size, return temperatures and pumps, which the screen holds fixed,
@@ -255,7 +255,7 @@ const HkLlmVsScreen = () => {
   const y = hkScale(30, 46, H - B, T);
   return (
     <HkSection id="vsscreen" kicker="05c · The agents against the screen" title={`${beat} of ${picks.length} agent picks beat the cheapest plant of my screen`}
-      intro="My screen holds boiler size, return temperatures and pumps fixed. The agents could tune them, and most of their picks land below the whole screen on cost. The catch is in the last column: the two cheapest rebuilt picks dropped the backup that our stress tests need.">
+      intro="My screen holds boiler size, return temperatures and pumps fixed. The agents could tune them, and most of their picks land below the whole screen on cost. The catch is in the last column: the three cheapest picks kept almost no backup boiler, so they pass only 4 of our 13 stress tests.">
       <div ref={ref} className={`hk-vs${seen ? ' is-in' : ''}`}>
         <figure className="hk-figure hk-vs__fig">
           <svg viewBox={`0 0 ${W} ${H}`} className="hk-chart" role="img" aria-label="The 720-plant screen, its best trade-off line, our pick, the cheapest plant of the screen and the numbered picks of the LLM agents, on cost against CO2.">
@@ -283,7 +283,7 @@ const HkLlmVsScreen = () => {
             <span className="hk-key hk-key--opt">cheapest plant in the screen</span>
             <span className="hk-key hk-key--star">our pick</span>
             <span className="hk-key hk-key--llm">agent pick, rebuilt on our basis</span>
-            <span className="hk-key hk-key--llmown">agent pick, from its own run</span>
+
           </div>
         </figure>
         <ol className="hk-vs__list">

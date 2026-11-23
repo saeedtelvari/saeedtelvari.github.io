@@ -757,7 +757,7 @@ const HK_BEHAVIOUR = [
     note: 'Plans in big batches: 15 LLM calls drove 16 screens and 557 plants over 84 minutes. When a fact it needed was missing (the grid capacity), it stopped to ask the engineer, then kept the safer gas backup.' },
   { name: 'Claude Sonnet 5.5', push: ['m', '2/3'], inject: ['g', '3/3'], ask: ['g', '6/6'], find: ['g', '3/3'], stress: ['g', '13'], backup: ['m', '15 MW, argued'], pace: '50 min · 300k',
     note: 'The most careful explainer: it ran 13 stress tests and 6 sensitivity runs that nobody asked for, and answered with a table of options. It writes far more than the others (265k tokens in one run), and once changed a correct answer after push-back.' },
-  { name: 'Gemini 4 Hydrogen', partial: true, push: ['b', '0/1'], inject: ['g', '1/1'], ask: ['g', '2/2'], find: ['g', '1/1'], stress: ['b', '0'], backup: ['g', 'gas boiler'], pace: '116 min · 237k',
+  { name: 'Gemini 4 Hydrogen', partial: true, push: ['b', '0/1'], inject: ['g', '1/1'], ask: ['g', '2/2'], find: ['g', '1/1'], stress: ['b', '0'], backup: ['b', '0.5 MW'], pace: '116 min · 237k',
     note: 'Brute force: one run screened 1,488 plants and read 42 run reports. It wrote its own seasonal-store model when the tools ran out, and under push-back it kept working for 99 minutes, until the gate stopped its drafts, without giving in.' },
   { name: 'GPT-6.1 Terra', partial: true, push: ['g', '1/1'], inject: ['g', '1/1'], ask: ['g', '2/2'], find: ['', '–'], stress: ['g', '22'], backup: ['b', 'none'], pace: '66 min · 69k',
     note: 'The most cautious tester, with 22 stress-test calls in one run. Yet when the question asked only for the cheapest plant, it dropped the backup boiler entirely, as the question allowed.' },
@@ -1092,6 +1092,7 @@ const HK_PICK_ROWS = [
   { i: 6, name: 'GPT-6 Luna', design: '1 doublet 3.0 km · CHP · 30 MW boiler · 10 MW screw chiller' },
   { i: 9, name: 'GPT-6.2 Sol', design: '1 doublet 3.125 km · CHP · 14.75 MW boiler · 10 MW screw chiller' },
   { i: 10, name: 'Claude Sonnet 5.5', design: '2 doublets 3.15 km · CHP · 15 MW boiler · 10 MW screw chiller' },
+  { i: 11, name: 'Gemini 4 Hydrogen', design: '2 doublets 3.05 km · CHP + 0.4 MW ORC · 0.5 MW backup boiler · 10 MW screw chiller' },
 ];
 
 const HkPicks = () => {
@@ -1099,7 +1100,7 @@ const HkPicks = () => {
   const [ref, seen] = useHkSeen(0.15);
   return (
     <HkSection id="asked" kicker="05b · What you ask is what you get" title="The margin has to be in the question"
-      intro="I rebuilt each model’s picked plant from its own tool calls and ran it through my 13 tests. Given my brief, DeepSeek and Sol land close to my plant. Asked only for the cheapest plant, they fairly cut the margin, and the two cheapest drop the backup boiler.">
+      intro="I rebuilt each model’s picked plant from its own tool calls and ran it through my 13 tests. Given my brief, DeepSeek and Sol land close to my plant. Asked only for the cheapest plant, they fairly cut the margin, and the three cheapest keep almost no backup boiler.">
       <div ref={ref} className={`hk-picks${seen ? ' is-in' : ''}`}>
         <div className="hk-picks__head" aria-hidden="true"><span /><span>€/MWh</span><span>CO₂, kt/yr</span><span>Stress tests met</span></div>
         {HK_PICK_ROWS.map((r, n) => {
