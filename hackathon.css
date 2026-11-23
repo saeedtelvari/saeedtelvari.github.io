@@ -938,6 +938,8 @@ html.hk-light img, html.hk-light video, html.hk-light .hk-badge__medal { filter:
 .hk-vs__tests.is-a i { background: rgba(242, 198, 109, 0.65); }
 .hk-vs__tests.is-r i { background: rgba(255, 107, 91, 0.7); }
 .hk-vs__tests em { position: relative; padding-left: 6px; color: #fff; font: 600 11px var(--sim-font-mono); font-style: normal; }
+.hk-vs__off { fill: var(--hk-muted); font: 600 11.5px var(--sim-font-mono); }
+.hk-picks__note { margin: 6px 0 4px !important; }
 .hk-vs__foot { margin: 12px 8px 0; color: var(--hk-muted); font-size: 12px; line-height: 1.55; }
 
 /* a pick on a chart: a dot at its true place, a thin line, and a numbered disc in the model's colour */

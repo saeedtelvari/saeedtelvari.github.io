@@ -327,7 +327,7 @@ const HkLlmVsScreen = () => {
   const y = hkScale(Y0, Y1, H - B, T);
   const at = useMemo(() => {
     const pos = hkSpread([
-      ...shown.map(i => ({ x: x(picks[i].co2), y: y(picks[i].lcoe), px: x(picks[i].co2), py: y(picks[i].lcoe) })),
+      ...shown.map(i => ({ x: x(picks[i].co2), y: y(Math.min(picks[i].lcoe, Y1 - 0.4)), px: x(picks[i].co2), py: y(Math.min(picks[i].lcoe, Y1 - 0.4)) })),
       { x: x(ours[7]), y: y(ours[6]), fixed: true }, { x: x(optimum[7]), y: y(optimum[6]), fixed: true },
     ], 30);
     const m = {};
@@ -337,7 +337,6 @@ const HkLlmVsScreen = () => {
   const hp = hover !== null && at[hover] ? picks[hover] : null;
   const pick = id => { setView(id); setHover(null); };
   const groups = view === 'all' ? [true, false] : [view === 'brief'];
-  const briefNames = [...new Set(picks.filter(p => p.brief).map(p => p.name))];
   const row = i => {
     const p = picks[i];
     return (
@@ -384,6 +383,9 @@ const HkLlmVsScreen = () => {
                   <HkPickMark key={picks[i].n} p={picks[i]} at={at[i]} r={13} dim={hp && hp.name !== picks[i].name} on={hover === i} delay={`${k * 70}ms`}
                     onEnter={() => setHover(i)} onLeave={() => setHover(null)} />
                 ))}
+                {shown.filter(i => picks[i].lcoe > Y1).map(i => (
+                  <text key={`off${i}`} x={at[i].x + 20} y={at[i].y + 5} className="hk-vs__off">↑ off the chart: €{picks[i].lcoe.toFixed(2)}</text>
+                ))}
               </g>
             </svg>
             {hp && (
@@ -416,7 +418,7 @@ const HkLlmVsScreen = () => {
             </React.Fragment>
           ))}
           <li className="hk-vs__foot">
-            {view !== 'cheap' && <span>So far, only {briefNames.join(' and ')} have a full-brief run. </span>}
+            {view !== 'cheap' && <span>Gemini 4 Hydrogen gave no answer to the brief: its command-line tool cut the long prompt. Qwen 3.8 27B and GLM 5.3 were not run on the brief. </span>}
             One colour for each model. A ring is a pick for the full brief, a filled disc a pick for the cheapest design only. Green cost: cheaper than every plant of the screen.
           </li>
         </ol>
