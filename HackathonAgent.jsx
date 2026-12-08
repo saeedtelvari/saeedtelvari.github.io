@@ -354,7 +354,7 @@ const HK_PHASES = ['Brief', 'Screen', 'Probe', 'Stress test', 'Check', 'Answer']
 const HK_RUNS = {
   deepseek: {
     label: 'DeepSeek V4.1 Flash', tag: 'open weights · our pick', answer: 418,
-    answerText: '2 doublets at 3.0 km · CHP on the gas · 18 MW gas boiler in 3 units · free cooling · 10 MW screw chiller',
+    answerText: '2 doublets at 3.0 km · CHP on the gas · 15 MW gas boiler in 3 units · free cooling · 10 MW screw chiller',
     answerNote: 'It passed the trip on the coldest day that the brief asks for.',
     steps: [
       { t: 0, phase: 0, text: 'Reads the brief and checks the reservoir: 87 °C at 2.5 km, 102 °C at 3 km.' },

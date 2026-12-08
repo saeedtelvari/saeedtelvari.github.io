@@ -87,12 +87,18 @@ tornado = [[r["label"], r1(r["input_low"], 4), r1(r["input_high"], 4), r1(r["lco
 # Model picks and their 13 tests: the 5 Nov set (mp_*.csv) and the 22 Nov set (mp_new_*.csv, commit cd1ef95,
 # study_results/2026-11-22/model_picks_new). Pick 0 of each set is our pick, so the second set skips it.
 picks = []
-for prefix in ("mp_", "mp_new_"):
+# The full-brief set (brief_*.csv, commit 76532f7, study_results/2026-11-23/brief_picks) holds every full-brief pick,
+# so the older sets give only their cheapest-design picks. DeepSeek ran the brief three times: the page shows r1, the run it replays.
+for prefix in ("mp_", "mp_new_", "brief_"):
     mstress = {}
     for r in rows(prefix + "stress.csv"):
         mstress.setdefault(int(r["pick"]), []).append(1 if r["meets_all_hard_rules"] == "True" else 0)
     for i, r in enumerate(rows(prefix + "picks.csv")):
-        if prefix == "mp_new_" and r["model"] == "Our pick":
+        if prefix != "mp_" and r["model"] == "Our pick":
+            continue
+        if prefix != "brief_" and r["question"].startswith("brief"):
+            continue
+        if prefix == "brief_" and r["model"] == "DeepSeek V4.1 Flash" and not r["question"].startswith("brief r1"):
             continue
         req = json.loads(r["request"])
         picks.append({

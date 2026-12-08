@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Page not found — Sa'eed Telvari</title>
+  <meta name="description" content="This address does not lead to a page on the site of Sa'eed Telvari.">
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#0d1118">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700&family=Open+Sans:wght@400;600&family=JetBrains+Mono:wght@500&display=swap">
+  <link rel="icon" href="/favicon.ico" sizes="32x32">
+  <link rel="icon" href="/assets/logo-minimalist.webp" type="image/webp">
+  <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
+  <style>
+    /* A standalone page: GitHub Pages serves it at any missing address, so every path starts at the site root.
+       The colours are the site tokens of the North Sea night look (see docs/art-style-and-color-book.md). */
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body { margin: 0; min-height: 100%; }
+    body {
+      min-height: 100svh;
+      display: flex;
+      flex-direction: column;
+      background: #0d1118 url("/assets/404-night.webp") 34% center / cover no-repeat;
+      color: #e8edf2;
+      font: 16px/1.6 'Open Sans', system-ui, sans-serif;
+    }
+    a { color: #e8a15a; font-weight: 600; text-decoration: none; }
+    a:hover { text-decoration: underline; text-underline-offset: 3px; }
+    a:focus-visible { outline: 2px solid #e8a15a; outline-offset: 3px; border-radius: 6px; }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 12px;
+      align-self: flex-start;
+      margin: 20px 0 0 clamp(20px, 6vw, 80px);
+      color: #e8edf2;
+      font: 700 17px/1 'Montserrat', system-ui, sans-serif;
+    }
+    .brand:hover { text-decoration: none; }
+    .brand img { width: 36px; height: 36px; }
+
+    main {
+      flex: 1;
+      width: min(660px, 100% - 40px);
+      margin: 0 0 0 clamp(20px, 6vw, 80px);
+      padding: clamp(40px, 10vh, 120px) 0 48px;
+    }
+    .code { margin: 0 0 14px; color: #9fb0c0; font: 500 14px/1 'JetBrains Mono', ui-monospace, Menlo, monospace; letter-spacing: 0.08em; }
+    h1 { margin: 0 0 16px; font: 700 clamp(32px, 5vw, 52px)/1.1 'Montserrat', system-ui, sans-serif; letter-spacing: -0.02em; }
+    p { margin: 0 0 28px; color: rgba(232, 237, 242, 0.86); font-size: 17px; line-height: 1.7; }
+
+    .actions { display: flex; flex-wrap: wrap; gap: 12px; margin: 0 0 22px; }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      min-height: 44px;
+      padding: 0 18px;
+      border: 1px solid rgba(232, 237, 242, 0.32);
+      border-radius: 10px;
+      color: #e8edf2;
+      font: 600 14px/1.2 'Open Sans', system-ui, sans-serif;
+      transition: background-color 160ms cubic-bezier(0.23, 1, 0.32, 1), border-color 160ms cubic-bezier(0.23, 1, 0.32, 1), transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
+    }
+    .btn:hover { text-decoration: none; }
+    .btn:active { transform: scale(0.97); }
+    .btn--primary { background: #e8a15a; border-color: #e8a15a; color: #1e1206; }
+    @media (hover: hover) and (pointer: fine) {
+      .btn--primary:hover { background: #f0b47a; }
+      .btn:not(.btn--primary):hover { border-color: #e8edf2; background: rgba(232, 237, 242, 0.06); }
+    }
+    .more { margin: 0; color: #9fb0c0; font-size: 14.5px; }
+    @media (prefers-reduced-motion: reduce) { .btn { transition: none; } }
+  </style>
+</head>
+<body>
+  <a class="brand" href="/"><img src="/assets/logo-minimalist.webp" alt="" width="36" height="36">Sa’eed Telvari</a>
+  <main>
+    <p class="code">ERROR 404</p>
+    <h1>This page is lost at sea</h1>
+    <p>The address does not lead to a page on this site. The page may have moved, or the link may have a typing error.</p>
+    <div class="actions">
+      <a class="btn btn--primary" href="/">Go to the homepage</a>
+      <a class="btn" href="/simulator.html">Open the VE simulator</a>
+      <a class="btn" href="/ve-story.html">How VE models work</a>
+    </div>
+    <p class="more"><a href="/cv.html">CV</a> · <a href="/geohackathon.html">GeoHackathon 2026</a> · <a href="/index.html#publications">Publications</a></p>
+  </main>
+</body>
+</html>
