@@ -24,6 +24,8 @@
     radial-gradient(900px 500px at -10% 30%, rgba(74, 168, 232, 0.08), transparent 60%),
     var(--sim-bg);
   overflow-x: clip;
+  /* The section bands sit at z-index -1. Without this they paint behind the page background and do not show. */
+  isolation: isolate;
 }
 .hk-page :where(h1, h2, h3, p) { margin: 0; }
 .hk-page a:not(.btn) { color: inherit; }
@@ -47,6 +49,25 @@ html:has(.hk-page) { scroll-behavior: smooth; }
   margin: 0 auto;
   padding: calc(var(--site-header-h) + 48px) 32px 40px;
   align-items: center;
+}
+/* The backdrop: deep rock fading from navy to a warm glow, one strip across the full width.
+   It is an illustration for mood, not data. It fades into the page colour at the foot of the hero.
+   The light theme inverts the page, so the backdrop turns light with it. */
+.hk-hero { isolation: isolate; }
+.hk-hero::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 100vw;
+  margin-left: -50vw;
+  background: var(--sim-bg) url("./assets/backdrop-hackathon.webp?v=2") center 35% / cover no-repeat;
+  opacity: 0.9;
+  -webkit-mask-image: linear-gradient(180deg, #000 80%, transparent 100%);
+  mask-image: linear-gradient(180deg, #000 80%, transparent 100%);
+  pointer-events: none;
 }
 .hk-hero__text { grid-area: text; }
 .hk-hero__art { grid-area: art; }
@@ -162,7 +183,13 @@ html:has(.hk-page) { scroll-behavior: smooth; }
 .hk-section { position: relative; padding: 110px 0 56px; }
 /* Each section is a full-width band; every second band is tinted, and each starts with a bright rule. */
 .hk-section::before { content: ""; position: absolute; z-index: -1; top: 0; bottom: 0; left: 50%; width: 100vw; margin-left: -50vw; background: transparent; }
-.hk-section:nth-of-type(even)::before { background: linear-gradient(180deg, rgba(74, 168, 232, 0.05), rgba(74, 168, 232, 0.02) 60%, transparent); }
+/* The tinted bands also show dark rock strata (an illustration, very low contrast). The fallback colour is the page colour. */
+.hk-section:nth-of-type(even)::before {
+  background:
+    linear-gradient(180deg, rgba(74, 168, 232, 0.05), rgba(74, 168, 232, 0.02) 60%, transparent),
+    linear-gradient(rgba(15, 23, 34, 0.32), rgba(15, 23, 34, 0.32)),
+    var(--sim-bg) url("./assets/backdrop-strata.webp?v=1") center top / max(100%, 1200px) auto repeat-y;
+}
 .hk-section::after { content: ""; position: absolute; top: 0; left: 50%; width: 100vw; margin-left: -50vw; height: 1px; background: linear-gradient(90deg, transparent, rgba(232, 161, 90, 0.55) 30%, rgba(74, 168, 232, 0.45) 70%, transparent); }
 .hk-section__head { max-width: 820px; margin-bottom: 36px; }
 .hk-kicker { display: inline-block; padding: 7px 12px; border-radius: 8px; border: 1px solid rgba(232, 161, 90, 0.45); background: rgba(232, 161, 90, 0.08); color: var(--sim-accent); font: 700 13px/1 var(--sim-font-mono); letter-spacing: 0.1em; text-transform: uppercase; margin-bottom: 18px !important; }
