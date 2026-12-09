@@ -57,6 +57,7 @@ const CVPage = () => (
           <li><a href="https://saeedtelvari.github.io/">saeedtelvari.github.io</a></li>
         </ul>
       </div>
+      <img className="cv-mark" src="./assets/logo-s.svg?v=1" alt="" width="72" height="72" />
     </header>
 
     <CVSection id="interests" title="Research interests"><p className="cv-interests">{SITE_CV.interests}</p></CVSection>
