@@ -1816,6 +1816,35 @@ a:focus:not(:focus-visible) {
   margin: 0 auto;
 }
 
+/* The S logo outside the header: in the loaders, the footer and the CV head (assets/logo-s.svg). */
+.site-footer__brand { display: flex; align-items: center; gap: 14px; }
+.site-footer__mark { display: block; flex: none; width: 36px; height: 36px; }
+.cv-head:has(.cv-mark) { flex-wrap: nowrap; align-items: flex-start; }
+.cv-head:has(.cv-mark) > div { flex: 1 1 auto; min-width: 0; }
+.cv-mark { display: block; flex: none; width: 72px; height: 72px; margin-left: auto; }
+@media (max-width: 640px) { .cv-mark { width: 48px; height: 48px; } }
+/* In a loader the logo sits where the header logo will be, or in the middle of an empty loader.
+   It shows only after 300 ms, so a fast load does not flash it, then breathes until the page is ready. */
+.loader-mark {
+  position: absolute;
+  top: 12px;
+  left: 32px;
+  width: 40px;
+  height: 40px;
+  opacity: 0;
+  animation: loader-mark-in 400ms ease-out 300ms forwards, loader-mark-breathe 1.8s ease-in-out 700ms infinite;
+}
+.loader-mark--center { top: 50%; left: 50%; width: 88px; height: 88px; margin: -44px 0 0 -44px; }
+@media (max-width: 860px) { .loader-mark:not(.loader-mark--center) { left: 16px; } }
+@keyframes loader-mark-in { to { opacity: 1; } }
+@keyframes loader-mark-breathe {
+  0%, 100% { opacity: 1; transform: translateY(0) scale(1); }
+  50% { opacity: 0.6; transform: translateY(-3px) scale(1.03); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .loader-mark { opacity: 1; animation: none; }
+}
+
 .site-footer__name { margin: 0; font: 600 14px/1.5 var(--sim-font-ui); color: var(--sim-ink); }
 .site-footer__affiliation { margin: 2px 0 0; font: 13px/1.5 var(--sim-font-ui); color: var(--sim-ink-muted); }
 

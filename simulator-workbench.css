@@ -584,10 +584,15 @@
   align-items: center;
   justify-content: center;
   gap: 10px;
+  flex-direction: column;
+  gap: 18px;
   color: #9aa6bf;
   background: #0b1120;
   font: 600 13px/1.4 'Open Sans', system-ui, sans-serif;
 }
+/* The logo breathes while the simulator loads (keyframes in colors_and_type.css). */
+.ve-app-loader__mark { width: 72px; height: 72px; animation: loader-mark-breathe 1.8s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .ve-app-loader__mark { animation: none; } }
 
 .ve-standalone :focus-visible {
   outline: 2px solid var(--sim-focus);

@@ -9,9 +9,12 @@ const Footer = ({ onNavigate, geological = false }) => {
   return (
     <footer className={`site-footer${geological ? ' site-footer--geological' : ''}`}>
       <div className="site-footer__inner">
-        <div>
-          <p className="site-footer__name">© 2024–2026 Sa’eed Telvari</p>
-          <p className="site-footer__affiliation">Institute of GeoEnergy Engineering, Heriot-Watt University, Edinburgh</p>
+        <div className="site-footer__brand">
+          <img className="site-footer__mark" src="./assets/logo-s.svg?v=1" alt="" width="36" height="36" loading="lazy" />
+          <div>
+            <p className="site-footer__name">© 2024–2026 Sa’eed Telvari</p>
+            <p className="site-footer__affiliation">Institute of GeoEnergy Engineering, Heriot-Watt University, Edinburgh</p>
+          </div>
         </div>
         <nav aria-label="Footer">
           <ul className="site-footer__links">
