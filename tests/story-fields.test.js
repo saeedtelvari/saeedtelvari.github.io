@@ -66,11 +66,11 @@ test('the data file is small, has the four groups, and holds the projects of the
   });
 });
 
-test('the data file has no company name, no MuPSI, no logo, and the attribution word for word', () => {
+test('the data file has no company name, no project name, no logo, and the attribution word for word', () => {
   for (const file of [FILE, 'tools/north-sea-projects.json']) {
     const body = read(file);
     for (const name of COMPANIES) assert.ok(!hasName(body, name), `${file} has no "${name}"`);
-    assert.doesNotMatch(body, /mupsi/i, `${file} has no MuPSI`);
+    assert.doesNotMatch(body, /m\s*u\s*p\s*s\s*i/i, `${file} names no project`);
     assert.doesNotMatch(body, /logo|\.png|\.svg|\.jpg/i, `${file} has no logo`);
     assert.doesNotMatch(body, /operator/i, `${file} has no operator column`);
   }
@@ -130,7 +130,7 @@ test('the stage fields is the second stage, between orbit and descent, with 8 se
   assert.equal(caption[0], 'Hundreds of gas fields under the North Sea no longer produce. Projects in the UK, the Netherlands and Denmark plan to store CO₂ in some of them.');
   assert.equal(caption[0].split(/(?<=\.)\s/).length, 2, 'two sentences at the most');
   for (const name of COMPANIES) assert.ok(!hasName(caption[0], name), `the caption has no "${name}"`);
-  assert.doesNotMatch(caption[0], /mupsi/i);
+  assert.doesNotMatch(caption[0], /m\s*u\s*p\s*s\s*i/i);
   assert.match(stage, /chapter\.id === 'fields' && typeof StoryFieldsList === 'function' && <StoryFieldsList on=\{on\} \/>/, 'the list is in the words of the stage fields');
   const files = [...read('build.js').match(/const storyFiles = \[([\s\S]*?)\];/)[1].matchAll(/'([^']+)'/g)].map(match => match[1]);
   assert.ok(files.indexOf('StoryFields.jsx') === files.indexOf('StoryEarth.jsx') + 1 && files.indexOf('StoryFields.jsx') < files.indexOf('StoryRock.jsx'), 'StoryFields.jsx follows StoryEarth.jsx in the build');
@@ -636,7 +636,7 @@ test('the list "Map data and sources": a details element with every project, its
   assert.ok(all.includes(data.attribution.nsta) && all.includes(`${data.attribution.nlog} ${data.attribution.status}`), 'the attribution is in the list');
   assert.ok(all.includes('example site') && all.includes('216 gas fields'), 'the list explains the example site and the grey points');
   for (const name of COMPANIES) assert.ok(!hasName(all, name), `the list has no "${name}"`);
-  assert.doesNotMatch(all, /mupsi/i);
+  assert.doesNotMatch(all, /m\s*u\s*p\s*s\s*i/i);
   assert.ok(all.includes('Camelot CCS (UK). Withdrawing (2026).'));
 
   // The stage is off: the controls are out of the tab order, and the list closes itself.
@@ -664,7 +664,7 @@ test('the list loads the data itself, and a later arrival fills it', async () =>
   cleanup();
 });
 
-test('StoryFields.jsx: one local request, no library, no CDN, no event, no company, no MuPSI', () => {
+test('StoryFields.jsx: one local request, no library, no CDN, no event, no company, no project name', () => {
   const source = read('StoryFields.jsx');
   assert.match(source, /fetch\(STORY_FIELDS_FILE\)/);
   assert.equal((source.match(/fetch\(/g) || []).length, 1);
@@ -672,7 +672,7 @@ test('StoryFields.jsx: one local request, no library, no CDN, no event, no compa
   assert.doesNotMatch(source, /https?:\/\/|\bd3\b|cdnjs|unpkg|jsdelivr/i, 'no CDN and no library');
   assert.doesNotMatch(source, /dispatchEvent|new Event\(/);
   assert.match(source, /requestDraw/);
-  assert.doesNotMatch(source, /mupsi/i);
+  assert.doesNotMatch(source, /m\s*u\s*p\s*s\s*i/i);
   for (const name of COMPANIES) assert.ok(!hasName(source, name), `no "${name}" in the source`);
   assert.ok(fs.existsSync(path.join(root, FILE)));
 });

@@ -40,7 +40,7 @@ for (const [page, expected] of Object.entries(cards)) {
   has(page, /property="og:image:height" content="630"/, page + ' card height');
 }
 lacks('index.html', /social-card-story/, 'the homepage keeps its own card');
-has('index.html', /faulted aquifer/, 'the homepage card text describes the live hero');
+has('index.html', /property="og:image:alt" content="[^"]*offshore platform[^"]*plume of CO₂/, 'the homepage card text describes the card picture');
 
 lacks('CVPage.jsx', /Saeed-Telvari-CV\.pdf/, 'CV page must not request a missing PDF asset');
 lacks('CVPage.jsx', /Print or save as PDF/, 'the CV page has no PDF button until the print layout is fixed');

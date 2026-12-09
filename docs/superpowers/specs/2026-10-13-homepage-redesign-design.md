@@ -10,7 +10,7 @@ Date: 2026-10-13. Branch: `redesign/homepage` (from origin/main `b0d87fb`). Find
 
 **User decisions (2026-10-13).**
 - Theme: Earth night only. The homepage and CV adopt the simulator's Earth night tokens and CO₂ class colours. There is no theme or palette switching on the homepage.
-- Carry over draft content D1–D6 (teaching, MuPSI project, MRST fault-detection tool, service, training, skills), D8 (preprint under review at *Geoenergy Science and Engineering*), and D9–D10 (news items and plainer copy).
+- Carry over draft content D1–D6 (teaching, field-scale case study, MRST fault-detection tool, service, training, skills), D8 (preprint under review at *Geoenergy Science and Engineering*), and D9–D10 (news items and plainer copy).
 - Leave out the older entrance-exam honours (D7).
 - Call the IGE GeoEnergy Seminar Series talk a seminar talk, never "invited".
 - Both awards stay "runner-up": the SPE Aberdeen bursary (£1,000 awarded) and the EAGE hackathon (team runner-up).
@@ -96,7 +96,7 @@ index.html
 │  ├─ Hero — sky (identity) + live VE section (figure, player, legend)
 │  └─ GeologicalDescent (tuned cutaway)
 │     ├─ #research    Research — lead, three themes, methods, background | Recent activity
-│     ├─ #projects    Projects — CO₂ storage simulator (feature), MuPSI, 3D fault detection for MRST
+│     ├─ #projects    Projects — CO₂ storage simulator (feature), 3D fault detection for MRST
 │     ├─ #publications Publications — all four, newest first
 │     └─ #contact     Contact — email, profiles, address
 └─ Footer (outside <main>, still drawn on the basement rock)
@@ -203,7 +203,7 @@ The heading "Research". Desktop uses two columns, about 62/38; phones use one.
 
 **Left column**
 - Lead paragraph (D10): *I'm a PhD candidate in Petroleum Engineering at Heriot-Watt University. I study how injected CO₂ migrates through depleted gas reservoirs, and how to simulate it quickly at field scale.*
-- Body paragraph: *My main tool is the vertical-equilibrium (VE) model, which assumes that CO₂, methane and brine separate vertically under buoyancy. That reduces a 3D reservoir model to 2D and makes it fast enough for screening, uncertainty quantification and optimisation studies. I build these models in MRST, apply them to depleted gas fields in the MuPSI project, and teach MRST's rapid-prototyping framework at Heriot-Watt.*
+- Body paragraph: *My main tool is the vertical-equilibrium (VE) model, which assumes that CO₂, methane and brine separate vertically under buoyancy. That reduces a 3D reservoir model to 2D and makes it fast enough for screening, uncertainty quantification and optimisation studies. I build these models in MRST, apply them to depleted gas fields in a field-scale case study, and teach MRST's rapid-prototyping framework at Heriot-Watt.*
 - **Themes**, a definition list, not cards:
   - *VE models for depleted gas fields*: three-phase CO₂–methane–brine VE with a black-oil approximation, checked against compositional simulation, up to 100× faster.
   - *Storage screening under uncertainty*: ensembles of fast VE runs that test many scenarios and uncertain reservoir properties at field scale.
@@ -221,7 +221,7 @@ The heading "Research". Desktop uses two columns, about 62/38; phones use one.
 | --- | --- |
 | Sep 2026 | Talk and session co-chair, 9th InterPore UK Chapter Conference, Edinburgh: *A Compositional Vertical Equilibrium Model for CO₂ Storage in Depleted Gas Reservoirs*. |
 | Sep 2026 | Approved as MSc demonstrator for Formation Evaluation and Production Technology, from November 2026. |
-| Aug 2026 | MuPSI field-scale case study: VE models of depleted gas fields, presented to the project partners. |
+| Aug 2026 | Field-scale case study: VE models of depleted gas fields for a European CO₂ storage project. |
 | Jun 2026 | Team runner-up, EAGE "The Energy–AI Nexus" Hackathon, EAGE Annual 2026, Aberdeen: a Python AI agent that manages an energy grid under growing AI demand. |
 | May 2026 | Talk at InterPore2026, Nantes: *Vertical-Equilibrium Modelling of CO₂ Migration in Depleted Reservoirs*. Preprint posted on EarthArXiv. |
 | Mar 2026 | Led the MRST rapid-prototyping session of the SET-IT MATLAB/MRST workshop series: building a single-phase flow simulator from scratch. |
@@ -234,7 +234,7 @@ The heading "Research". Desktop uses two columns, about 62/38; phones use one.
 - Text: *A vertical-equilibrium simulator of CO₂ plume migration, structural, residual and dissolution trapping, fault leakage and pressure build-up in a saline aquifer, in SI units with a visible mass balance and an uncertainty study. It runs in the browser.*
 - Links: **Open the simulator** (`simulator.html`) and **Read the method** (`simulator.html#method`).
 
-**MuPSI** (2026): *Multiscale Pressure-Stress Impacts on fault integrity for multi-site regional CO₂ storage*, a Clean Energy Transition Partnership project. VE models for a field-scale case study of depleted gas fields, with NORCE, TU Delft and IDAEA-CSIC.
+**Field-scale case study** (2026): a European CO₂ storage project. VE models for a field-scale case study of depleted gas fields.
 
 **3D fault detection for MRST**: extended a 2D tool to 3D. It finds fault faces with signed distance fields on Cartesian and unstructured grids, and members of the MuPhi group use it.
 
@@ -282,7 +282,7 @@ Links to Google Scholar and ORCID close the list.
 - **Sections and content, in this order:**
   1. *Research interests* (one line).
   2. *Education.* PhD, Heriot-Watt, 2024–present, with the thesis. MSc 2022–2024, Amirkabir, GPA 3.65/4 (17.23/20), with the thesis. BSc 2018–2022, Amirkabir, GPA 17.43/20, with the thesis.
-  3. *Research projects and experience.* Doctoral research. MuPSI (D2). 3D fault detection for MRST (D2). Machine-learning permeability upscaling. Digital-sandstone two-phase flow prediction.
+  3. *Research projects and experience.* Doctoral research. Field-scale case study (D2). 3D fault detection for MRST (D2). Machine-learning permeability upscaling. Digital-sandstone two-phase flow prediction.
   4. *Publications.* The same four entries and DOIs as the homepage, from one shared array.
   5. *Presentations*, the four talks (D4):
 

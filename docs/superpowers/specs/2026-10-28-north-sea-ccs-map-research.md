@@ -7,7 +7,7 @@ Date: 2026-10-28. A research agent collected these facts from public sources. It
 - The map uses public data. A subagent may query the official map services of the UK (NSTA) and the Netherlands (NLOG). Norway and Denmark show as project markers only, because their data terms are not confirmed.
 - The site is non-commercial. The NSTA licence allows that.
 - Countries: the UK and its neighbours (Netherlands, Norway, Denmark).
-- Labels: project names only. Never company names. Nothing that points to the owner's own MuPSI case study.
+- Labels: project names only. Never company names. Nothing that points to the owner's own case study.
 - Groups on the map: depleted-gas projects, pilots and studies, saline flagship projects, and ceased gas fields as grey points. Depleted oil (Greensand) is left out.
 - Camelot shows with the status "withdrawing (2026)".
 - Where sources differ on a date, use the newest official source, else the newest source.

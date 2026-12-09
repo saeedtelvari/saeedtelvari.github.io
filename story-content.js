@@ -50,7 +50,7 @@ const SITE_STORY = {
     ],
     grid: [
       'A 3D model splits the reservoir into cells that follow the layers and the fault. Field models have millions of cells, and one run can take days.',
-      'Faults cut the reservoir and can leak. In the MuPSI project, which studies fault integrity, I apply these models to depleted gas fields.',
+      'Faults cut the reservoir and can leak. I apply these models to depleted gas fields.',
     ],
     ve: [
       'Gas is lighter than brine. Both the CO₂ and the methane rise to the top of each column.',

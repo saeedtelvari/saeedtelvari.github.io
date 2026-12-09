@@ -175,7 +175,7 @@ test('the project card, the story button and the homepage text use the new name'
   assert.deepEqual(story.SITE_STORY.actions.map(action => action.label), ['Open the VE simulator', 'Read the publications']);
 });
 
-test('the MuPSI wording of today and the true no-script text stay in the restored homepage', () => {
+test('the case-study wording of today and the true no-script text stay in the restored homepage', () => {
   const content = require('../site-content.js');
   const all = JSON.stringify(content);
   assert.match(all, /field-scale case study/);
