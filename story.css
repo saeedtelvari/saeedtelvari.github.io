@@ -848,6 +848,28 @@ html.site-c { color-scheme: light; }
   max-width: 1040px;
   margin: 0 auto;
   padding: 0 clamp(16px, 4vw, 48px);
+  /* The copy sits left and the survey plate right. Phones stack them. */
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: clamp(28px, 5vw, 64px);
+  align-items: center;
+}
+.story-end__plate { margin: 0; }
+.story-end__plate img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 4 / 3;
+  border: 1px solid var(--story-rule);
+  background: var(--story-cream);
+}
+.story-end__plate figcaption {
+  margin-top: 10px;
+  color: var(--story-muted);
+  font: italic 400 var(--story-fs-small)/1.5 var(--story-font);
+}
+@media (max-width: 860px) {
+  .story-end__inner { grid-template-columns: minmax(0, 1fr); }
 }
 .story-end__title {
   margin: 0;

@@ -107,7 +107,7 @@ const Header = ({ active, onNavigate, variant = 'site', story = false, brandName
     <header className={classes}>
       <div className="app-header__bar">
         <a className={`app-header__logo${brandName ? ' app-header__logo--named' : ''}`} href="./index.html" onClick={event => handleItemClick('home', event)} aria-label="Sa’eed Telvari, home">
-          <img src="./assets/logo-minimalist.webp" alt="" width="40" height="40" />
+          <img src="./assets/logo-s.svg?v=1" alt="" width="40" height="40" />
           {brandName && <span className="app-header__brand" aria-hidden="true"><strong>Sa’eed Telvari</strong><small>Home · research, simulator, CV</small></span>}
         </a>
 

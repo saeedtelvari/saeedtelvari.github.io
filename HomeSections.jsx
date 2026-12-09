@@ -78,7 +78,7 @@ const ResearchSection = () => (
           My main tool is the vertical-equilibrium (VE) model, which assumes that CO₂, methane and brine separate vertically
           under buoyancy. That reduces a 3D reservoir model to 2D and makes it fast enough for screening, uncertainty
           quantification and optimisation studies. I build these models in MRST, apply them to depleted gas fields in
-          the MuPSI project, and teach MRST’s rapid-prototyping framework at Heriot-Watt.
+          a field-scale case study, and teach MRST’s rapid-prototyping framework at Heriot-Watt.
         </p>
         <h3>Themes</h3>
         <dl className="themes">
