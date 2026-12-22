@@ -38,7 +38,7 @@ test('the SVG fallback exists and both sea outputs are hidden from screen reader
 });
 
 test('the sea strip and the horizon use --hero-sea-h', () => {
-  assert.match(css, /--hero-sea-h: clamp\(56px, 9\.8vh, 104px\)/);
+  assert.match(css, /--hero-sea-h: max\(102px, 9vh\)/);
   assert.match(css, /@media \(max-width: 860px\) \{[^@]*--hero-sea-h: 52px/);
   assert.match(css, /\.hero-sea \{[^}]*height: var\(--hero-sea-h\)/);
   assert.match(css, /\.hero-horizon \{[^}]*bottom: var\(--hero-sea-h\)/);
@@ -58,7 +58,7 @@ test('the default weather exists and reaches the uniforms', () => {
   assert.deepEqual({ ...context.weather }, { wind: 6, cloud: 0.35, fog: 0, moon: 1, rain: 0.5, waves: 1.2, period: 6.25, current: 0.6, currentDir: 214 });
   const sent = {};
   const gl = { uniform1f: (name, value) => { sent[name] = value; } };
-  context.apply(gl, { uWind: 'wind', uMoon: 'moon', uFog: 'fog', uLight: 'light' }, context.weather);
-  assert.deepEqual(sent, { wind: 6, moon: 1, fog: 0, light: 1 });
+  context.apply(gl, { uWind: 'wind', uMoon: 'moon', uFog: 'fog', uLight: 'light', uPeriod: 'period', uSwell: 'swell', uBreaks: 'breaks' }, context.weather);
+  assert.deepEqual(sent, { wind: 6, moon: 1, fog: 0, light: 1, period: 6.25, swell: 0.7, breaks: 0 });
   assert.match(sea, /HeroSea = \(\{ weather = HERO_WEATHER_DEFAULT \}\)/);
 });

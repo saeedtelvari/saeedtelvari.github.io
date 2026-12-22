@@ -21,6 +21,18 @@ const heroSeaLight = weather => {
   return Math.min(1, Math.max(0.4, 0.5 + 0.5 * moon - 0.15 * rain));
 };
 
+// How the swell and the broken cloud look, from the weather.
+// period: s, the time between two crests. swell: 0.4..1.4, how strongly the swell shades the sea.
+// breaks: 0..1, the moonlight through the gaps in the cloud (heroWeatherBreaks). It moves over the water.
+const heroSeaSwell = weather => {
+  const waves = weather.waves >= 0 ? weather.waves : 1.2;
+  return {
+    period: weather.period > 0 ? weather.period : 6.25,
+    swell: Math.min(1.4, Math.max(0.4, 0.35 + 0.3 * waves)),
+    breaks: weather.breaks >= 0 ? weather.breaks : 0,
+  };
+};
+
 // The shader. Distances are in CSS pixels, so the sea looks the same on every screen width.
 const HERO_SEA_VERT = 'attribute vec2 a; void main(){ gl_Position = vec4(a, 0.0, 1.0); }';
 const HERO_SEA_FRAG = `
@@ -28,6 +40,7 @@ const HERO_SEA_FRAG = `
   precision highp float;
   uniform vec2 uRes; uniform float uTime; uniform float uMoonX; uniform float uScale;
   uniform float uWind; uniform float uMoon; uniform float uFog; uniform float uLight;
+  uniform float uPeriod; uniform float uSwell; uniform float uBreaks;
   const float CAM_H = 30.0, TAN_X = 0.58, TAN_BOTTOM = 0.064;
   float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
   float noise(vec2 p){ vec2 i = floor(p), f = fract(p); vec2 u = f*f*(3.0-2.0*f);
@@ -60,9 +73,27 @@ const HERO_SEA_FRAG = `
     vec3 cHor = vec3(0.169, 0.259, 0.388), cMid = vec3(0.071, 0.133, 0.231), cNear = vec3(0.016, 0.039, 0.082);
     vec3 col = mix(cHor, cMid, smoothstep(0.0, 0.42, v));
     col = mix(col, cNear, smoothstep(0.42, 1.0, v));
+    // The far water takes the dark of the sky on the left, so the horizon is not a flat bright bar.
+    col *= mix(mix(0.42, 0.8, v), 1.0, smoothstep(0.05, 0.72, uv.x));
+    // The swell: long crests that roll towards the viewer. Noise bends the crests and groups them into sets.
+    float D = pow(v, 0.556);
+    float bend = noise(vec2(px * 0.007, D * 3.0 - uTime * 0.05)) - 0.5;
+    float sets = noise(vec2(px * 0.004 + 7.0, D * 2.5 - uTime * 0.08));
+    float ph = 6.2832 * (5.0 * D - uTime / uPeriod) + 4.0 * bend;
+    float amp = uSwell * (0.3 + 0.7 * sets) * smoothstep(0.03, 0.38, v);
+    float s = sin(ph), face = cos(ph);
+    float crest = pow(0.5 + 0.5 * s, 3.0);
+    // The far side of a crest reflects the sky. The side that faces the viewer is dark.
+    col += vec3(0.040, 0.066, 0.104) * amp * max(face, 0.0) * uLight;
+    col *= 1.0 - 0.42 * min(1.0, amp) * max(-face, 0.0);
+    // Moonlight through the gaps in the cloud: patches of silver that move over the sea with the wind.
+    float gap = noise(vec2(uv.x * 3.4 - uTime * 0.045, D * 1.7 + uTime * 0.012));
+    gap = smoothstep(0.42, 0.74, gap) * uBreaks * smoothstep(0.1, 0.55, uv.x);
+    col += vec3(0.26, 0.34, 0.44) * gap * (0.72 - 0.45 * v) * (0.6 + 0.6 * crest * amp);
     // Rows of crests come towards the viewer. Far rows creep, near rows move faster.
-    float r1 = 30.0 * pow(v, 0.556) - uTime * 0.28 * wind;
-    float r2 = 19.0 * pow(v, 0.6) - uTime * 0.19 * wind + 0.5;
+    float heave = 0.9 * amp * s;                    // the ripples ride on the swell
+    float r1 = 30.0 * D + heave - uTime * 0.28 * wind;
+    float r2 = 19.0 * pow(v, 0.6) + 0.6 * heave - uTime * 0.19 * wind + 0.5;
     float band = step(0.56, noise(vec2(px * 0.0012, r2 * 0.22)));
     col += vec3(0.018, 0.028, 0.045) * band * (1.0 - 0.6 * v) * uLight;
     // The moon path: a soft column. Inside it most cells hold a dash, and the dashes turn moon-white.
@@ -81,14 +112,22 @@ const HERO_SEA_FRAG = `
     // Ripples catch more light on the moon side. Wind raises the contrast of the strokes.
     float side = mix(0.45, 1.0, smoothstep(0.2, 0.8, uv.x));
     float a = (0.14 + 0.24 * v) * side * (0.7 + 0.3 * wind) * uLight;   // uLight dims the arcs on dark, rainy nights
+    a *= mix(1.0, 0.5 + 1.5 * crest, min(1.0, amp)) * (1.0 + 1.6 * gap);   // the arcs gather light on the crests and in the moonlit patches
     vec3 rip = vec3(0.525, 0.651, 0.8);             // #86a6cc
-    vec3 cc = mix(rip, vec3(0.93, 0.96, 0.99), mc);
+    vec3 cc = mix(rip, vec3(0.93, 0.96, 0.99), max(mc, 0.8 * gap));
     float ca = mix(a, 0.95, mc * 0.9);
     col = mix(col, vec3(0.008, 0.024, 0.05), tr * 0.5);
     col = mix(col, cc, clamp((c1 + c2) * ca, 0.0, 1.0));
+    // Whitecaps: short broken strokes on the crests. They start at about 7 m/s and grow with the wind.
+    float caps = smoothstep(6.0, 16.0, uWind);
+    float foam = noise(vec2(px * 0.03 + floor(ph / 6.2832) * 17.0, uTime * 0.35));
+    foam = smoothstep(0.72 - 0.4 * caps, 0.95 - 0.4 * caps, foam) * smoothstep(0.62, 0.95, 0.5 + 0.5 * s) * caps;
+    foam *= arcs(r1 * 1.7, s1 * 1.6, 0.85, w * 1.35, 23.0);          // the same drawn arcs as the ripples, but white
+    foam *= mix(0.3, 1.0, smoothstep(0.42, 0.6, uv.x));              // calm water behind the text
+    col = mix(col, vec3(0.74, 0.82, 0.90), foam * min(1.0, amp) * 0.85 * mix(0.55, 1.0, uLight));
     // A thin moonlit line on the horizon, brightest under the moon.
     float hz = 1.0 - smoothstep(0.0, 0.014, v);
-    col = mix(col, vec3(0.78, 0.84, 0.92), hz * mix(0.15, 0.6, smoothstep(0.45, 0.85, uv.x)) * uMoon);
+    col = mix(col, vec3(0.78, 0.84, 0.92), hz * mix(0.15, 0.6, smoothstep(0.45, 0.85, uv.x)) * max(uMoon, 0.8 * gap));
     // Fog: haze over the far water.
     col = mix(col, vec3(0.43, 0.52, 0.63), uFog * (1.0 - 0.7 * v) * 0.7);
     gl_FragColor = vec4(col, 1.0);
@@ -249,7 +288,7 @@ const heroSeaFinish = state => {
   gl.enableVertexAttribArray(position);
   gl.vertexAttribPointer(position, 2, gl.FLOAT, false, 0, 0);
   const uniforms = {};
-  ['uRes', 'uTime', 'uMoonX', 'uScale', 'uWind', 'uMoon', 'uFog', 'uLight'].forEach(name => { uniforms[name] = gl.getUniformLocation(program, name); });
+  ['uRes', 'uTime', 'uMoonX', 'uScale', 'uWind', 'uMoon', 'uFog', 'uLight', 'uPeriod', 'uSwell', 'uBreaks'].forEach(name => { uniforms[name] = gl.getUniformLocation(program, name); });
   return { gl, uniforms, free: state.free };
 };
 
@@ -259,6 +298,9 @@ const heroSeaApplyWeather = (gl, uniforms, weather) => {
   gl.uniform1f(uniforms.uMoon, weather.moon);
   gl.uniform1f(uniforms.uFog, weather.fog);
   gl.uniform1f(uniforms.uLight, weather.light === undefined ? 1 : weather.light);
+  gl.uniform1f(uniforms.uPeriod, weather.period > 0 ? weather.period : 6.25);
+  gl.uniform1f(uniforms.uSwell, weather.swell >= 0 ? weather.swell : 0.7);
+  gl.uniform1f(uniforms.uBreaks, weather.breaks >= 0 ? weather.breaks : 0);
 };
 
 // The centre of the moon, in CSS pixels from the left edge of the strip.
@@ -319,7 +361,7 @@ const heroSeaDriver = (program, canvas) => {
   const raf = typeof requestAnimationFrame === 'function' ? requestAnimationFrame : fn => setTimeout(() => fn(performance.now()), 16);
   const caf = typeof cancelAnimationFrame === 'function' ? cancelAnimationFrame : clearTimeout;
   const { gl, uniforms } = program;
-  const params = { width: 1, height: 1, scale: 1, moonX: 0.955, wind: 6, moon: 1, fog: 0, light: 1 };
+  const params = { width: 1, height: 1, scale: 1, moonX: 0.955, wind: 6, moon: 1, fog: 0, light: 1, period: 6.25, swell: 0.7, breaks: 0 };
   const start = performance.now();
   let frame = 0, last = 0;
   const draw = now => {
@@ -460,7 +502,7 @@ const HeroSea = ({ weather = HERO_WEATHER_DEFAULT }) => {
       const width = wrap.clientWidth, height = wrap.clientHeight, now = weatherRef.current;
       return {
         scale, width: Math.max(1, Math.round(width * scale)), height: Math.max(1, Math.round(height * scale)),
-        moonX: width ? heroSeaMoonX(wrap) / width : 0.955, wind: now.wind, moon: now.moon, fog: now.fog, light: heroSeaLight(now),
+        moonX: width ? heroSeaMoonX(wrap) / width : 0.955, wind: now.wind, moon: now.moon, fog: now.fog, light: heroSeaLight(now), ...heroSeaSwell(now),
       };
     };
     // The loop runs only while the hero is on screen, the tab is visible and motion is allowed.

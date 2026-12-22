@@ -94,8 +94,9 @@ const heroWeatherWaves = weather => (weather.waves !== null && weather.waves !==
 // Wave period in seconds. The marine data can be missing, so the wave height gives an estimate.
 const heroWeatherPeriod = weather => (weather.period !== null && weather.period !== undefined ? weather.period : heroWeatherClamp(4 + 1.2 * heroWeatherWaves(weather), 4, 12));
 
-// How strongly the carrier bobs. 1 is the approved look.
-const heroWeatherSwell = weather => heroWeatherClamp(heroWeatherWaves(weather) / 1.2, 0.6, 3.5);
+// The moonlight that falls through the gaps in the cloud, 0..1. It needs cloud with gaps, so it is 0 in a clear sky,
+// where the moon path does the work, and 0 in fog. Rain weakens it.
+const heroWeatherBreaks = (lit, cloud, fog, rain) => (fog > 0 ? 0 : heroWeatherClamp(lit * Math.min(1, 1.4 * cloud) * (1 - 0.6 * rain), 0, 1));
 
 // The scene that the sky and the sea draw: the weather and the real moon.
 const heroWeatherScene = (weather, moon) => {
@@ -105,7 +106,7 @@ const heroWeatherScene = (weather, moon) => {
     moon: live ? heroWeatherMoonSetting(moon.lit, weather.cloud, weather.fog) : moon.lit,
     moonPath: heroMoonPath(moon.phase),
     moonLit: moon.lit,
-    swell: heroWeatherSwell(weather),
+    breaks: heroWeatherBreaks(moon.lit, weather.cloud, weather.fog, weather.rain),
     foam: weather.state === 'gale' ? 1.7 : 1,
   };
 };

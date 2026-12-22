@@ -566,7 +566,7 @@ code, kbd, .mono {
   --hero-surface: calc(var(--hero-waterline) + var(--hero-water));
   --hero-depth: calc(max(100svh, 720px) - var(--hero-surface));
   /* The sea strip: from the horizon down to the cut line. The platform covers its lower end. */
-  --hero-sea-h: clamp(56px, 9.8vh, 104px);
+  --hero-sea-h: max(102px, 9vh); /* the horizon falls in the gap between the buttons and the profile icons */
 }
 
 .hero-stars {
@@ -618,6 +618,8 @@ code, kbd, .mono {
   width: var(--moon-size);
   aspect-ratio: 1;
 }
+
+.hero-moon > svg { filter: blur(var(--moon-blur, 0px)); overflow: visible; }
 
 .hero-moon::before {
   content: '';
@@ -776,13 +778,8 @@ body:has(#app-loader) .hero-rain-drop { animation-play-state: paused; }
 .hero-ship__label { fill: var(--sim-ink-muted, #9fb0c0); font: 9.17px var(--sim-font-ui); letter-spacing: .02em; pointer-events: none; }
 @media (max-width: 931px) { .hero-ship__label { display: none; } }
 
-/* The carrier's position comes from the hero clock. A slow swell lifts and rolls the hull a little about its waterline. */
-.hero-ship__hull { transform-origin: 270px 152px; animation: hero-ship-bob 5.2s ease-in-out infinite alternate; }
-@keyframes hero-ship-bob {
-  /* --hero-swell is 1 for the approved look. A gale sets it higher, so the hull rocks more. */
-  from { transform: translateY(0) rotate(calc(-0.35deg * var(--hero-swell, 1))); }
-  to { transform: translateY(calc(0.9px * var(--hero-swell, 1))) rotate(calc(0.35deg * var(--hero-swell, 1))); }
-}
+/* The carrier's position comes from the hero clock. The live water canvas lifts and pitches the hull on the same wave
+   that it draws (heroWaterHullPose), so the ship and the sea move together. */
 
 .hero-surface-site {
   position: absolute;
@@ -825,8 +822,7 @@ body:has(#app-loader) .hero-rain-drop { animation-play-state: paused; }
   .hero-surface-site .beacon,
   .hero-surface-site .morse,
   .hero-surface-site .refl,
-  .hero-surface-site .foam,
-  .hero-ship__hull { animation: none !important; opacity: 1; transform: none; }
+  .hero-surface-site .foam { animation: none !important; opacity: 1; transform: none; }
 }
 
 @media (max-width: 860px) {

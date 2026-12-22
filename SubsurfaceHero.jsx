@@ -576,7 +576,7 @@ const SubsurfaceHero = ({ onNavigate }) => {
 
   return (
     <section id="home" ref={heroRef} className="hero-scene" aria-labelledby="hero-name" data-visible={visible && !hidden ? 'true' : 'false'}
-      style={{ '--hero-swell': scene.swell, '--hero-foam': scene.foam }}>
+      style={{ '--hero-foam': scene.foam }}>
       <Sky weather={scene} late={step >= 1} />
       <HeroSection sectionRef={sectionRef} />
       <HeroPlume frame={frame} />
@@ -1322,7 +1322,9 @@ const Sky = ({ weather = HERO_WEATHER_DEFAULT, late = true } = {}) => {
     '--wx-fog': heroSkyRound(fog),
     '--wx-horizon': fog > 0 ? heroSkyRound(1 - 0.85 * fog) : 1,
     '--wx-moon-op': fog > 0 ? 0.5 : heroSkyRound(1 - 0.4 * cloud),
-    '--moon-glow': weather.moon,
+    // Behind an overcast deck the moon is a soft glow, not a grey disc.
+    '--moon-glow': heroSkyRound(Math.max(weather.moon, 0.7 * (weather.breaks || 0))),
+    '--moon-blur': deck > 0 ? '7px' : '0px',
   };
   return (
   <div data-layer="sky" aria-hidden="true" style={{

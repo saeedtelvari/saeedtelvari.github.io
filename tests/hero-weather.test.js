@@ -13,7 +13,7 @@ const heroSource = read('SubsurfaceHero.jsx');
 const defaultSource = seaSource.slice(seaSource.indexOf('const HERO_WEATHER_DEFAULT'), seaSource.indexOf('// The shader.'));
 const names = ['HERO_WEATHER_DEFAULT', 'HERO_WEATHER_TIMEOUT_MS', 'HERO_WEATHER_CACHE_KEY', 'HERO_WEATHER_CACHE_MS', 'HERO_WEATHER_SOURCE_URL',
   'heroMoonPhase', 'heroMoonPath', 'heroWeatherMoonSetting', 'heroWeatherMap', 'heroWeatherFallback', 'heroWeatherScene', 'heroWeatherNote',
-  'heroWeatherReadCache', 'heroWeatherWriteCache', 'heroWeatherOverride', 'heroWeatherInitial', 'heroWeatherFetch', 'heroWeatherStart', 'heroWeatherSwell', 'heroWeatherPeriod', 'heroWeatherWaves', 'HERO_WEATHER_MARINE_URL'];
+  'heroWeatherReadCache', 'heroWeatherWriteCache', 'heroWeatherOverride', 'heroWeatherInitial', 'heroWeatherFetch', 'heroWeatherStart', 'heroWeatherPeriod', 'heroWeatherWaves', 'HERO_WEATHER_MARINE_URL'];
 const load = () => {
   const context = { Date, Promise, JSON, Math, isFinite, Number, String, Array, Error };
   vm.runInNewContext(`${defaultSource}\n${weatherSource}\nthis.api = { ${names.join(', ')} };`, context);
@@ -80,7 +80,6 @@ test('the mapping survives missing data', () => {
   assert.equal(W.heroWeatherMap({ current: {} }, null), null);
   const noMarine = W.heroWeatherMap(forecast({}), null);
   assert.equal(noMarine.waves, null);
-  assert.ok(W.heroWeatherSwell(noMarine) > 0);
   assert.equal(W.heroWeatherMap(forecast({ visibility: null }), marine()).state, 'clear');
 });
 
@@ -89,7 +88,6 @@ test('the fallback is the typical North Sea night, which is the approved look', 
   assert.equal(fallback.live, false);
   assert.equal(fallback.state, 'typical');
   for (const key of Object.keys(W.HERO_WEATHER_DEFAULT)) assert.equal(fallback[key], W.HERO_WEATHER_DEFAULT[key], key);
-  assert.equal(W.heroWeatherSwell(fallback), 1, 'the swell is the approved bob');
   const note = W.heroWeatherNote(fallback);
   assert.equal(note.text, 'A typical North Sea night. Live weather is not available.');
   assert.equal(note.credit, false);
@@ -144,16 +142,23 @@ test('the moon setting follows the lit fraction and the cloud, and is off in fog
   assert.equal(W.heroWeatherScene(W.heroWeatherMap(forecast({ visibility: 500 }), marine()), full).moon, 0);
 });
 
-test('the gale raises the foam and the swell; the other states keep the approved look', () => {
+test('the gale raises the foam; the other states keep the approved look', () => {
   const full = { phase: 0.5, lit: 1, waxing: false };
   const gale = W.heroWeatherScene(W.heroWeatherMap(forecast({ wind_speed_10m: 17 }), marine(4.6)), full);
   const calm = W.heroWeatherScene(W.heroWeatherMap(forecast({}), marine(1.2)), full);
-  assert.ok(gale.foam > 1 && gale.swell > 2);
+  assert.ok(gale.foam > 1);
   assert.equal(calm.foam, 1);
-  assert.ok(Math.abs(calm.swell - 1) < 1e-9);
   const css = read('colors_and_type.css');
-  assert.match(css, /hero-ship-bob[^}]*\n[^}]*var\(--hero-swell, 1\)/);
   assert.match(css, /--hero-foam, 1/);
+});
+
+test('the moonlight through the cloud gaps needs cloud, and fog stops it', () => {
+  const full = { phase: 0.5, lit: 1, waxing: false };
+  const breaks = (current, wave) => W.heroWeatherScene(W.heroWeatherMap(forecast(current), marine(wave)), full).breaks;
+  assert.equal(breaks({ cloud_cover: 0 }, 1), 0);
+  assert.equal(breaks({ cloud_cover: 90 }, 1), 1);
+  assert.equal(breaks({ cloud_cover: 90, visibility: 500 }, 1), 0);
+  assert.ok(breaks({ cloud_cover: 90, rain: 4 }, 1) < 0.5);
 });
 
 test('the cache keeps data for 30 minutes and survives a storage that throws', () => {

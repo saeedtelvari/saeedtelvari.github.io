@@ -11,7 +11,7 @@ const css = read('colors_and_type.css');
 const block = source.slice(source.indexOf('// ---- hero water helpers'), source.indexOf('// ---- end hero water helpers'));
 const H = new Function(`${block}
 return { HERO_WATER_FRAME_MS, HERO_WATER_MAX_SNOW, HERO_LIVE_LAMPS, heroLiveRandom, heroWaterWave, heroWaterOrbit, heroWaterSnowCount,
-  heroWaterSnow, heroWaterDrift, heroWaterIsSummer, heroWaterSiteScale, heroWaterFish, heroWaterSchool };`)();
+  heroWaterSnow, heroWaterDrift, heroWaterIsSummer, heroWaterSiteScale, heroWaterFish, heroWaterSchool, heroWaterSurface, heroWaterHullPose };`)();
 const near = (a, b, tolerance, msg) => assert.ok(Math.abs(a - b) <= tolerance, `${msg}: ${a} vs ${b}`);
 
 test('the wavelength is the deep-water value g T^2 / 2 pi', () => {
@@ -30,6 +30,24 @@ test('the orbit radius is 6 times the true size at the surface and falls with ex
   const r10 = H.heroWaterOrbit(1.88, pxPerM, wave.k, 10), r20 = H.heroWaterOrbit(1.88, pxPerM, wave.k, 20);
   near(r20 / r10, Math.exp(-wave.k * 10), 1e-9, 'decay with depth');
   assert.ok(r10 < H.heroWaterOrbit(1.88, pxPerM, wave.k, 0) && r20 < r10, 'the radius falls with depth');
+});
+
+test('the drawn surface has the same 6 times scale as the orbits, and stays in the band', () => {
+  const pxPerM = 72 / 76, wave = H.heroWaterWave(6.25, 1.8, pxPerM), surface = H.heroWaterSurface(wave, 1.8, pxPerM);
+  near(surface.amplitude, 0.9 * pxPerM * 6, 1e-9, 'height');
+  near(2 * Math.PI / surface.k, wave.length * pxPerM * 6, 1e-9, 'length');
+  const gale = H.heroWaterSurface(H.heroWaterWave(12, 9, pxPerM), 9, pxPerM);
+  assert.equal(gale.amplitude, 15, 'a cap, so the trough of a storm stays above the seabed');
+  for (let x = 0; x < 1440; x += 7) assert.ok(Math.abs(gale.y(x, 3)) <= 1.1 * gale.amplitude + 1e-9);
+});
+
+test('the carrier moves less than the water and pitches 1.8 degrees at most', () => {
+  const pxPerM = 72 / 76, surface = H.heroWaterSurface(H.heroWaterWave(9.5, 4.6, pxPerM), 4.6, pxPerM);
+  for (let t = 0; t < 20; t += 0.25) {
+    const pose = H.heroWaterHullPose(surface, 1290, t);
+    assert.ok(Math.abs(pose.heave) <= 0.5 * surface.amplitude && Math.abs(pose.pitch) <= 1.8);
+  }
+  assert.match(source, /if \(!running\) return undefined;/, 'no motion of the hull under reduced motion');
 });
 
 test('the particle count follows the width and has a cap of 160', () => {
