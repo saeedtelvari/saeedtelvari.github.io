@@ -82,9 +82,12 @@ test('the fish: 28 on desktop, 16 on phones, 15 to 30 m and a circle of 70 px or
 });
 
 test('the site scale follows the hero site width', () => {
-  near(H.heroWaterSiteScale(1440, false), 648 / 540, 1e-9, 'desktop cap');
-  near(H.heroWaterSiteScale(1000, false), 504 / 540, 1e-9, 'desktop 50.4vw');
-  near(H.heroWaterSiteScale(390, true), 0.62 * 390 / 540, 1e-9, 'phone 62vw');
+  near(H.heroWaterSiteScale(1920, false, 72), 648 / 540, 1e-9, 'desktop cap');
+  for (const well of [68, 69, 70, 71, 72]) {
+    const scale = H.heroWaterSiteScale(1000, false, well);
+    near(10 * well + 346 * scale, 985, 1e-9, 'the stern stays inside the viewport');
+  }
+  near(H.heroWaterSiteScale(390, true, 72), 0.62 * 390 / 540, 1e-9, 'phone 62vw');
 });
 
 test('the loop runs at 30 fps at most, only while the hero is in view and the tab is visible', () => {

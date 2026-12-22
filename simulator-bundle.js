@@ -6027,8 +6027,8 @@ const SIM_DEFAULT_PALETTE = 'north-sea';
 // previews show four steps of the night rock ramp and three CO₂ colours.
 const SIM_PALETTES = [{
   id: 'north-sea',
-  label: 'North Sea night',
-  hint: 'Slate rock, the homepage colours',
+  label: 'North Sea',
+  hint: 'Slate rock and teal controls',
   ramp: ['#a9b6c4', '#738294', '#445367', '#1d2937'],
   fluids: ['#38e8d1', '#6a99ff', '#ff99c2']
 }, {
@@ -6247,9 +6247,10 @@ const simRowAt = (history, year) => {
 const simStoredTheme = storage => {
   try {
     const value = storage?.getItem(SIM_THEME_KEY);
-    return value === 'day' || value === 'night' ? value : 'night';
+    if (value === 'day' || value === 'night') return value;
+    return storage?.getItem('portfolio-theme') === 'deep' ? 'night' : 'day';
   } catch (_) {
-    return 'night';
+    return 'day';
   }
 };
 const simPersistTheme = (theme, storage) => {

@@ -4,7 +4,7 @@
 // A caption has two sentences at most. *h* marks italic text. Chapters with two captions switch at the middle.
 const SITE_STORY = {
   label: 'From orbit to a live vertical-equilibrium model',
-  name: 'Sa’eed Telvari',
+  name: 'Sa’eid Telvari',
   // The CO₂ numbers of chapter 0. base and baseYear are the start of the count: the level before industry.
   // value and year come from the NOAA Mauna Loa record: the annual mean of the latest complete year, in ppm.
   // To update them, read the last row of the file at url, then write its year and its mean here (see the spec, Rules for the story).

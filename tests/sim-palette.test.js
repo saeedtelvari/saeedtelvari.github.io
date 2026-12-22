@@ -28,7 +28,7 @@ const earthDay = block(css, '.ve-standalone[data-theme="day"]');
 
 test('North Sea is the first palette and the default', () => {
   assert.equal(h.SIM_PALETTES[0].id, 'north-sea');
-  assert.equal(h.SIM_PALETTES[0].label, 'North Sea night');
+  assert.equal(h.SIM_PALETTES[0].label, 'North Sea');
   assert.equal(h.simStoredPalette(null), 'north-sea');
   assert.equal(h.simStoredPalette({ getItem: () => 'nope' }), 'north-sea');
   assert.equal(h.simStoredPalette({ getItem: () => 'earth' }), 'earth');
@@ -56,7 +56,8 @@ test('North Sea keeps the Earth data colours', () => {
     const earth = tokens(b);
     for (const key of Object.keys(earth).filter(k => /^--sim-(c|glow)-/.test(k))) assert.equal(own[key], earth[key], key);
   }
-  assert.equal(tokens(night)['--sim-focus'], tokens(earthNight)['--sim-focus']);
+  assert.equal(tokens(night)['--sim-focus'], '#75e4db');
+  assert.equal(tokens(day)['--sim-focus'], '#006973');
 });
 
 test('North Sea text meets 4.5:1 contrast on its surfaces', () => {

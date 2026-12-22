@@ -120,7 +120,7 @@
 }
 
 .ve-standalone[data-palette="north-sea"] {
-  /* North Sea night: the homepage night tokens with Earth's data colours */
+  /* North Sea night: cool slate surfaces with Earth's data colours */
   --sim-bg: #0f1722;
   --sim-surface: #16212f;
   --sim-surface-2: #1c2a3b;
@@ -130,10 +130,10 @@
   --sim-ink: #e8edf2;
   --sim-ink-muted: #9fb0c0;
   --sim-ink-faint: #8396a9;
-  --sim-accent: #e8a15a;
-  --sim-accent-ink: #1e1206;
-  --sim-accent-soft: rgba(232, 161, 90, 0.14);
-  --sim-focus: #e8a15a;
+  --sim-accent: #75e4db;
+  --sim-accent-ink: #112f46;
+  --sim-accent-soft: rgba(117, 228, 219, 0.14);
+  --sim-focus: #75e4db;
   --sim-danger: #ff8b80;
   --sim-warning: #f2c66d;
 
@@ -175,10 +175,10 @@
   --sim-ink: #18222e;
   --sim-ink-muted: #4a5a6c;
   --sim-ink-faint: #5b6c7f;
-  --sim-accent: #a4521b;
+  --sim-accent: #006973;
   --sim-accent-ink: #ffffff;
-  --sim-accent-soft: rgba(164, 82, 27, 0.1);
-  --sim-focus: #a4521b;
+  --sim-accent-soft: rgba(0, 105, 115, 0.1);
+  --sim-focus: #006973;
   --sim-danger: #b4232a;
   --sim-warning: #8a5a00;
 
@@ -586,12 +586,12 @@
   gap: 10px;
   flex-direction: column;
   gap: 18px;
-  color: #9aa6bf;
-  background: #0b1120;
+  color: #455e70;
+  background: #f4f8f9;
   font: 600 13px/1.4 'Open Sans', system-ui, sans-serif;
 }
 /* The logo breathes while the simulator loads (keyframes in colors_and_type.css). */
-.ve-app-loader__mark { width: 72px; height: 72px; animation: loader-mark-breathe 1.8s ease-in-out infinite; }
+.ve-app-loader__mark { filter: brightness(0) saturate(100%) invert(27%) sepia(88%) saturate(808%) hue-rotate(143deg) brightness(95%); width: 72px; height: 72px; animation: loader-mark-breathe 1.8s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .ve-app-loader__mark { animation: none; } }
 
 .ve-standalone :focus-visible {

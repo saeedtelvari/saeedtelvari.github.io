@@ -1,96 +1,174 @@
 <!DOCTYPE html>
-<html lang="en" class="site-ns">
+<html lang="en" class="portfolio">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Sa'eed Telvari — CO₂ storage and reservoir simulation</title>
-  <meta name="description" content="Sa'eed Telvari is a PhD candidate at Heriot-Watt University who builds vertical-equilibrium models in MRST for CO₂ storage in depleted gas fields.">
+  <title>Sa'eid Telvari — CO₂ storage and reservoir simulation</title>
+  <meta name="description" content="Sa'eid Telvari is a PhD candidate at Heriot-Watt University who builds vertical-equilibrium models in MRST for CO₂ storage in depleted gas fields.">
   <link rel="canonical" href="https://saeedtelvari.github.io/">
-  <meta name="theme-color" content="#0f1722">
+  <meta name="theme-color" content="#f4f8f9">
   <meta property="og:type" content="profile">
-  <meta property="og:title" content="Sa'eed Telvari — CO₂ storage and reservoir simulation">
+  <meta property="og:title" content="Sa'eid Telvari — CO₂ storage and reservoir simulation">
   <meta property="og:description" content="Vertical-equilibrium models of CO₂ storage in depleted gas fields, a browser-based VE simulator for CO₂ storage, publications and CV.">
   <meta property="og:url" content="https://saeedtelvari.github.io/">
   <meta property="og:image" content="https://saeedtelvari.github.io/assets/social-card.jpg">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="Sa'eed Telvari, with a cutaway of the sea and the rock under an offshore platform, and a glowing plume of CO₂ trapped under a dome">
+  <meta property="og:image:alt" content="Sa'eid Telvari, with a cutaway of the sea and the rock under an offshore platform, and a glowing plume of CO₂ trapped under a dome">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="Sa'eed Telvari — CO₂ storage and reservoir simulation">
+  <meta name="twitter:title" content="Sa'eid Telvari — CO₂ storage and reservoir simulation">
   <meta name="twitter:description" content="Vertical-equilibrium models of CO₂ storage in depleted gas fields, a browser-based VE simulator for CO₂ storage, publications and CV.">
   <meta name="twitter:image" content="https://saeedtelvari.github.io/assets/social-card.jpg">
-  <script type="application/ld+json">{"@context":"https://schema.org","@type":"Person","name":"Sa'eed Telvari","url":"https://saeedtelvari.github.io/","image":"https://saeedtelvari.github.io/assets/social-card.jpg","jobTitle":"PhD Candidate in Petroleum Engineering","affiliation":{"@type":"CollegeOrUniversity","name":"Heriot-Watt University"},"alumniOf":{"@type":"CollegeOrUniversity","name":"Amirkabir University of Technology"},"knowsAbout":["Vertical equilibrium models","CO2 storage","Depleted gas reservoirs","Reservoir simulation","MRST","Machine learning for permeability upscaling"],"email":"st4014@hw.ac.uk","sameAs":["https://orcid.org/0000-0002-4896-295X","https://scholar.google.co.uk/citations?user=_nGa8EQAAAAJ","https://github.com/saeedtelvari","https://www.linkedin.com/in/stelvari/"]}</script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"Person","name":"Sa'eid Telvari","url":"https://saeedtelvari.github.io/","image":"https://saeedtelvari.github.io/assets/social-card.jpg","jobTitle":"PhD Candidate in Petroleum Engineering","affiliation":{"@type":"CollegeOrUniversity","name":"Heriot-Watt University"},"alumniOf":{"@type":"CollegeOrUniversity","name":"Amirkabir University of Technology"},"knowsAbout":["Vertical equilibrium models","CO2 storage","Depleted gas reservoirs","Reservoir simulation","MRST","Machine learning for permeability upscaling"],"email":"st4014@hw.ac.uk","sameAs":["https://orcid.org/0000-0002-4896-295X","https://scholar.google.co.uk/citations?user=_nGa8EQAAAAJ","https://github.com/saeedtelvari","https://www.linkedin.com/in/stelvari/"]}</script>
   <link rel="preconnect" href="https://unpkg.com" crossorigin>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <!-- The font sheet loads without blocking the first paint. The text shows in a system font until the fonts arrive. -->
-  <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700&family=Open+Sans:wght@400;600&family=JetBrains+Mono:wght@400;500&display=swap" onload="this.onload=null;this.rel='stylesheet'">
-  <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700&family=Open+Sans:wght@400;600&family=JetBrains+Mono:wght@400;500&display=swap"></noscript>
-  <link rel="stylesheet" href="./colors_and_type.css?v=66">
+  <link rel="stylesheet" href="./colors_and_type.css?v=67">
+  <link rel="stylesheet" href="./portfolio-theme.css?v=1">
+  <script src="./portfolio-theme.js?v=1"></script>
+  <link rel="stylesheet" href="./one-well.css?v=5">
   <link rel="icon" href="./favicon.ico?v=2" sizes="48x48">
   <link rel="icon" href="./assets/logo-s.svg?v=1" type="image/svg+xml">
   <link rel="apple-touch-icon" href="./assets/apple-touch-icon.png?v=2">
+  <script defer src="./assets/futures/three.min.js"></script>
+  <script defer src="./ve2d-model.js"></script>
+  <script defer src="./three-phase-ve.js?v=5"></script>
+  <script defer src="./assets/futures/runs.js?v=5"></script>
+  <script defer src="./futures-surface.js?v=5"></script>
+  <script defer src="./one-well.js?v=5"></script>
   <script defer src="https://unpkg.com/react@18.3.1/umd/react.production.min.js"></script>
   <script defer src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js"></script>
-  <script defer src="./bundle.js?v=74"></script>
-  <style>
-    *, *::before, *::after { box-sizing: border-box; }
-    html, body { margin: 0; padding: 0; }
-    body { background: #0f1722; color: #e8edf2; overflow-x: hidden; }
-    ::-webkit-scrollbar { width: 10px; }
-    ::-webkit-scrollbar-track { background: #0f1722; }
-    ::-webkit-scrollbar-thumb { background: #34475f; border-radius: 6px; }
-    ::-webkit-scrollbar-thumb:hover { background: #46607d; }
-
-    /* The night sky and ground the hero draws, shown until React renders it, then faded out. */
-    #app-loader {
-      position: fixed;
-      inset: 0;
-      z-index: 99999;
-      background: linear-gradient(180deg, #070d1a 0, #111e32 calc(max(42vh, 480px) * 0.58), #253449 max(42vh, 480px), #141c27 max(42vh, 480px), #0f1722 100%);
-      transition: opacity 450ms cubic-bezier(0.23, 1, 0.32, 1);
-    }
-    #app-loader.loader-finished { opacity: 0; pointer-events: none; }
-    /* The loader shows the hero text in the place where React draws it, so the visitor reads it before React runs.
-       The classes come from colors_and_type.css. The name has no reveal animation here. */
-    #app-loader .loader-name { color: #e4eef6; }
-    .shell-progress {
-      position: absolute;
-      left: 0;
-      top: 0;
-      width: 28%;
-      height: 2px;
-      background: #e8a15a;
-      animation: shell-progress 1.3s cubic-bezier(0.4, 0, 0.2, 1) infinite;
-    }
-    @keyframes shell-progress {
-      from { transform: translateX(-100%); }
-      to { transform: translateX(360%); }
-    }
-    @media (prefers-reduced-motion: reduce) {
-      .shell-progress { width: 100%; opacity: 0.4; animation: none; }
-    }
-  </style>
+  <script defer src="./bundle.js?v=77"></script>
 </head>
 <body>
-  <div id="app-loader" aria-hidden="true">
-    <img class="loader-mark" src="./assets/logo-s.svg?v=1" alt="" width="40" height="40">
-    <div class="hero-identity">
-      <p class="hero-role">PhD candidate, Heriot-Watt University</p>
-      <div class="hero-name loader-name">Sa’eed Telvari</div>
-      <p class="hero-summary">
-        I build vertical-equilibrium models of CO<sub>2</sub> storage in depleted gas fields: reduced-order simulators
-        that run up to 100× faster than full 3D compositional models (preprint, 2026).
-      </p>
+  <a class="skip-link" href="#research">Skip to research</a>
+  <header>
+    <a class="signature" href="#main-content" aria-label="Sa’eid Telvari, portfolio home">
+      <img width="38" height="38" src="./assets/logo-s.svg" alt="">
+      <span>Sa’eid Telvari</span>
+    </a>
+    <button id="menu" type="button" aria-expanded="false" aria-controls="links">Menu</button>
+    <nav id="links" aria-label="Portfolio">
+      <a href="#research">Research</a>
+      <a href="#projects">Projects</a>
+      <a href="#publications">Papers</a>
+      <a href="#experience">Experience</a>
+      <a href="./cv.html">CV</a>
+      <a href="#contact">Contact <span aria-hidden="true">↗</span></a>
+    </nav>
+    <button id="theme" type="button" aria-label="Deep blue theme" aria-pressed="false" title="Switch colour theme">
+      <svg width="21" height="21" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7">
+        <circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18Z" fill="currentColor"/>
+      </svg>
+    </button>
+  </header>
+  <main id="main-content" tabindex="-1">
+    <div class="opening">
+      <section class="stage" aria-label="Reservoir experiment" data-phase="intro">
+        <div class="copy">
+          <div class="kicker">PhD Candidate in Petroleum Engineering</div>
+          <div id="intro">
+            <h1>Sa’eid <i>Telvari</i></h1>
+            <p>I develop fast reservoir models to predict how CO₂ moves through depleted gas fields. That speed lets me test many possible versions of the geology.</p>
+            <div class="profile-links">
+              <a href="#research">Explore my research <span aria-hidden="true">↗</span></a>
+              <a href="./cv.html">View CV</a>
+            </div>
+          </div>
+          <div id="pick" hidden>
+            <h2>Where would <br>you <i>measure?</i></h2>
+            <p>Will the CO₂ layer exceed 10 cm? Move the sensor to a spot where the runs disagree.</p>
+            <div class="split">
+              <div><strong id="yes"></strong> above 10 cm <span><strong id="no"></strong> at or below</span></div>
+              <div class="bar"><div id="fraction"></div></div>
+            </div>
+          </div>
+          <div id="result" hidden>
+            <h2><span id="excluded"></span> <i>ruled out.</i></h2>
+            <p id="reading"></p>
+            <p id="conclusion"></p>
+          </div>
+          <div id="lab" hidden>
+            <h2>Inside a <i>forecast.</i></h2>
+            <label class="case-row">Scenario <select id="scenario"></select></label>
+            <p id="rock"></p>
+            <fieldset id="parameters">
+              <legend>Change one input to test its effect</legend>
+              <label class="case-row">Initial methane cap
+                <select id="closure">
+                  <option value="west">West</option><option value="east">East</option>
+                  <option value="both">Both closures</option><option value="none">No methane</option>
+                </select>
+              </label>
+              <label for="cap">Cap thickness at crest <output id="cap-value"></output></label>
+              <input type="range" id="cap" min="5" max="35" step="1">
+              <label for="fault">Fault network multiplier <output id="fault-value"></output></label>
+              <input type="range" id="fault" min="-4" max="0" step="any">
+              <div class="ends"><span>Nearly sealed</span><span>Open</span></div>
+            </fieldset>
+            <p id="run-status" role="status"></p>
+          </div>
+        </div>
+        <div class="scene">
+          <div id="viewport" tabindex="0" role="group" aria-label="CO₂ plumes. Drag or use arrow keys to rotate the reservoir."></div>
+          <div class="pin injector" aria-hidden="true"><span>Injection well</span></div>
+          <div class="pin sensor" aria-hidden="true" hidden><span>Sensor</span></div>
+          <span id="mobile-year" aria-hidden="true"></span>
+          <div class="tools">
+            <button type="button" id="section-toggle" aria-pressed="false" hidden>Vertical section</button>
+            <button id="reset-view" type="button" hidden>Reset view</button>
+            <button id="mode" type="button" title="Switch between map and 3D view">
+              <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5"><path d="m2 8 10-5 10 5-10 5zM2 12l10 5 10-5M2 16l10 5 10-5"/></svg>
+              <span>Map view</span>
+            </button>
+          </div>
+          <figure id="section-view" hidden>
+            <figcaption>Through both structural highs · <span id="section-year"></span></figcaption>
+            <svg viewBox="0 0 600 275" role="img" aria-label="Depth section, east to west, showing methane above CO₂ above brine."></svg>
+            <div class="section-key"><span>CH₄</span><span>CO₂</span><span>Brine</span></div>
+            <small>Depth in metres · Vertical scale exaggerated</small>
+          </figure>
+          <div id="probe" hidden></div>
+          <div class="layers" aria-label="Visible layers" role="group">
+            <button id="co2" type="button" aria-label="CO₂ layer" aria-pressed="true">CO₂<span class="ramp" aria-hidden="true"><span>0</span><span>50</span><span>100%</span></span></button>
+            <button id="methane" type="button" aria-label="Methane layer" aria-pressed="true">CH₄<span class="ramp" aria-hidden="true"><span>0</span><span>50</span><span>100%</span></span></button>
+            <span class="fault-key">Faults</span>
+            <small>32 × 20 km</small><small class="orientation">E ← → W</small>
+          </div>
+        </div>
+        <div class="actions">
+          <div class="experiment">
+            <h2>One well. <i>A hundred futures.</i></h2>
+            <p>Colour shows the share of runs with more than 10 cm of each gas. Select a gas to hide or show it.</p>
+          </div>
+          <button id="explore" type="button">Explore runs</button>
+          <button class="primary" id="action" type="button"><span>Place a sensor</span> <span aria-hidden="true">↗</span></button>
+          <button id="hint" type="button" hidden>Find a 50/50 split</button>
+          <button id="compare" type="button" hidden>Show all 100</button>
+          <button id="original" type="button" hidden>Show original</button>
+          <button id="back" type="button" hidden>Back</button>
+        </div>
+        <div class="status" role="status"></div>
+      </section>
+      <div class="bottom">
+        <div class="timeline" id="timeline">
+          <button id="play" type="button" aria-label="Play timeline" title="Play timeline">
+            <svg viewBox="0 0 22 22" width="22" height="22" fill="currentColor" aria-hidden="true"><path d="M5 2 20 11 5 20Z"/></svg>
+          </button>
+          <div class="scale">
+            <div class="track"><div></div></div>
+            <input id="time" type="range" min="0" max="100" step="0.05" value="0" aria-label="Simulation year">
+            <div class="ticks" aria-hidden="true"><span>0</span><span>25</span><span>50</span><span>75</span><span>100<small> years</small></span></div>
+          </div>
+        </div>
+        <div class="notes">
+          <div class="stats"><span>Year <output id="year" for="time">0</output></span><span id="count">100 simulated scenarios</span></div>
+          <button id="explain" type="button" aria-haspopup="dialog">How it works <span aria-hidden="true">ⓘ</span></button>
+        </div>
+      </div>
     </div>
-    <div class="shell-progress"></div>
-  </div>
-  <div id="root"></div>
-  <noscript>
-    <style>#app-loader { display: none; }</style>
-    <main style="max-width:720px;margin:0 auto;padding:48px 24px;font-family:'Open Sans',system-ui,sans-serif;line-height:1.7">
-      <h1 style="font-family:Montserrat,system-ui,sans-serif">Sa'eed Telvari</h1>
-      <p>PhD candidate, Heriot-Watt University. I build vertical-equilibrium models of CO₂ storage in depleted gas fields. They reproduce compositional simulations, with speed-ups of up to 100× (preprint, 2026).</p>
+    <div id="root"></div>
+    <noscript>
+      <style>.scene, .actions, .bottom, .profile-links, #menu, #links { display:none } .opening { min-height:0 }</style>
+      <p>I build vertical-equilibrium models of CO₂ storage in depleted gas fields. They reproduce compositional simulations, with speed-ups of up to 100× (preprint, 2026).</p>
       <p>
         <a href="./simulator.html">VE simulator</a> ·
         <a href="./ve-story.html">How VE models work</a> ·
@@ -100,8 +178,24 @@
         <a href="https://github.com/saeedtelvari">GitHub</a> ·
         <a href="mailto:st4014@hw.ac.uk">st4014@hw.ac.uk</a>
       </p>
-      <p>The interactive homepage needs JavaScript.</p>
-    </main>
-  </noscript>
+    </noscript>
+  </main>
+  <dialog aria-labelledby="about">
+    <form method="dialog"><button aria-label="Close" autofocus>×</button></form>
+    <h2 id="about">How it works</h2>
+    <p>In my <a href="https://doi.org/10.31223/X5P49D" target="_blank" rel="noreferrer">three-phase vertical equilibrium paper ↗</a>, methane sits above CO₂, with brine beneath both. The gases compress and flow separately. As CO₂ enters the reservoir, it can displace methane or move underneath it.</p>
+    <p>These 100 forecasts share one synthetic field, 32 km by 20 km, with folded rock and nine curved faults. Each targets 1 Mt of CO₂ per year for 30 years. The rate drops if the injector cell reaches 230 bar. That limit is specific to this example.</p>
+    <h3>What changes between runs?</h3>
+    <p>Methane starts in the western closure, the eastern closure or both, 5–35 m thick at the crest. One multiplier from 0.0001 to 1 scales flow across the fault network. Each fault has its own displacement, which reduces the thickness available for flow. Initial brine pressure at 1,500 m ranges from 115 to 175 bar and porosity from 14 to 28%. Each permeability map has its own orientation, continuity and median (75–750 mD).</p>
+    <p>Use Explore runs to isolate a forecast, change its methane cap or fault transmissibility and solve it again in your browser. Vertical section cuts through both structural highs. The 100 original runs stay unchanged. In the overhead view, west is on the right.</p>
+    <h3>Reading the map</h3>
+    <p>Colours show the share of displayed runs with more than 10 cm of each gas. CO₂ runs from turquoise to deep blue, methane from lilac to purple. Darker colours mean more runs. Where both occur, methane sits on top. Toggle either gas to see the other clearly. In a single run the outline shows the plume boundary.</p>
+    <p>Each of the 128 × 80 cells is 250 m across and 60 m thick. Brine fills the space below the gases. Relief is exaggerated. The model saves quarterly snapshots in the first year, then every six months through year 5, annually through year 15, every 2½ years through year 25 and every five years thereafter. Playback slows down during early injection. Between snapshots the map blends frequencies and marks estimated counts with ≈. Single runs interpolate layer heights. Dashed lines trace faults.</p>
+    <h3>Why one reading?</h3>
+    <p>One run is chosen at random as the hidden answer. At year 50, an ideal sensor reports which side of the 10 cm threshold that cell falls on. Every run that disagrees drops out. A 50/50 split eliminates half the runs whichever reading you get.</p>
+    <p>This browser implementation uses the paper’s sharp interfaces and 60 °C fluid fits. It omits mixing, dissolution, residual trapping and capillary effects. Faults restrict lateral flow without leaking vertically. The counts describe these simulations and do not give probabilities for a real site.</p>
+    <p><a href="./simulator.html#uncertainty">Open the separate saline-aquifer simulator ↗</a></p>
+    <p><a href="#publications">Read my publications ↗</a></p>
+  </dialog>
 </body>
 </html>

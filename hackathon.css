@@ -88,8 +88,7 @@ html:has(.hk-page) { scroll-behavior: smooth; }
   font: 700 clamp(32px, 4.3vw, 56px)/1.06 var(--sim-font-head);
   letter-spacing: -0.02em;
   text-wrap: balance;
-  background: linear-gradient(100deg, #fff 30%, #ffd2b0 62%, #f0884a);
-  -webkit-background-clip: text; background-clip: text; color: transparent;
+  color: var(--sim-ink);
 }
 .hk-lead { max-width: 56ch; margin-top: 20px !important; color: rgba(232, 237, 242, 0.86); font-size: 17.5px; line-height: 1.7; }
 .hk-lead strong { color: #fff; }

@@ -12,7 +12,7 @@ const Footer = ({ onNavigate, geological = false }) => {
         <div className="site-footer__brand">
           <img className="site-footer__mark" src="./assets/logo-s.svg?v=1" alt="" width="36" height="36" loading="lazy" />
           <div>
-            <p className="site-footer__name">© 2024–2026 Sa’eed Telvari</p>
+            <p className="site-footer__name">© 2024–2026 Sa’eid Telvari</p>
             <p className="site-footer__affiliation">Institute of GeoEnergy Engineering, Heriot-Watt University, Edinburgh</p>
           </div>
         </div>

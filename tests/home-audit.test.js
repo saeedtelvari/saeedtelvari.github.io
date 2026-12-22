@@ -21,13 +21,13 @@ test('the hero summary links to the id of the preprint card', () => {
   assert.match(read('index.html'), /up to 100× \(preprint, 2026\)/);
 });
 
-test('the doors nav has the three targets', () => {
-  const hero = read('SubsurfaceHero.jsx');
-  const nav = hero.match(/<nav className="hero-doors[^>]*aria-label="Paths for visitors">([\s\S]*?)<\/nav>/);
-  assert.ok(nav, 'the doors nav exists with its label');
+test('research resources keep the three visitor paths together below the introduction', () => {
+  const section = read('HomeSections.jsx').split('const ResearchSection')[1].split('const ProjectsSection')[0];
+  const nav = section.match(/<nav className="research__links" aria-label="Research resources">([\s\S]*?)<\/nav>/);
+  assert.ok(nav, 'the links are in a named navigation region');
   const hrefs = [...nav[1].matchAll(/href="([^"]+)"/g)].map(match => match[1]);
   assert.deepEqual(hrefs, ['#publications', './cv.html', './simulator.html#method']);
-  assert.ok(hero.indexOf('hero-actions') < hero.indexOf('hero-doors'), 'the doors come after the buttons');
+  assert.ok(section.indexOf('className="lead"') < nav.index);
 });
 
 test('the CV PDF is off the site until its print layout is fixed, and the Contact section links to the web CV', () => {
@@ -52,7 +52,7 @@ test('the preprint BibTeX is a @misc entry with the venue notes, the DOI and the
   assert.ok(preprint, 'the preprint is in the list');
   assert.match(preprint.bibtex, /^@misc\{/);
   assert.match(preprint.bibtex, /howpublished=\{EarthArXiv preprint\}/);
-  assert.match(preprint.bibtex, /note=\{Under review in Geoenergy Science and Engineering\}/);
+  assert.match(preprint.bibtex, /note=\{Accepted for publication in Geoenergy Science and Engineering\}/);
   assert.match(preprint.bibtex, /doi=\{10\.31223\/X5P49D\}/);
   assert.match(preprint.bibtex, /year=\{2026\}/);
 });
@@ -75,16 +75,16 @@ test('the demos say which model they show, and the receipt does not claim a spee
   assert.match(read('site-content.js'), /It is a teaching model of a saline aquifer\. The depleted-gas model is in the 2026 preprint\./);
 });
 
-test('the loader shows the hero text, and the font sheets do not block the first paint', () => {
-  for (const page of ['index.html', 'cv.html']) {
-    const html = read(page);
-    assert.match(html, /<link rel="preload" as="style" href="https:\/\/fonts\.googleapis\.com[^"]*display=swap" onload="this\.onload=null;this\.rel='stylesheet'">/, page);
-    assert.match(html, /<noscript><link rel="stylesheet" href="https:\/\/fonts\.googleapis\.com/, page);
-  }
-  const loader = read('index.html').match(/<div id="app-loader"[\s\S]*?<div class="shell-progress">/)[0];
-  assert.match(loader, /class="hero-role"/);
-  assert.match(loader, /Sa’eed Telvari/);
-  assert.match(loader, /class="hero-summary"/);
+test('the homepage shows a single-line identity before scripts run, and the CV preloads its fonts', () => {
+  const cv = read('cv.html');
+  assert.match(cv, /<link rel="preload" as="style" href="https:\/\/fonts\.googleapis\.com[^"]*display=swap" onload="this\.onload=null;this\.rel='stylesheet'">/);
+  assert.match(cv, /<noscript><link rel="stylesheet" href="https:\/\/fonts\.googleapis\.com/);
+  const index = read('index.html');
+  assert.match(index, /<h1>Sa’eid <i>Telvari<\/i><\/h1>/);
+  assert.match(index, /PhD Candidate in Petroleum Engineering/);
+  assert.match(index, /href="#research">Explore my research/);
+  assert.match(read('one-well.css'), /h1 \{[^}]+white-space: nowrap/);
+  assert.doesNotMatch(index, /app-loader|fonts\.googleapis/);
 });
 
 test('the footer links are at least 24 px tall, and the simulator main can take focus', () => {

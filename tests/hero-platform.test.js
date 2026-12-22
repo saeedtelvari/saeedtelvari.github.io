@@ -74,8 +74,10 @@ test('the platform has the requested equipment', () => {
   assert.match(drawing, /M-8 104H118V111H-8Z/, 'cellar deck');
 });
 
-test('desktop width is 20 percent larger and phones crop closer', () => {
-  assert.match(css, /\.hero-surface-site \{[^}]*width: min\(648px, 50\.4vw\);/);
+test('the platform and jacket share the desktop width and phones crop closer', () => {
+  assert.match(source, /heroSiteWidthPct\(heroGeology\.wellXPct\)/);
+  assert.match(css, /\.hero-surface-site \{[^}]*width: min\(648px, var\(--hero-site-width\)\);/);
+  assert.match(css, /\.hero-water__site \{[^}]*width: min\(648px, var\(--hero-site-width\)\);/);
   assert.match(css, /aspect-ratio: 540 \/ 160;/);
   assert.match(css, /@media \(max-width: 600px\) \{\s*\.hero-surface-site \{ width: 62vw; \}/);
 });

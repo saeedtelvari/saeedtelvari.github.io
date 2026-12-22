@@ -24,7 +24,13 @@ for (const page of ['index.html', 've-story.html', 'simulator.html']) {
 
 has('SubsurfaceHero.jsx', /Open the VE simulator/, 'hero needs a primary simulator CTA');
 has('SubsurfaceHero.jsx', /How VE models work/, 'hero needs a second button for the story page');
-has('SubsurfaceHero.jsx', /aria-label=\{label\}/, 'social links need distinct accessible names');
+has('index.html', /id="links" aria-label="Portfolio"/, 'the homepage has portfolio navigation');
+has('index.html', /aria-label="Simulation year"/, 'the homepage timeline has an accessible name');
+has('index.html', /assets\/futures\/runs\.js/, 'the homepage uses the precomputed spatial scenarios');
+has('App.jsx', /<ResearchSection \/>[\s\S]*<ProjectsSection \/>[\s\S]*<PublicationsSection \/>[\s\S]*<ExperienceSection \/>[\s\S]*<ContactSection \/>/, 'the portfolio follows the introduction');
+lacks('App.jsx', /<SubsurfaceHero\b/, 'do not start the former homepage worker');
+has('HomeSections.jsx', /className="contact__profiles"/, 'the homepage retains the profile links');
+has('Header.jsx', /home && <ul className="hero-profiles"[\s\S]*?aria-label=\{label\}/, 'social links need distinct accessible names');
 has('SubsurfaceHero.jsx', /aria-label="Simulation year"/, 'hero timeline slider needs an accessible name');
 has('SubsurfaceHero.jsx', /new Worker\(['"]\.\/hero-simulation-worker\.js/, 'hero precomputation must run off the main thread');
 assert.ok(fs.existsSync(path.join(root, 'hero-simulation-worker.js')), 'hero worker must exist');
@@ -46,7 +52,7 @@ lacks('CVPage.jsx', /Saeed-Telvari-CV\.pdf/, 'CV page must not request a missing
 lacks('CVPage.jsx', /Print or save as PDF/, 'the CV page has no PDF button until the print layout is fixed');
 has('CVPage.jsx', /SITE_PUBLICATIONS/, 'CV page needs evidence beyond education and skills');
 lacks('CVPage.jsx', /headerbg3|backgroundImage/, 'CV has no photo background');
-has('cv.html', /<title>CV — Sa'eed Telvari<\/title>/, 'CV needs its own title');
+has('cv.html', /<title>CV — Sa'eid Telvari<\/title>/, 'CV needs its own title');
 has('cv.html', /rel="canonical" href="https:\/\/saeedtelvari\.github\.io\/cv\.html"/, 'CV needs a canonical URL');
 has('cv.html', /data-page="cv"/, 'CV renders its own entry');
 lacks('cv.html', /font-awesome/, 'CV must not load Font Awesome');
@@ -68,8 +74,8 @@ has('SimulatorPage.jsx', /<details/, 'mobile controls need progressive disclosur
 assert.ok(fs.existsSync(path.join(root, 'simulation-worker.js')), 'simulation worker must exist');
 assert.ok(!fs.existsSync(path.join(root, 'uq-worker.js')), 'the old copy of the solver must stay deleted');
 has('GuidePage.jsx', /KaTeX\/0\.16\.9\/katex\.min/, 'method equations need the pinned KaTeX build, loaded on demand');
-has('simulator.html', /<title>VE simulator: CO₂ storage — Sa'eed Telvari<\/title>/, 'simulator needs its plain page name');
-has('ve-story.html', /<title>How VE models work — Sa'eed Telvari<\/title>/, 'the story page needs its title');
+has('simulator.html', /<title>VE simulator: CO₂ storage — Sa'eid Telvari<\/title>/, 'simulator needs its plain page name');
+has('ve-story.html', /<title>How VE models work — Sa'eid Telvari<\/title>/, 'the story page needs its title');
 has('ve-story.html', /data-page="story"/, 'the story page renders its own entry');
 has('simulator.html', /simulator-workbench\.css/, 'simulator needs its dedicated workbench stylesheet');
 assert.ok(fs.existsSync(path.join(root, 'simulator-workbench.css')), 'workbench stylesheet must exist');
@@ -78,7 +84,7 @@ has('build.js', /simulator-bundle\.js/, 'the heavy simulator must have a page-sp
 const simulatorBundleVersions = [...read('simulator.html').matchAll(/simulator-bundle\.js\?v=([^"']+)/g)].map(match => match[1]);
 assert.ok(simulatorBundleVersions.length >= 2, 'simulator bundle must be preloaded and executed');
 assert.equal(new Set(simulatorBundleVersions).size, 1, 'simulator preload and script URLs must use the same cache version');
-assert.equal(simulatorBundleVersions[0], '27', 'simulator page must load the current bundle version');
+assert.equal(simulatorBundleVersions[0], '28', 'simulator page must load the current bundle version');
 for (const page of ['index.html', 'cv.html', 've-story.html']) lacks(page, /simulator-bundle\.js/, page + ' must not download the simulator bundle');
 for (const page of ['index.html', 'cv.html', 'simulator.html']) lacks(page, /story-bundle\.js|story\.css/, page + ' must not download the story bundle or the story styles');
 has('ve-story.html', /story-bundle\.js\?v=\d+/, 'the story page loads the story bundle');

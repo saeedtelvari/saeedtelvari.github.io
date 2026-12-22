@@ -33,7 +33,7 @@ const SIM_DEFAULT_PALETTE = 'north-sea';
 // Colour palettes (data-palette on the root; tokens in simulator-workbench.css). The
 // previews show four steps of the night rock ramp and three CO₂ colours.
 const SIM_PALETTES = [
-  { id: 'north-sea', label: 'North Sea night', hint: 'Slate rock, the homepage colours', ramp: ['#a9b6c4', '#738294', '#445367', '#1d2937'], fluids: ['#38e8d1', '#6a99ff', '#ff99c2'] },
+  { id: 'north-sea', label: 'North Sea', hint: 'Slate rock and teal controls', ramp: ['#a9b6c4', '#738294', '#445367', '#1d2937'], fluids: ['#38e8d1', '#6a99ff', '#ff99c2'] },
   { id: 'earth', label: 'Earth', hint: 'Sandstone rock, gemstone CO₂', ramp: ['#c0a684', '#8b7157', '#59402e', '#2a140a'], fluids: ['#38e8d1', '#6a99ff', '#ff99c2'] },
   { id: 'shoreline', label: 'Shoreline', hint: 'Sand-to-navy rock, coastal CO₂', ramp: ['#baa88b', '#668276', '#2f4e5b', '#051a38'], fluids: ['#ff7f55', '#fbd530', '#6adcc4'] },
   { id: 'aurora', label: 'Aurora', hint: 'Moonlit rock, aurora CO₂', ramp: ['#b1c0cd', '#748496', '#3d4c62', '#0d1a32'], fluids: ['#47f4a3', '#ffc73a', '#fe7ccb'] },
@@ -167,9 +167,10 @@ const simRowAt = (history, year) => {
 const simStoredTheme = storage => {
   try {
     const value = storage?.getItem(SIM_THEME_KEY);
-    return value === 'day' || value === 'night' ? value : 'night';
+    if(value === 'day' || value === 'night') return value;
+    return storage?.getItem('portfolio-theme') === 'deep' ? 'night' : 'day';
   } catch (_) {
-    return 'night';
+    return 'day';
   }
 };
 

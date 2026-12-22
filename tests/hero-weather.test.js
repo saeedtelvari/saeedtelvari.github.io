@@ -274,7 +274,8 @@ test('the player names the source with a link to open-meteo.com', () => {
   const note = W.heroWeatherNote(W.heroWeatherMap(forecast({ rain: 0.3, wind_speed_10m: 9.2 }), marine(1.84)));
   assert.equal(note.credit, true);
   assert.equal(note.text, 'North Sea now, 57.5° N 2.5° E: 9 m/s wind, 1.8 m waves, light rain.');
-  assert.match(read('colors_and_type.css'), /@media \(max-width: 600px\)[\s\S]*\.hero-player__weather,\s*\n\s*\.hero-player__receipt \{ display: none; \}/, 'phones hide the note');
+  assert.match(heroSource, /<details className="hero-info"[\s\S]*?className="hero-player__weather"[\s\S]*?<\/details>/, 'the source is in model details');
+  assert.doesNotMatch(read('colors_and_type.css'), /\.hero-player__weather[^{]*\{[^}]*display: none/, 'the source remains available on phones');
 });
 
 test('the debug override reads the page address once', () => {

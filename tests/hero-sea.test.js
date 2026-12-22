@@ -38,7 +38,7 @@ test('the SVG fallback exists and both sea outputs are hidden from screen reader
 });
 
 test('the sea strip and the horizon use --hero-sea-h', () => {
-  assert.match(css, /--hero-sea-h: clamp\(56px, 9\.8vh, 104px\)/);
+  assert.match(css, /--hero-sea-h: clamp\(56px, 8\.6svh, 104px\)/);
   assert.match(css, /@media \(max-width: 860px\) \{[^@]*--hero-sea-h: 52px/);
   assert.match(css, /\.hero-sea \{[^}]*height: var\(--hero-sea-h\)/);
   assert.match(css, /\.hero-horizon \{[^}]*bottom: var\(--hero-sea-h\)/);

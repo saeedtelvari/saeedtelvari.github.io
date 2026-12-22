@@ -46,7 +46,7 @@ const CVPage = () => (
   <article className="cv">
     <header className="cv-head">
       <div>
-        <h1>Sa’eed Telvari</h1>
+        <h1>Sa’eid Telvari</h1>
         <p className="cv-role">{SITE_CV.title}</p>
         <ul className="cv-contact">
           <li><Icon name="pin" size={15} />{SITE_CV.location}</li>

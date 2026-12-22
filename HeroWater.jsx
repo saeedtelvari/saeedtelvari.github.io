@@ -260,10 +260,9 @@ const HeroWater = ({ geology, faults, frame, leak, roofR, flow = null, dim = 0 }
     const fx = faultsPct[leak.fault];
     if (viewport <= 600) labelLeft = '52px';
     else {
-      const siteWidth = Math.min(648, 0.504 * viewport);
       const side = heroWaterLabelSide({
         faultPx: fx / 100 * viewport, labelPx: label.length * 7.2 + 10,
-        wellPx: geology.wellXPct / 100 * viewport, scale: siteWidth / 540, viewportPx: viewport,
+        wellPx: geology.wellXPct / 100 * viewport, scale: heroWaterSiteScale(viewport, false, geology.wellXPct), viewportPx: viewport,
       });
       if (side === 'left') labelRight = `calc(${100 - fx}% + 8px)`;
       else labelLeft = `calc(${fx}% + 8px)`;

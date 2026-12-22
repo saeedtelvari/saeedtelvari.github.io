@@ -196,6 +196,10 @@ test('the chip takes the first free place: the image corner, right of the player
   assert.deepEqual(S.heroSurveyChipPlace(chip, section, 100, player, null), { x: 452, y: 8 }, 'a player card at the section top');
   const low = { left: 104, top: 380, right: 444, bottom: 480 };
   assert.deepEqual(S.heroSurveyChipPlace(chip, section, 100, low, null), { x: 110, y: 8 }, 'a player card at the bottom does not matter');
+  const dock = { left: 12, top: 380, right: 988, bottom: 520 };
+  const faultLabel = { left: 130, top: 8, right: 150, bottom: 20 };
+  assert.deepEqual(S.heroSurveyChipPlace(chip, section, 100, dock, faultLabel), { x: 110, y: 30 }, 'a full-width player leaves the space below the fault label free');
+  assert.deepEqual(S.heroSurveyChipPlace(chip, section, 100, dock, { ...faultLabel, bottom: 84 }), { x: 110, y: 352 }, 'clear a leak card beside the same fault');
   const leak = { left: 440, top: 0, right: 700, bottom: 60 };
   assert.deepEqual(S.heroSurveyChipPlace(chip, section, 100, player, leak), { x: 104, y: 98 }, 'the leak card blocks the second place');
   assert.deepEqual(S.heroSurveyChipPlace(chip, section, 100, null, { left: 90, top: 0, right: 300, bottom: 40 }), { x: 110, y: 8 }, 'with no player card, the first place is the only one');
@@ -551,13 +555,14 @@ test('the 4D button: the text 4D, the name and the title, the active state, and 
 
 test('a press and a clock crossing use the same start function, and a running pass makes the press do nothing', () => {
   assert.equal((hero.match(/surveyRef\.current = \{ active: true/g) || []).length, 1, 'one place starts a pass');
-  assert.match(hero, /const startSurvey = at => \{/);
-  assert.match(hero, /startSurvey\(crossed\);/);
+  assert.match(hero, /const startSurvey = \(at, automatic = false\) => \{/);
+  assert.match(hero, /startSurvey\(crossed, true\);/);
+  assert.match(survey, /ctx\.globalAlpha = fade \* \(s\.automatic \? 0\.64 : 1\)/);
   assert.match(hero, /survey: \(\) => \{ if \(run && !survey\) startSurvey\(yearRef\.current\); \},/);
 });
 
 test('the click sets only refs and state, and the image of a manual pass builds after the first painted frame', () => {
-  const start = hero.slice(hero.indexOf('const startSurvey = at'), hero.indexOf('const nextSurvey'));
+  const start = hero.slice(hero.indexOf('const startSurvey = '), hero.indexOf('const nextSurvey'));
   assert.ok(!/heroSurveyBuild|\.build\(|heroFrameAt/.test(start), 'the start function builds nothing');
   assert.match(survey, /let deferred = true;/);
   assert.match(survey, /else if \(deferred\) return;/);

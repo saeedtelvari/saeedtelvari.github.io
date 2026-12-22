@@ -13,13 +13,13 @@ const between = (text, from, to) => text.slice(text.indexOf(from), text.indexOf(
 
 test('the hero has the primary button "Open the VE simulator" and the second button "How VE models work"', () => {
   const hero = read('SubsurfaceHero.jsx');
-  const actions = between(hero, '<div className="hero-actions', '<ul className="hero-profiles">');
+  const actions = between(hero, '<div className="hero-actions', '</div>');
   const links = actions.split('<a ').slice(1).map(chunk => chunk.split('</a>')[0]).map(chunk => ({
     className: chunk.match(/className="([^"]+)"/)[1],
     href: chunk.match(/href="([^"]+)"/)[1],
     text: chunk.slice(chunk.search(/(\}|")>/) + 2).replace(/<[^>]+>/g, '').trim(),
   }));
-  // Two buttons only, so the button row and the profile icons keep the layout of the earlier homepage.
+  // Two buttons only. Profile links are in the homepage header.
   // The CV stays in the header.
   assert.deepEqual(links, [
     { className: 'btn btn--primary', href: './simulator.html', text: 'Open the VE simulator' },
@@ -73,9 +73,9 @@ test('the skip control goes to the end panel, and the story page has no target c
 
 test('ve-story.html has the title, the description and the card of the story page', () => {
   const html = read('ve-story.html');
-  assert.match(html, /<title>How VE models work — Sa'eed Telvari<\/title>/);
-  assert.match(html, /<meta property="og:title" content="How VE models work — Sa'eed Telvari">/);
-  assert.match(html, /<meta name="twitter:title" content="How VE models work — Sa'eed Telvari">/);
+  assert.match(html, /<title>How VE models work — Sa'eid Telvari<\/title>/);
+  assert.match(html, /<meta property="og:title" content="How VE models work — Sa'eid Telvari">/);
+  assert.match(html, /<meta name="twitter:title" content="How VE models work — Sa'eid Telvari">/);
   assert.match(html, /<meta name="description" content="[^"]{60,}">/);
   assert.match(html, /<meta property="og:image" content="https:\/\/saeedtelvari\.github\.io\/assets\/social-card-story\.jpg">/);
   assert.match(html, /<meta name="twitter:image" content="https:\/\/saeedtelvari\.github\.io\/assets\/social-card-story\.jpg">/);
@@ -147,9 +147,9 @@ test('the simulator is called "VE simulator" in the nav, the hero, the footer li
   assert.equal(navItems().find(item => item.id === 'simulator').label, 'VE simulator');
   assert.match(read('SubsurfaceHero.jsx'), /Open the VE simulator/);
   const sim = read('simulator.html');
-  assert.match(sim, /<title>VE simulator: CO₂ storage — Sa'eed Telvari<\/title>/);
-  assert.match(sim, /<meta name="description" content="VE simulator by Sa'eed Telvari/);
-  assert.match(sim, /<meta property="og:title" content="VE simulator: CO₂ storage — Sa'eed Telvari">/);
+  assert.match(sim, /<title>VE simulator: CO₂ storage — Sa'eid Telvari<\/title>/);
+  assert.match(sim, /<meta name="description" content="VE simulator by Sa'eid Telvari/);
+  assert.match(sim, /<meta property="og:title" content="VE simulator: CO₂ storage — Sa'eid Telvari">/);
   assert.match(sim, /<meta name="twitter:title" content="VE simulator: CO₂ storage">/);
   assert.match(sim, /"name":"VE simulator: CO₂ storage"/);
   assert.match(sim, /Loading the VE simulator…/);

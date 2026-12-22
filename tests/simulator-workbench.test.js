@@ -129,10 +129,12 @@ test('masses and shares are formatted for reading', () => {
   assert.equal(h.simFormatPercent(1, 0), '–');
 });
 
-test('a blocked storage falls back to the night theme', () => {
-  assert.equal(h.simStoredTheme({ getItem() { throw new Error('blocked'); } }), 'night');
+test('the simulator defaults to daylight and respects explicit theme choices', () => {
+  assert.equal(h.simStoredTheme({ getItem() { throw new Error('blocked'); } }), 'day');
   assert.equal(h.simStoredTheme({ getItem: () => 'day' }), 'day');
-  assert.equal(h.simStoredTheme(null), 'night');
+  assert.equal(h.simStoredTheme(null), 'day');
+  assert.equal(h.simStoredTheme({ getItem: k => k==='portfolio-theme'?'deep':null }), 'night');
+  assert.equal(h.simStoredTheme({ getItem: ()=>'night' }), 'night');
 });
 
 test('every palette defines a full night and day token set, North Sea by default', () => {

@@ -1,4 +1,4 @@
-// "North Sea night" is the look of the homepage and the CV: cool blue-grey tokens that continue the hero sky and sea.
+// The CV still uses the North Sea palette. The homepage has its own theme.
 // The class site-ns on <html> sets them. The simulator and the story page do not have the class, so they do not change.
 // tests/site-style.test.js keeps the simulator rules byte-identical with a hash guard.
 const test = require('node:test');
@@ -28,9 +28,9 @@ const luminance = hex => channels(hex).map(v => { const s = v / 255; return s <=
   .reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0);
 const contrast = (a, b) => { const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x); return (hi + 0.05) / (lo + 0.05); };
 
-test('the class site-ns is on the homepage and the CV only, and it sets the North Sea tokens', () => {
-  for (const page of ['index.html', 'cv.html']) assert.match(read(page), /<html lang="en" class="site-ns">/, page);
-  for (const page of ['simulator.html', 've-story.html']) assert.doesNotMatch(read(page), /site-ns/, `${page} does not have the class`);
+test('the CV retains the North Sea tokens independently of the portfolio', () => {
+  assert.match(read('cv.html'), /<html lang="en" class="site-ns">/);
+  for (const page of ['index.html', 'simulator.html', 've-story.html']) assert.doesNotMatch(read(page), /site-ns/, `${page} does not have the class`);
   assert.doesNotMatch(read('simulator-workbench.css') + read('story.css'), /site-ns/, 'the simulator and story styles do not know the class');
   const night = rules.find(rule => rule.selector === 'html.site-ns');
   assert.ok(night, 'the token rule is there');

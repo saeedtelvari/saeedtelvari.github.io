@@ -13,7 +13,7 @@ const SITE_NAV_ITEMS = [
   { id: 'cv', label: 'CV', href: './cv.html' },
   { id: 'contact', label: 'Contact', href: './index.html#contact' },
 ];
-const SITE_SECTION_IDS = ['research', 'projects', 'publications', 'contact'];
+const SITE_SECTION_IDS = ['research', 'projects', 'publications', 'experience', 'contact'];
 // Targets on one page that a click scrolls to. The story page has its end panel.
 const SITE_PAGE_TARGETS = { home: SITE_SECTION_IDS, story: ['story-end'] };
 
@@ -27,7 +27,7 @@ const siteActiveSection = (rects, line) => {
 // Old anchors from before the redesign keep working.
 const siteLegacyTarget = hash => ({
   '#about': 'research', '#research': 'research', '#projects': 'projects', '#publications': 'publications',
-  '#contact': 'contact', '#cv': 'cv', '#simulator': 'simulator',
+  '#experience': 'experience', '#contact': 'contact', '#cv': 'cv', '#simulator': 'simulator',
 })[hash] || 'home';
 // ---- end navigation helpers
 
@@ -71,16 +71,16 @@ const dismissLoader = () => {
 
 const SkipLink = () => <a className="skip-link" href="#main-content">Skip to content</a>;
 
+// The header and interactive introduction are static HTML in index.html.
+// React owns only the portfolio below them.
 const SiteHome = () => {
-  const [active, setActive] = useState('home');
   const navigate = (id, event) => siteNavigate('home', id, event);
-
-  useEffect(() => dismissLoader(), []);
 
   // Old and new anchors: pages redirect, sections scroll into view after the first layout.
   useEffect(() => {
     const apply = () => {
-      const target = siteLegacyTarget(window.location.hash);
+      const hash = window.location.hash;
+      const target = hash.startsWith('#pub-') ? hash.slice(1) : siteLegacyTarget(hash);
       if (target === 'cv' || target === 'simulator') { window.location.replace(siteHref(target)); return; }
       if (target !== 'home') requestAnimationFrame(() => siteScrollTo(target));
     };
@@ -96,6 +96,7 @@ const SiteHome = () => {
   // One scroll spy for the header: the section under a line 45 % down the viewport.
   useEffect(() => {
     let frame = 0;
+    const links = document.querySelectorAll('#links a[href^="#"]');
     const update = () => {
       frame = 0;
       const rects = SITE_SECTION_IDS.map(id => {
@@ -104,7 +105,11 @@ const SiteHome = () => {
         const box = element.getBoundingClientRect();
         return { id, top: box.top, bottom: box.bottom };
       }).filter(Boolean);
-      setActive(siteActiveSection(rects, window.innerHeight * 0.45));
+      const active = siteActiveSection(rects, window.innerHeight * 0.45);
+      for (const link of links) {
+        if (link.hash === '#' + active) link.setAttribute('aria-current', 'location');
+        else link.removeAttribute('aria-current');
+      }
     };
     const schedule = () => { if (!frame) frame = requestAnimationFrame(update); };
     update();
@@ -119,19 +124,12 @@ const SiteHome = () => {
 
   return (
     <React.Fragment>
-      <SkipLink />
-      <Header active={active} onNavigate={navigate} />
-      {/* The descent's rock starts below the hero and runs behind every section and the footer. */}
-      <GeologicalDescent>
-        <main id="main-content" tabIndex={-1}>
-          <SubsurfaceHero onNavigate={navigate} />
-          <ResearchSection />
-          <ProjectsSection />
-          <PublicationsSection />
-          <ContactSection />
-        </main>
-        <Footer onNavigate={navigate} geological />
-      </GeologicalDescent>
+      <ResearchSection />
+      <ProjectsSection />
+      <PublicationsSection />
+      <ExperienceSection />
+      <ContactSection />
+      <Footer onNavigate={navigate} />
     </React.Fragment>
   );
 };

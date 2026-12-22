@@ -21,7 +21,7 @@ const SITE_PUBLICATIONS = [
     title: 'A Vertical Equilibrium Model for CO₂ Migration in Depleted Gas Fields',
     authors: ['Telvari, S.', 'Ramachandran, H.', 'Wang, G.', 'Doster, F.'],
     venue: 'EarthArXiv preprint',
-    status: 'Under review in Geoenergy Science and Engineering',
+    status: 'Accepted for publication in Geoenergy Science and Engineering',
     doi: '10.31223/X5P49D',
     url: 'https://doi.org/10.31223/X5P49D',
     summary: 'Extends vertical-equilibrium modelling to CO₂–methane–brine flow in depleted gas reservoirs and reproduces compositional simulations, including a Hugin Formation East field case, with speed-ups of up to 100×.',
@@ -29,7 +29,7 @@ const SITE_PUBLICATIONS = [
   title={A Vertical Equilibrium Model for CO2 Migration in Depleted Gas Fields},
   author={Telvari, Sa'eed and Ramachandran, Harish and Wang, Gang and Doster, Florian},
   howpublished={EarthArXiv preprint},
-  note={Under review in Geoenergy Science and Engineering},
+  note={Accepted for publication in Geoenergy Science and Engineering},
   year={2026},
   doi={10.31223/X5P49D}
 }`,

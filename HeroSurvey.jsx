@@ -142,8 +142,8 @@ const heroSurveyPlumeExtent = (h, hMax, layer) => {
 const heroSurveyHit = (a, b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
 
 // The place of the chip. A rect is { left, top, right, bottom } in one frame. The chip is { w, h }.
-// Candidates, in order: the top left of the image, just right of the player card at the section top,
-// the same place one row lower (below the fault labels), just below the player card.
+// Try the image corner, then the space beside or below a player card. With the
+// player along the bottom, use the next row below the fault labels or above the player.
 // The first one that fits in the section and misses the player card and the other rects wins.
 // player can be null. others is one rect, a list of rects (the leak card, the fault labels) or null.
 // The result is { x, y } for the top left of the chip.
@@ -153,12 +153,16 @@ const heroSurveyChipPlace = (chip, section, imageLeft, player, others) => {
     spots.push({ x: player.right + gap, y: section.top + 8 });
     spots.push({ x: player.right + gap, y: section.top + 8 + chip.h + 10 });
     spots.push({ x: player.left, y: player.bottom + gap });
+    if (player.top > section.top) {
+      spots.push({ x: imageLeft + 10, y: section.top + 30 });
+      spots.push({ x: imageLeft + 10, y: Math.min(section.bottom, player.top) - chip.h - gap });
+    }
   }
   const blocks = [player].concat(others || []).filter(Boolean);
   for (const s of spots) {
     const r = { left: s.x, top: s.y, right: s.x + chip.w, bottom: s.y + chip.h };
     const pad = { left: r.left - 4, top: r.top - 4, right: r.right + 4, bottom: r.bottom + 4 };
-    if (r.right > section.right || r.bottom > section.bottom) continue;
+    if (r.right > section.right || r.top < section.top || r.bottom > section.bottom) continue;
     if (blocks.some(b => heroSurveyHit(pad, b))) continue;
     return s;
   }
@@ -629,7 +633,8 @@ const heroSurveyEngine = (canvas, sectionRef, run, year, reduced) => {
       if (image) {
         ctx.save();
         ctx.beginPath(); ctx.rect(0, secTop, w, secH); ctx.clip();
-        ctx.globalAlpha = fade;
+        // The automatic pass keeps the plume visible. A requested survey shows the full seismic image.
+        ctx.globalAlpha = fade * (s.automatic ? 0.64 : 1);
         const covered = dir > 0 ? Math.min(w, gun) : w - Math.max(0, gun);
         if (covered > 0) {
           ctx.save();

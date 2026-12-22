@@ -67,9 +67,11 @@ const heroWaterDrift = (current, direction, phone) => {
 // The month is 0 for January. The warm layer shows from June to September.
 const heroWaterIsSummer = month => month >= 5 && month <= 8;
 
-// The scale of the site: the width of the site in px and the px for one site unit.
-const heroWaterSiteScale = (viewportWidth, phone) => {
-  const width = phone ? 0.62 * viewportWidth : Math.min(648, 0.504 * viewportWidth);
+// The moored carrier ends 346 units to the right of the well in the 540-unit drawing.
+// Fit it inside the view on desktop. Phones use a closer view of the platform.
+const heroSiteWidthPct = wellXPct => (98.5 - wellXPct) * 540 / 346;
+const heroWaterSiteScale = (viewportWidth, phone, wellXPct) => {
+  const width = phone ? 0.62 * viewportWidth : Math.min(648, heroSiteWidthPct(wellXPct) * viewportWidth / 100);
   return width / 540;
 };
 
@@ -162,7 +164,7 @@ const heroWaterEngine = canvas => {
 
     // The fish: a loose school around the jacket. A fish in the lamp light is brighter.
     const wellX = wellXPct / 100 * width;
-    const su = heroWaterSiteScale(width, phone);
+    const su = heroWaterSiteScale(width, phone, wellXPct);
     const lampX = HERO_LIVE_LAMPS.map(u => wellX + (u - 48) * su);
     const school = heroWaterSchool(t, wellX, phone);
     const dir = school.dir;

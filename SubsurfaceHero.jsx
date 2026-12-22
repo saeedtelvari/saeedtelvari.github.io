@@ -1,4 +1,4 @@
-// SubsurfaceHero.jsx — the landing hero: a moonlit Highland field site above a live
+// SubsurfaceHero.jsx — the landing hero: a moonlit North Sea platform above a live
 // vertical-equilibrium section of CO2 injected into a faulted saline aquifer.
 // Geometry, physics and the depth scale live in hero-geology.js (shared with the worker and tests).
 
@@ -260,17 +260,10 @@ const heroReceiptBadge = (years, milliseconds) => `${years.toLocaleString('en-US
 const HERO_UNIT = 15; // SVG units per solver unit of height
 // One random section per page load; the worker simulates it.
 const heroGeology = HeroGeology.randomGeology();
+const HERO_SITE_WIDTH = `${heroSiteWidthPct(heroGeology.wellXPct)}vw`;
 const heroSection = HeroGeology.section(heroGeology);
 const [heroStorage, heroOverlying] = heroSection.layers;
 const { capRockY, stratumY, layerThicknessAt, getFaultIntersection, getStratumFaultIntersection } = HeroGeology;
-
-const HERO_PROFILES = [
-  { icon: 'scholar', label: 'Google Scholar profile', href: SITE_LINKS.scholar },
-  { icon: 'orcid', label: 'ORCID record', href: SITE_LINKS.orcid },
-  { icon: 'github', label: 'GitHub profile', href: SITE_LINKS.github },
-  { icon: 'linkedin', label: 'LinkedIn profile', href: SITE_LINKS.linkedin },
-  { icon: 'mail', label: 'Email Sa’eed Telvari', href: `mailto:${SITE_LINKS.email}` },
-];
 
 const heroFixed = value => Math.round(value * 10) / 10;
 const heroRoof = layer => (k, side) => side === 'L' ? layer.roofL[k] : layer.roofR[k];
@@ -322,9 +315,9 @@ const HERO_LABELS = [['wide', 980], ['narrow', 960]].flatMap(([set, x]) => {
   const mid = (a, b) => (a + b) / 2;
   return [
     ['Overburden', heroOverlying.roofR[k] / 2, set === 'wide'],
-    ['Overlying aquifer', mid(heroOverlying.roofR[k], heroOverlying.floorR[k]), true],
+    [set === 'wide' ? 'Overlying aquifer' : 'Upper aquifer', mid(heroOverlying.roofR[k], heroOverlying.floorR[k]), true],
     ['Caprock', mid(heroOverlying.floorR[k], heroStorage.roofR[k]), true],
-    ['Storage aquifer', mid(heroStorage.roofR[k], heroStorage.floorR[k]), true],
+    [set === 'wide' ? 'Storage aquifer' : 'Storage', mid(heroStorage.roofR[k], heroStorage.floorR[k]), true],
     ['Underburden', mid(heroStorage.floorR[k], 580), set === 'wide'],
   ].filter(([, , shown]) => shown).map(([text, y]) => ({ set, text, y }));
 });
@@ -451,8 +444,8 @@ const SubsurfaceHero = ({ onNavigate }) => {
   };
   // One start path for a pass: the clock crossing a survey year and the 4D button both call it. It sets a ref and one state only.
   // The image of a pass builds later, after the first painted frame, in the canvas.
-  const startSurvey = at => {
-    surveyRef.current = { active: true, u: 0, factor: 1, year: at, dir: heroSurveyDirection(surveyCount.current++) };
+  const startSurvey = (at, automatic = false) => {
+    surveyRef.current = { active: true, u: 0, factor: 1, year: at, automatic, dir: heroSurveyDirection(surveyCount.current++) };
     setSurvey({ year: at, id: surveyCount.current });
   };
   // The image of the next survey builds when the browser is idle. No build runs during a pass.
@@ -492,7 +485,7 @@ const SubsurfaceHero = ({ onNavigate }) => {
         if (crossed !== null) {
           next = crossed;
           started = true;
-          startSurvey(crossed);
+          startSurvey(crossed, true);
         }
         yearRef.current = next;
         setYear(next);
@@ -576,7 +569,7 @@ const SubsurfaceHero = ({ onNavigate }) => {
 
   return (
     <section id="home" ref={heroRef} className="hero-scene" aria-labelledby="hero-name" data-visible={visible && !hidden ? 'true' : 'false'}
-      style={{ '--hero-swell': scene.swell, '--hero-foam': scene.foam }}>
+      style={{ '--hero-swell': scene.swell, '--hero-foam': scene.foam, '--hero-site-width': HERO_SITE_WIDTH }}>
       <Sky weather={scene} late={step >= 1} />
       <HeroSection sectionRef={sectionRef} />
       <HeroPlume frame={frame} />
@@ -589,6 +582,7 @@ const SubsurfaceHero = ({ onNavigate }) => {
       <HeroInjectionFlow sectionRef={sectionRef} injecting={!!run && year < injectionYears && ship.phase === 'moored'} speed={speed} playing={playing} visible={visible} hidden={hidden} surveyRef={surveyRef} />
       {survey && <HeroSurvey key={survey.id} sectionRef={sectionRef} run={run} surveyRef={surveyRef} year={survey.year} playing={playing} visible={visible} hidden={hidden} speed={speed} />}
       {late && <SurfaceSite geology={heroGeology} flow={flow} hose={shut.hose} dim={shut.dim} ship={ship} />}
+      {late && <HeroStation />}
       <HeroLabels />
       <HeroLeakReadout frame={frame} card={leak || hold} breachFault={breachFault} pushScale={pushScale} />
       <Identity onNavigate={onNavigate} />
@@ -618,6 +612,11 @@ const HeroSection = React.memo(({ sectionRef }) => {
           <rect width="18" height="6" className="hero-rock--cap" />
           <path d="M1 3h9M12 1h5" stroke="#9fb3c8" strokeOpacity=".3" strokeWidth=".8" />
         </pattern>
+        <linearGradient id="hero-sand-depth" x1="0" y1="0" x2="0" y2="1">
+          <stop stopColor="#275987" />
+          <stop offset=".54" stopColor="var(--hero-sand)" />
+          <stop offset="1" stopColor="#102a46" />
+        </linearGradient>
         <clipPath id="hero-lower-rock"><path d={AQUIFER_PATH}/></clipPath>
         <linearGradient id="hero-lower-texture" x1="0" y1="280" x2="0" y2="580" gradientUnits="userSpaceOnUse">
           <stop stopColor="white" stopOpacity="0"/><stop offset="1" stopColor="white" stopOpacity=".65"/>
@@ -683,15 +682,15 @@ const GeologyTexture = ({ faults, geology: g }) => useMemo(() => {
           fill={i % 3 ? '#b8c7d6' : '#05080f'} opacity={i % 3 ? 0.13 : 0.3}/>) }
       </pattern>
     </defs>
-    <rect width="1000" height="580" fill="url(#rock-grain)" opacity="0.5"/>
+    <rect width="1000" height="580" fill="url(#rock-grain)" opacity="0.85"/>
     <g mask="url(#rock-seals)" fill="none" stroke="#c5b8b1" strokeWidth="0.65">
       {[...sealLines, ...lowerLines].map((d, i) => <path key={i} d={d}
-        opacity={i % 4 === 0 ? 0.12 : 0.05}
+        opacity={i % 4 === 0 ? 0.18 : 0.08}
         strokeDasharray={i % 3 === 0 ? '31 5 9 3 57 7' : undefined}/>) }
     </g>
     <g clipPath="url(#rock-reservoirs)">
       {reservoirLines.map((d, i) => <path key={i} d={d} fill="none"
-        stroke="#93b7c2" strokeWidth="0.7" opacity="0.12" strokeDasharray="47 6 18 4 83 9"/>) }
+        stroke="#93b7c2" strokeWidth="0.9" opacity="0.21" strokeDasharray="47 6 18 4 83 9"/>) }
     </g>
   </g>;
 }, [faults, g]);
@@ -1217,7 +1216,7 @@ const HeroLeakReadout = ({ frame, card, breachFault, pushScale }) => {
   // The seal limit label sits over its tick. It stays clear of the push label and inside the bar.
   const sealLeft = heroLeakClamp(gauge.entry * w - 4, 30, w - 64);
   return (
-    <div className={`hero-leak-readout hero-leak-readout--${mode}`} aria-hidden="true" style={{ ...side, top: heroDepthTop(to.y) }}>
+    <div className={`hero-leak-readout hero-leak-readout--${mode}`} aria-hidden="true" style={{ ...side, '--fault-depth': heroDepthTop(to.y) }}>
       <span className="hero-leak-readout__head">
         <strong>{heroLeakTitle(card, mode)}</strong>
         <span className="hero-leak-readout__share">{heroPercentText(frame.inventory.leaked, frame.inventory.injected)}% leaked</span>
@@ -1238,6 +1237,64 @@ const HeroLeakReadout = ({ frame, card, breachFault, pushScale }) => {
 /* =====================================================
    Player — controls, the CO2 inventory and the scale note
    ===================================================== */
+const HeroStation = React.memo(() => (
+  <div className="hero-station" style={{ left: `${heroGeology.wellXPct}%` }} aria-hidden="true">
+    <svg width="62" height="42" viewBox="0 0 62 42" fill="none">
+      <path d="M4 38 35 7H62" stroke="currentColor" opacity=".65" />
+      <circle cx="4" cy="38" r="3" fill="currentColor" />
+    </svg>
+    <span>North Sea<small>{HERO_WEATHER_PLACE.lat}° N &nbsp;{HERO_WEATHER_PLACE.lon}° E</small></span>
+  </div>
+));
+
+const HeroModelInfo = ({ receipt, weather, exaggeration, firstLeak, controls }) => {
+  const details = useRef(null);
+  const close = () => {
+    details.current.open = false;
+    details.current.querySelector('summary').focus({ preventScroll: true });
+  };
+  useEffect(() => {
+    const panel = details.current;
+    const outside = event => {
+      if (panel.open && !panel.contains(event.target)) panel.open = false;
+    };
+    const escape = event => { if (panel.open && event.key === 'Escape') close(); };
+    document.addEventListener('pointerdown', outside);
+    document.addEventListener('focusin', outside);
+    document.addEventListener('keydown', escape);
+    return () => {
+      document.removeEventListener('pointerdown', outside);
+      document.removeEventListener('focusin', outside);
+      document.removeEventListener('keydown', escape);
+    };
+  }, []);
+  const weatherNote = useMemo(() => weather && heroWeatherNote(weather), [weather]);
+  return (
+    <details className="hero-info" ref={details}>
+      <summary title="About the live VE model">Live VE model <Icon name="info" size={15} /></summary>
+      <div className="hero-info__body">
+        <strong>CO₂ storage beneath the North Sea</strong>
+        <button className="hero-info__close" type="button" aria-label="Close model details" onClick={close}><Icon name="close" /></button>
+        <p>After 30 years of injection, the well closes. Drag the timeline to follow the CO₂ or select 4D to run a seismic survey.</p>
+        {firstLeak != null && <>
+          <p>Amber marks the years when CO₂ leaks through a fault into the upper aquifer.</p>
+          <button className="hero-info__jump" type="button" onClick={() => { controls.scrub(firstLeak); close(); }}>
+            View the first leak in year {firstLeak}
+          </button>
+        </>}
+        <p className="hero-player__note">Teaching model: a schematic saline aquifer, 10 km wide, vertical exaggeration ×{exaggeration}. The depleted-gas model is in the 2026 preprint.</p>
+        {receipt && (
+          <span className="hero-player__badge" title={receipt.text}>
+            <span aria-hidden="true">{receipt.badge}</span>
+            <span className="visually-hidden">{receipt.text}</span>
+          </span>
+        )}
+        {weatherNote && <p className="hero-player__weather">{weatherNote.text}{weatherNote.credit && <> Weather by <a href={HERO_WEATHER_SOURCE_URL} target="_blank" rel="noopener noreferrer">Open-Meteo</a>.</>}</p>}
+      </div>
+    </details>
+  );
+};
+
 const HeroPlayer = ({ year, playing, speed, frame, run, injectionYears, leak, peak, ship, exaggeration, controls, weather, surveyOn }) => {
   // The run time is known once per run. toLocaleString is slow, so the badge text is not built on every frame.
   const receipt = useMemo(() => (run && run.computeMs > 0
@@ -1252,54 +1309,57 @@ const HeroPlayer = ({ year, playing, speed, frame, run, injectionYears, leak, pe
     const stops = heroLeakBandStops(run.faultFlow, run.faults, run.years, peak, first, 20, toScrub);
     if (!stops.length) return null;
     const colors = stops.map(({ at, alpha }) => `color-mix(in srgb, var(--sim-glow-leaked) ${alpha}%, transparent) ${at}%`);
-    return { left: `${heroFixed(100 * toScrub(first) / HERO_SCRUB_MAX)}%`, background: `linear-gradient(90deg, ${colors.join(', ')})` };
+    return { first, style: { left: `${heroFixed(100 * toScrub(first) / HERO_SCRUB_MAX)}%`, background: `linear-gradient(90deg, ${colors.join(', ')})` } };
   }, [run, peak, injectionYears]);
   const inventory = frame ? frame.inventory : { mobile: 0, residual: 0, leaked: 0, injected: 0 };
   const share = value => heroPercentText(value, inventory.injected);
   const classes = [['mobile', 'Mobile', inventory.mobile], ['residual', 'Residual', inventory.residual], ['leaked', 'Leaked', inventory.leaked]];
   const shownYear = Math.round(year);
-  const weatherNote = weather ? heroWeatherNote(weather) : null;
+  const progress = heroYearToScrub(year, injectionYears, HERO_YEARS) / HERO_SCRUB_MAX;
   return (
     <div className="hero-player" role="group" aria-label="Live model controls">
-      <div className="hero-player__controls">
-        <button type="button" className="hero-player__play" onClick={controls.toggle} aria-label={playing ? 'Pause simulation' : 'Play simulation'}>
-          <Icon name={playing ? 'pause' : 'play'} size={14} />
-        </button>
-        <span className="hero-player__track">
-          <input className="hero-player__scrub" type="range" min="0" max={HERO_SCRUB_MAX} step="1" value={Math.round(heroYearToScrub(year, injectionYears, HERO_YEARS))}
-            aria-label="Simulation year" aria-valuetext={`Year ${shownYear}, ${phase}${leak ? `, F${leak.fault + 1} leaking` : ''}`}
-            onChange={event => controls.scrub(heroScrubToYear(parseFloat(event.target.value), injectionYears, HERO_YEARS))} />
+      <button type="button" className="hero-player__play" onClick={controls.toggle} aria-label={playing ? 'Pause simulation' : 'Play simulation'}>
+        <Icon name={playing ? 'pause' : 'play'} size={20} />
+      </button>
+      <div className="hero-player__head">
+        <HeroModelInfo receipt={receipt} weather={weather} exaggeration={exaggeration} firstLeak={band && band.first} controls={controls} />
+        <p className="hero-player__title">
+          <span className="hero-player__year">Year {shownYear}</span>
+          <span className="hero-player__phase">{phase}</span>
+          {leak && <span className="hero-player__leak"> · F{leak.fault + 1} leaking</span>}
+        </p>
+      </div>
+      <div className="hero-player__track" style={{ '--progress': `${100 * progress}%` }}>
+        <input className="hero-player__scrub" type="range" min="0" max={HERO_SCRUB_MAX} step="1" value={Math.round(progress * HERO_SCRUB_MAX)}
+          aria-label="Simulation year" aria-valuetext={`Year ${shownYear}, ${phase}${leak ? `, F${leak.fault + 1} leaking` : ''}`}
+          onChange={event => controls.scrub(heroScrubToYear(parseFloat(event.target.value), injectionYears, HERO_YEARS))} />
+        <span className="hero-player__scale" aria-hidden="true">
+          <span>0</span>
           <i className="hero-player__injtick" aria-hidden="true" />
           <span className="hero-player__injlabel" aria-hidden="true">{Math.round(injectionYears)} yr</span>
-          {band && <i className="hero-player__leakband" aria-hidden="true" style={band} />}
-          {band && <i className="hero-player__leaktick" aria-hidden="true" style={{ left: band.left }} />}
+          <span>2,000 yr</span>
+          {band && <i className="hero-player__leakband" style={band.style} />}
+          {band && <i className="hero-player__leaktick" style={{ left: band.style.left }} />}
         </span>
-        <button type="button" className="hero-player__small" onClick={controls.restart} aria-label="Restart simulation">
-          <Icon name="restart" size={15} />
+      </div>
+      <div className="hero-player__controls">
+        <button type="button" className="hero-player__small" onClick={controls.restart} aria-label="Restart simulation" title="Restart simulation">
+          <Icon name="restart" size={18} />
         </button>
-        <button type="button" className="hero-player__small hero-player__speed" onClick={controls.speed} aria-label={`${speed}× playback speed`}>{speed}×</button>
+        <button type="button" className="hero-player__small hero-player__speed" onClick={controls.speed} title="Change playback speed" aria-label={`${speed}× playback speed`}>{speed}×</button>
         <button type="button" className="hero-player__small hero-player__survey" onClick={controls.survey} disabled={!run}
           aria-pressed={surveyOn ? 'true' : 'false'} aria-label="Run a 4D seismic survey" title="Run a 4D seismic survey">4D</button>
       </div>
-      <div className="hero-player__head">
-        <p className="hero-player__title">Live VE model, year <span className="hero-player__year">{shownYear}</span> <span className="hero-player__phase">{phase}</span>{leak && <span className="hero-player__leak"> · F{leak.fault + 1} leaking</span>}</p>
-        {receipt && (
-          <span className="hero-player__badge">
-            <span aria-hidden="true">{receipt.badge}</span>
-            <span className="visually-hidden">{receipt.text}</span>
-          </span>
-        )}
+      <div className="hero-player__inventory">
+        <ul className="hero-player__legend" aria-hidden="true">
+          {classes.map(([key, label, value]) => <li key={key}><i className={`is-${key}`} />{label} <strong>{share(value)}%</strong></li>)}
+        </ul>
+        <div className="hero-player__bar" role="img"
+          aria-label={`Of the CO₂ injected so far: ${share(inventory.mobile)}% mobile, ${share(inventory.residual)}% residually trapped, ${share(inventory.leaked)}% leaked into the overlying aquifer.`}>
+          {classes.map(([key, , value]) => <span key={key} className={`is-${key}`} style={{ width: `${inventory.injected > 0 ? 100 * value / inventory.injected : 0}%` }} />)}
+        </div>
       </div>
-      <div className="hero-player__bar" role="img"
-        aria-label={`Of the CO₂ injected so far: ${share(inventory.mobile)}% mobile, ${share(inventory.residual)}% residually trapped, ${share(inventory.leaked)}% leaked into the overlying aquifer.`}>
-        {classes.map(([key, , value]) => <span key={key} className={`is-${key}`} style={{ width: `${inventory.injected > 0 ? 100 * value / inventory.injected : 0}%` }} />)}
-      </div>
-      <ul className="hero-player__legend" aria-hidden="true">
-        {classes.map(([key, label, value]) => <li key={key}><i className={`is-${key}`} />{label} {share(value)}%</li>)}
-      </ul>
-      <p className="hero-player__note">Teaching model: a schematic saline aquifer, 10 km wide, vertical exaggeration ×{exaggeration}. The depleted-gas model is in the 2026 preprint.</p>
       {done && <div className="hero-player__end"><a className="hero-player__cta" href="./simulator.html">Run your own case in the VE simulator →</a></div>}
-      {weatherNote && <p className="hero-player__weather">{weatherNote.text}{weatherNote.credit && <> Weather by <a href={HERO_WEATHER_SOURCE_URL} target="_blank" rel="noopener noreferrer">Open-Meteo</a>.</>}</p>}
     </div>
   );
 };
@@ -1328,18 +1388,18 @@ const Sky = ({ weather = HERO_WEATHER_DEFAULT, late = true } = {}) => {
   <div data-layer="sky" aria-hidden="true" style={{
     position: 'absolute', inset: '0 0 auto', height: 'var(--hero-waterline)',
     overflow: 'hidden', pointerEvents: 'none',
-    background: 'linear-gradient(180deg, #070d1a 0%, #111e32 58%, #253449 100%)',
+    background: 'linear-gradient(180deg, #070d1a, #132944 54%, #395b7c 82%, #1a2a43)',
     ...vars,
   }}>
     <div style={{
       position: 'absolute', inset: 0,
-      background: 'radial-gradient(ellipse at 95.5% 28%, rgba(159,183,209,0.1), transparent 52%)',
+      background: 'radial-gradient(ellipse at 95.5% 28%, rgba(159,183,209,0.16), transparent 48%), radial-gradient(ellipse at 69% 86%, rgba(126,183,221,0.38), transparent 43%)',
     }}/>
     {late && <SkyBack moonPath={moonPath} />}
     {/* A dark left veil protects the identity; a cool horizon ties into the blue reservoirs. */}
     <div style={{
       position: 'absolute', inset: 0,
-      background: 'linear-gradient(90deg, rgba(8,14,28,0.94) 0%, rgba(8,14,28,0.72) 29%, rgba(8,14,28,0.15) 58%, transparent 78%)',
+      background: 'linear-gradient(90deg, rgba(7,13,26,0.94), rgba(7,13,26,0.76) 31%, rgba(7,13,26,0.12) 61%, transparent 78%)',
     }}/>
     {late && <SkyFront weather={weather} rain={rain} />}
   </div>
@@ -1417,7 +1477,7 @@ const SkyStars = React.memo(() => {
     {Array.from({ length: 108 }, (_, i) => <span key={i} className={`hero-star${i % 7 === 0 ? ' hero-star-twinkle' : ''}`} style={{
       left: `${(i * 61.803 + 3) % 100}%`, top: `${10 + (i * i * 17.31) % 67}%`,
       width: i % 11 === 0 ? 2 : 1.25, height: i % 11 === 0 ? 2 : 1.25,
-      '--star-base': 0.32 + (i % 5) * 0.08,
+      '--star-base': 0.46 + (i % 5) * 0.12,
       '--star-period': `${6 + i % 5}s`, '--star-delay': `${-i * .73}s`,
       boxShadow: i % 11 === 0 ? '0 0 5px rgba(176,206,238,0.35)' : 'none',
     }}/>) }
@@ -1498,7 +1558,7 @@ const SkyHaze = React.memo(() => (
   <svg className="hero-landscape" viewBox="0 0 1440 20" preserveAspectRatio="none">
       <defs>
         <linearGradient id="sea-haze" x1="0" y1="0" x2="0" y2="1">
-          <stop stopColor="#a5bcd3" stopOpacity="0" /><stop offset="1" stopColor="#a5bcd3" stopOpacity=".14" />
+          <stop stopColor="#a5bcd3" stopOpacity="0" /><stop offset="1" stopColor="#a5bcd3" stopOpacity=".24" />
         </linearGradient>
       </defs>
       <rect width="1440" height="20" fill="url(#sea-haze)" />
@@ -1761,8 +1821,8 @@ const SiteDefs = React.memo(() => (
     <linearGradient id="site-steel" x1="0" y1="0" x2="1" y2="0"><stop stopColor="#16222f" /><stop offset=".65" stopColor="#2b3d53" /><stop offset="1" stopColor="#6d86a4" /></linearGradient>
         <linearGradient id="site-module" x1="0" y1="0" x2="0" y2="1"><stop stopColor="#2c3f57" /><stop offset="1" stopColor="#172438" /></linearGradient>
         <linearGradient id="site-accom" x1="0" y1="0" x2="1" y2="0"><stop stopColor="#223349" /><stop offset=".8" stopColor="#2c4058" /><stop offset="1" stopColor="#3b5372" /></linearGradient>
-        <radialGradient id="site-flood"><stop stopColor="#f6dca6" stopOpacity=".42" /><stop offset=".45" stopColor="#f0c987" stopOpacity=".12" /><stop offset="1" stopColor="#f0c987" stopOpacity="0" /></radialGradient>
-        <radialGradient id="site-bloom"><stop stopColor="#efcf95" stopOpacity=".16" /><stop offset="1" stopColor="#efcf95" stopOpacity="0" /></radialGradient>
+        <radialGradient id="site-flood"><stop stopColor="#fff1c2" stopOpacity=".7" /><stop offset=".45" stopColor="#f0bd72" stopOpacity=".19" /><stop offset="1" stopColor="#f0c987" stopOpacity="0" /></radialGradient>
+        <radialGradient id="site-bloom"><stop stopColor="#efcf95" stopOpacity=".32" /><stop offset="1" stopColor="#efcf95" stopOpacity="0" /></radialGradient>
         <linearGradient id="ship-hull" x1="0" y1="0" x2="0" y2="1"><stop stopColor="#27394f" /><stop offset=".55" stopColor="#162334" /><stop offset="1" stopColor="#0d1622" /></linearGradient>
         <linearGradient id="ship-tank" x1="0" y1="0" x2="0" y2="1"><stop stopColor="#8ea4bd" /><stop offset=".3" stopColor="#4b6180" /><stop offset="1" stopColor="#1c2a3e" /></linearGradient>
         <path id="site-feed-route" pathLength="1" d={HERO_SITE_HOSE} />
@@ -1829,8 +1889,8 @@ const SitePlatformDeck = React.memo(() => (
       <path d="M70 56V30M66 36h8M67 42h6" stroke="#5c7392" strokeWidth=".7" />
       <circle className="beacon" cx="70" cy="29" r="1.3" fill="#ff5a4f" />
       {/* Workover derrick over the well bay: the injection well runs straight down beneath it. */}
-      <path d={HERO_PLATFORM_STEEL.derrick} stroke="#4a5f7a" strokeWidth=".85" />
-      <path d="M56 97L51 20" stroke="#a9bfd8" strokeOpacity=".4" strokeWidth=".6" />
+      <path d={HERO_PLATFORM_STEEL.derrick} stroke="#172639" strokeWidth="1.1" />
+      <path d="M56 97L51 20" stroke="#d0e1f3" strokeOpacity=".7" strokeWidth=".7" />
       <path d="M44 20H52V16H44Z" fill="#2c4060" />
       <circle className="beacon slow" cx="48" cy="14" r="1.8" fill="#ff5a4f" />
   </>
@@ -1843,13 +1903,13 @@ const SitePlatformTop = React.memo(() => (
       <path d="M6 66V58H14V66Z" fill="#22344b" />
       <path d="M2 50H16V58H2Z" fill="#2b3e57" stroke="#89a0bd" strokeOpacity=".35" strokeWidth=".5" />
       <rect x="4" y="52" width="5" height="3" fill="#f0cd8e" opacity=".85" />
-      <path d={HERO_PLATFORM_STEEL.boom} stroke="#53698a" strokeWidth=".7" fill="none" />
+      <path d={HERO_PLATFORM_STEEL.boom} stroke="#1d2d44" strokeWidth="1" fill="none" />
       <path d="M-66 20V46" stroke="#7d93ad" strokeOpacity=".55" strokeWidth=".5" />
       <circle className="beacon" cx="-66" cy="19" r="1.3" fill="#ff5a4f" />
       {/* Floodlights on the decks with their glow. White corner lights flash Morse U. */}
       {HERO_PLATFORM_FLOODS.map(([x, y]) => <g key={`${x}-${y}`}>
-        <circle cx={x} cy={y} r="1" fill="#fff3d6" />
-        <ellipse cx={x} cy={y + 5} rx="16" ry="9" fill="url(#site-flood)" />
+        <circle cx={x} cy={y} r="1.2" fill="#fff3d6" />
+        <ellipse cx={x} cy={y + 1} rx="16" ry="10" fill="url(#site-flood)" />
       </g>)}
       <circle className="morse" cx="-7" cy="100" r="1.2" fill="#ffffff" /><circle className="morse" cx="117" cy="100" r="1.2" fill="#ffffff" />
   </>
@@ -1934,32 +1994,18 @@ const Identity = React.memo(({ onNavigate }) => (
     <p className="hero-role hero-reveal">PhD candidate, Heriot-Watt University</p>
     <HeroName variant="contour" />
     <p className="hero-summary hero-reveal">
-      I build vertical-equilibrium models of CO<sub>2</sub> storage in depleted gas fields: reduced-order simulators
-      that run up to 100× faster than full 3D compositional models{' '}
-      (<a className="hero-summary__source" href="#pub-ve-depleted-gas-2026" onClick={event => onNavigate && onNavigate('publications', event)}>preprint, 2026</a>).
+      I build vertical-equilibrium (VE) models of CO<sub>2</sub> storage in depleted gas fields.
+      They run up to 100× faster than full 3D compositional models{' '}
+      (<a className="hero-summary__source" href="#pub-ve-depleted-gas-2026">preprint, 2026</a>).
     </p>
     <div className="hero-actions hero-reveal">
       <a className="btn btn--primary" href="./simulator.html" onClick={event => onNavigate && onNavigate('simulator', event)}>
-        <Icon name="play" size={14} />Open the VE simulator
+        <Icon name="play" size={16} />Open the VE simulator
       </a>
-      <a className="btn btn--quiet" href="./ve-story.html" onClick={event => onNavigate && onNavigate('story', event)}>How VE models work</a>
-      <ul className="hero-profiles">
-        {HERO_PROFILES.map(({ icon, label, href }) => (
-          <li key={icon}>
-            <a href={href} aria-label={label} title={label} {...(href.startsWith('http') ? { target: '_blank', rel: 'noreferrer' } : {})}>
-              <Icon name={icon} size={18} />
-            </a>
-          </li>
-        ))}
-      </ul>
+      <a className="btn btn--quiet" href="./ve-story.html" onClick={event => onNavigate && onNavigate('story', event)}>
+        <Icon name="book" size={17} />How VE models work
+      </a>
     </div>
-    <nav className="hero-doors hero-reveal" aria-label="Paths for visitors">
-      <ul>
-        <li><span className="hero-doors__ask">Reviewing my work?</span> <a href="#publications" onClick={event => onNavigate && onNavigate('publications', event)}><span className="hero-doors__long">Papers and BibTeX</span><span className="hero-doors__short">Papers &amp; BibTeX</span></a></li>
-        <li><span className="hero-doors__ask">Hiring?</span> <a href="./cv.html">CV</a></li>
-        <li><span className="hero-doors__ask">Working on CCS?</span> <a href="./simulator.html#method"><span className="hero-doors__long">The method and its checks</span><span className="hero-doors__short">Method</span></a></li>
-      </ul>
-    </nav>
   </div>
 ));
 

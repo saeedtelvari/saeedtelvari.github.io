@@ -29,7 +29,7 @@ const HEADER_PROFILES = [
   { icon: 'linkedin', label: 'LinkedIn', href: SITE_LINKS.linkedin },
 ];
 
-const Header = ({ active, onNavigate, variant = 'site', story = false, brandName = false }) => {
+const Header = ({ active, onNavigate, variant = 'site', story = false, brandName = false, home = false }) => {
   const [scrolled, setScrolled] = useState(false);
   const [overStory, setOverStory] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -97,7 +97,7 @@ const Header = ({ active, onNavigate, variant = 'site', story = false, brandName
     if (onNavigate) onNavigate(id, event);
   };
 
-  const classes = ['app-header', `app-header--${variant}`, scrolled ? 'is-scrolled' : '', overStory ? 'is-over-story' : ''].filter(Boolean).join(' ');
+  const classes = ['app-header', `app-header--${variant}`, home ? 'app-header--home' : '', scrolled ? 'is-scrolled' : '', overStory ? 'is-over-story' : ''].filter(Boolean).join(' ');
   const navLink = it => (
     <a className="app-nav__link" href={it.href} aria-current={active === it.id ? 'page' : undefined}
       onClick={event => handleItemClick(it.id, event)}>{it.label}</a>
@@ -106,9 +106,9 @@ const Header = ({ active, onNavigate, variant = 'site', story = false, brandName
   return (
     <header className={classes}>
       <div className="app-header__bar">
-        <a className={`app-header__logo${brandName ? ' app-header__logo--named' : ''}`} href="./index.html" onClick={event => handleItemClick('home', event)} aria-label="Sa’eed Telvari, home">
+        <a className={`app-header__logo${brandName ? ' app-header__logo--named' : ''}`} href="./index.html" onClick={event => handleItemClick('home', event)} aria-label="Sa’eid Telvari, home">
           <img src="./assets/logo-s.svg?v=1" alt="" width="40" height="40" />
-          {brandName && <span className="app-header__brand" aria-hidden="true"><strong>Sa’eed Telvari</strong><small>Home · research, simulator, CV</small></span>}
+          {brandName && <span className="app-header__brand" aria-hidden="true"><strong>Sa’eid Telvari</strong><small>Home · research, simulator, CV</small></span>}
         </a>
 
         <nav className="app-header__nav" aria-label="Main">
@@ -116,6 +116,16 @@ const Header = ({ active, onNavigate, variant = 'site', story = false, brandName
             {SITE_NAV_ITEMS.map(it => <li key={it.id}>{navLink(it)}</li>)}
           </ul>
         </nav>
+
+        {home && <ul className="hero-profiles" aria-label="Contact and profiles">
+          {HEADER_PROFILES.map(({ icon, label, href }) => (
+            <li key={icon}>
+              <a href={href} aria-label={label} title={label} {...(href.startsWith('http') ? { target: '_blank', rel: 'noreferrer' } : {})}>
+                <Icon name={icon} size={17} />
+              </a>
+            </li>
+          ))}
+        </ul>}
 
         <button type="button" ref={menuButtonRef} className="app-header__menu" onClick={() => setMobileOpen(true)}
           aria-expanded={mobileOpen} aria-controls="site-drawer" aria-label="Open navigation menu">
@@ -127,7 +137,7 @@ const Header = ({ active, onNavigate, variant = 'site', story = false, brandName
         <div className="app-drawer__backdrop" onClick={() => setMobileOpen(false)} aria-hidden="true" />
         <div ref={mobileDrawerRef} id="site-drawer" className="app-drawer" role="dialog" aria-modal="true" aria-label="Navigation">
           <div className="app-drawer__head">
-            <span className="app-drawer__name">Sa’eed Telvari</span>
+            <span className="app-drawer__name">Sa’eid Telvari</span>
             <button type="button" ref={closeButtonRef} className="app-drawer__close" onClick={() => setMobileOpen(false)} aria-label="Close navigation menu">
               <Icon name="close" size={20} />
             </button>

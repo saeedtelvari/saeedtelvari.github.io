@@ -22,15 +22,17 @@ const rule = (selector, source = css) => {
 
 test('the hero scene defines the waterline, the water band, the seabed and the depth', () => {
   const scene = rule('.hero-scene');
-  assert.match(scene, /--hero-waterline: max\(42vh, 480px\);/);
-  assert.match(scene, /--hero-water: clamp\(40px, 8vh, 80px\);/);
+  assert.match(scene, /--hero-waterline: clamp\(400px, 53svh, 590px\);/);
+  assert.match(scene, /--hero-water: clamp\(48px, 7\.4svh, 80px\);/);
   assert.match(scene, /--hero-surface: calc\(var\(--hero-waterline\) \+ var\(--hero-water\)\);/);
-  assert.match(scene, /--hero-depth: calc\(max\(100svh, 720px\) - var\(--hero-surface\)\);/);
+  assert.match(scene, /--hero-depth: calc\(var\(--hero-height\) - var\(--hero-surface\) - var\(--hero-player-space\)\);/);
+  assert.match(rule('.geological-descent-art'), /top: var\(--hero-height\)/);
+  assert.match(css, /\.hero-scene \{[^}]*height: var\(--hero-height\)/);
 });
 
 test('the media rules set the waterline, and phones set a thinner band', () => {
-  assert.match(css, /@media \(max-width: 860px\) \{[^@]*\.hero-scene \{ --hero-waterline: max\(42vh, 450px\); \}/);
-  assert.match(css, /@media \(max-width: 600px\) \{[^@]*\.hero-scene \{ --hero-waterline: max\(42vh, 492px\); --hero-water: clamp\(32px, 5\.2vh, 48px\); \}/);
+  assert.match(css, /@media \(max-width: 860px\) \{[^@]*\.hero-scene \{\s*--hero-waterline: clamp\(386px, 48svh, 500px\);/);
+  assert.match(css, /@media \(max-width: 600px\) \{[^@]*\.hero-scene \{\s*--hero-waterline: clamp\(382px, 47svh, 454px\);\s*--hero-water: clamp\(36px, 5\.2svh, 48px\);\s*--hero-player-space: 138px;/);
   assert.ok(!/--hero-surface: max\(/.test(css), 'no media rule sets the seabed directly');
 });
 

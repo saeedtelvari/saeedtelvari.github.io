@@ -1,0 +1,46 @@
+/* Shared by the portfolio and CV. The data keys remain stable in both modes. */
+html:root {
+  color-scheme: light;
+  --sim-bg: #f4f8f9;
+  --sim-ink: #112f46;
+  --sim-ink-muted: #455e70;
+  --sim-ink-faint: #526979;
+  --sim-surface: #fff;
+  --sim-surface-2: #edf4f6;
+  --sim-surface-3: #e0ebef;
+  --sim-rule: #c0d1d8;
+  --sim-rule-strong: #92aab5;
+  --sim-accent: #006973;
+  --sim-accent-ink: white;
+  --sim-accent-soft: #00717b12;
+  --sim-focus: var(--sim-accent);
+  --site-sheet: var(--sim-surface);
+  --mark-filter: brightness(0) saturate(100%) invert(27%) sepia(88%) saturate(808%) hue-rotate(143deg) brightness(95%);
+}
+html[data-tone="deep"] {
+  color-scheme: dark;
+  --sim-bg: #132c45;
+  --sim-ink: #f3f9fc;
+  --sim-ink-muted: #c2d4e5;
+  --sim-ink-faint: #a8c3d9;
+  --sim-surface: #193753;
+  --sim-surface-2: #1f3f5d;
+  --sim-surface-3: #254761;
+  --sim-rule: #3e5b74;
+  --sim-rule-strong: #5b7993;
+  --sim-accent: #75e4db;
+  --sim-accent-ink: #0e2741;
+  --sim-accent-soft: #72e9dc1c;
+  --mark-filter: brightness(0) invert(.96);
+}
+::selection { background: #3cbfc451; color: var(--sim-ink); }
+.signature img, .site-footer__mark, .app-header__logo img, .cv-mark { filter: var(--mark-filter); }
+.site-ns .app-header--site .app-header__bar {
+  background: var(--sim-bg);
+  border-bottom-color: var(--sim-rule);
+}
+.site-ns .app-header__menu { background: var(--sim-surface); }
+.cv .cv-detail { color: var(--sim-ink-muted); }
+.btn--quiet { border-color: var(--sim-rule-strong); }
+.btn--primary:hover { background: var(--sim-ink); color: var(--sim-bg); }
+.research__links a { text-decoration-color: var(--sim-accent); }

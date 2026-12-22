@@ -1316,7 +1316,7 @@ const HkOutro = () => (
         <rect x="24" y="25" width="16" height="6" className="hk-chip-mark__mid" />
       </svg>
       <p className="hk-outro__line">Every day, from one reservoir, one agent, one core.</p>
-      <p className="hk-muted">Team Single Core · Sa’eed Telvari · SPE GeoHackathon 2026, Express edition. Built on GEMINI. Weather: KNMI Schiphol daily data.</p>
+      <p className="hk-muted">Team Single Core · Sa’eid Telvari · SPE GeoHackathon 2026, Express edition. Built on GEMINI. Weather: KNMI Schiphol daily data.</p>
       <p className="hk-outro__links">
         <a className="btn btn--quiet btn--small" href={`mailto:${SITE_LINKS.email}`}><Icon name="mail" size={15} />Email me</a>
       </p>

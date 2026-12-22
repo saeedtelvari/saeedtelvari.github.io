@@ -71,9 +71,14 @@ const ResearchSection = () => (
     <div className="research">
       <div className="research__main">
         <p className="lead">
-          I’m a PhD candidate in Petroleum Engineering at Heriot-Watt University. I study how injected CO₂ migrates through
-          depleted gas reservoirs, and how to simulate it quickly at field scale.
+          How much detail do we need to predict CO₂ migration at field scale? I study how CO₂, methane and brine
+          move through depleted gas reservoirs.
         </p>
+        <nav className="research__links" aria-label="Research resources">
+          <a href="#publications">Papers and BibTeX</a>
+          <a href="./cv.html">CV</a>
+          <a href="./simulator.html#method">Model and verification</a>
+        </nav>
         <p>
           My main tool is the vertical-equilibrium (VE) model, which assumes that CO₂, methane and brine separate vertically
           under buoyancy. That reduces a 3D reservoir model to 2D and makes it fast enough for screening, uncertainty
@@ -91,11 +96,7 @@ const ResearchSection = () => (
           VE modelling, multiphase and compositional simulation, permeability upscaling and scientific machine learning,
           in MATLAB and MRST, Python, and Julia with JutulDarcy.
         </p>
-        <h3>Background</h3>
-        <p>
-          BSc and MSc in Petroleum Engineering from Amirkabir University of Technology, Tehran, focused on reservoir
-          simulation and machine learning for upscaling and digital rock.
-        </p>
+        <p className="research__links"><a href="./ve-story.html">How VE models work</a><a href="./simulator.html">Open the VE simulator</a></p>
       </div>
       <div className="research__aside"><ActivityList /></div>
     </div>
@@ -197,6 +198,32 @@ const PublicationsSection = () => {
   );
 };
 
+const ExperienceSection = () => (
+  <SiteSection id="experience" title="Experience">
+    <div className="experience">
+      {[
+        ['Education', SITE_CV.education],
+        ['Teaching', SITE_CV.teaching],
+        ['Presentations', SITE_CV.presentations],
+        ['Awards and funding', SITE_CV.recognition],
+      ].map(([heading, entries]) => (
+        <div key={heading}>
+          <h3>{heading}</h3>
+          <ul>
+            {entries.slice(0, 3).map(entry => (
+              <li key={entry.title}>
+                <span>{entry.date}</span>
+                <div><strong>{entry.title}</strong><small>{entry.place}</small></div>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
+    </div>
+    <a className="btn btn--quiet" href="./cv.html">View full CV <Icon name="external" size={15} /></a>
+  </SiteSection>
+);
+
 const SITE_CONTACT_PROFILES = [
   ['scholar', 'Google Scholar', 'Publications and citations', SITE_LINKS.scholar],
   ['orcid', 'ORCID', SITE_LINKS.orcidId, SITE_LINKS.orcid],
@@ -236,4 +263,4 @@ const ContactSection = () => {
   );
 };
 
-Object.assign(window, { ResearchSection, ProjectsSection, PublicationsSection, ContactSection, ActivityList, siteCopy });
+Object.assign(window, { ResearchSection, ProjectsSection, PublicationsSection, ExperienceSection, ContactSection, ActivityList, siteCopy });

@@ -45,12 +45,25 @@ test('the band stops follow the scrub space', () => {
 
 test('the scrubber input, the tick and the label use the scrub space', () => {
   assert.match(source, /max=\{HERO_SCRUB_MAX\}/);
-  assert.match(source, /value=\{Math\.round\(heroYearToScrub\(year, injectionYears, HERO_YEARS\)\)\}/);
+  assert.match(source, /const progress = heroYearToScrub\(year, injectionYears, HERO_YEARS\) \/ HERO_SCRUB_MAX/);
+  assert.match(source, /value=\{Math\.round\(progress \* HERO_SCRUB_MAX\)\}/);
   assert.match(source, /controls\.scrub\(heroScrubToYear\(parseFloat\(event\.target\.value\), injectionYears, HERO_YEARS\)\)/);
   assert.match(source, /aria-valuetext=\{`Year \$\{shownYear\}, \$\{phase\}\$\{leak \? `, F\$\{leak\.fault \+ 1\} leaking` : ''\}`\}/, 'the spoken value stays in years');
   assert.match(source, /\{Math\.round\(injectionYears\)\} yr<\/span>/);
   assert.match(css, /\.hero-player__injtick \{[^}]*left: 20%/);
-  assert.match(css, /\.hero-player__injlabel \{[^}]*left: 20%[^}]*top: -9px/);
+  assert.match(css, /\.hero-player__injlabel \{[^}]*left: 20%[^}]*translateX\(-50%\)/);
+  assert.match(css, /\.hero-player__scale \{[^}]*inset: 1px 7px auto/, 'ticks align with the centre of the 14px thumb');
+});
+
+test('the first-leak shortcut only appears for a run with a leak and scrubs to the first year of flow', () => {
+  const flow = new Float32Array(20);
+  flow[7] = 0.2;
+  flow[10] = 1.1;
+  const firstYears = new Function(between('// ---- hero leak helpers', '// ---- end hero leak helpers') + '\nreturn heroLeakFirstYears;')();
+  assert.deepEqual(firstYears(flow, 2, 9), [5, 3]);
+  assert.deepEqual(firstYears(new Float32Array(20), 2, 9), [-1, -1]);
+  assert.match(source, /firstLeak=\{band && band\.first\}/);
+  assert.match(source, /firstLeak != null && [\s\S]*?className="hero-info__jump"[^>]*onClick=\{\(\) => \{ controls\.scrub\(firstLeak\); close\(\);/);
 });
 
 test('the badge reads the years and the time, and the sentence stays for screen readers', () => {
