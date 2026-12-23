@@ -1,7 +1,7 @@
 /* =====================================================
    HeroWater - the water band of the hero, from the sea level down to the seabed.
-   The band has three layers. Back (z 1): the water and the far side of the jacket.
-   Live (z 2): a canvas from another component. Front (z 3): the near side of the jacket, the seabed, the sensors and the label.
+   The band has three layers. Back (z 1): the water, the far seabed with a wreck and the far side of the jacket.
+   Live (z 2): a canvas from another component. Front (z 3): the near side of the jacket, the seabed, the wellhead, the pipeline and the sensors.
    The band has its own scale. The rock section below it keeps its own scale.
    ===================================================== */
 
@@ -16,60 +16,8 @@ const HERO_WATER_LEGS = {
 };
 // The X-braces sit between these levels, in metres.
 const HERO_WATER_LEVELS = [0, 18, 40, HERO_SEA_DEPTH];
-// The longest label is 32 characters.
-const HERO_WATER_LABEL_MAX = 32;
-
-// The inverse of the display depth mapping of the section: y in section units to metres below the seabed.
-// The section has a break at y = 28 (800 m). Above it 28 units cover 800 m. Below it 1 unit is 3 m.
-const heroWaterYToDepth = y => (y <= 28 ? y / 28 * 800 : 800 + (y - 28) * 3);
-
 // x of a leg at the depth z (m). Each leg is a straight line from its top x to its seabed x.
 const heroWaterLegX = (leg, z) => leg[0] + (leg[1] - leg[0]) * z / HERO_SEA_DEPTH;
-
-// The x-range, in percent of the section width, where one aquifer holds CO2. The result is null when it holds none.
-// The rule is the same as in the plume drawing: one cell of margin on each side.
-const heroWaterRange = (h, hMax) => {
-  let a = -1, b = -1;
-  for (let k = 0; k <= 200; k++) if (hMax[k] > 0.001 || h[k] > 0.001) { if (a < 0) a = k; b = k; }
-  if (a < 0) return null;
-  return [Math.max(0, a - 1) / 2, Math.min(200, b + 1) / 2];
-};
-
-// The footprints of the plume on the seabed: the storage aquifer and the leaked CO2 in the overlying aquifer.
-const heroWaterFootprints = frame => (frame ? {
-  storage: heroWaterRange(frame.h, frame.hMax),
-  leaked: heroWaterRange(frame.h2, frame.h2Max),
-} : { storage: null, leaked: null });
-
-// The shallowest roof (smallest y) of the overlying aquifer where it holds leaked CO2. The result is null when it holds none.
-const heroWaterLeakTop = (frame, roofR) => {
-  if (!frame) return null;
-  let top = null;
-  for (let k = 0; k <= 200; k++) {
-    if ((frame.h2[k] > 0.001 || frame.h2Max[k] > 0.001) && (top === null || roofR[k] < top)) top = roofR[k];
-  }
-  return top;
-};
-
-// The one line of text in the band. It shows only while a fault leaks. The depth is rounded to 10 m.
-const heroWaterLabel = (leaking, topY) => {
-  if (!leaking || topY === null || !Number.isFinite(topY)) return null;
-  const text = `Leaked CO₂ ${Math.round(heroWaterYToDepth(topY) / 10) * 10} m below seabed`;
-  return text.length <= HERO_WATER_LABEL_MAX ? text : null;
-};
-
-// Desktop label side. The label sits left of the fault. It goes to the right when the left side hits the axis or the jacket.
-// All numbers are px. wellPx is the x of the well. scale is px per site unit.
-const heroWaterLabelSide = ({ faultPx, labelPx, wellPx, scale, viewportPx }) => {
-  const axisEnd = 100, gap = 8;
-  const jacket = [wellPx + (-5 - 48) * scale - 6, wellPx + (110 - 48) * scale + 36];
-  const hits = (from, to) => from < axisEnd || to > viewportPx - gap || (from < jacket[1] && to > jacket[0]);
-  const left = [faultPx - gap - labelPx, faultPx - gap];
-  const right = [faultPx + gap, faultPx + gap + labelPx];
-  if (!hits(left[0], left[1])) return 'left';
-  if (!hits(right[0], right[1])) return 'right';
-  return left[0] >= axisEnd ? 'left' : 'right';
-};
 
 // Small fixed random numbers for the mussels and the scour rock. The same dots appear on every load.
 const heroWaterRandom = seed => () => {
@@ -106,6 +54,12 @@ const HERO_WATER_DOTS = (() => {
     const x = heroWaterLegX(HERO_WATER_LEGS.front[leg], z) + (rand() - 0.5) * 2.4;
     mussels[rand() < 0.6 ? 'fine' : 'coarse'] += dot(x, z);
   }
+  // Below the mussels the legs carry anemones and soft corals.
+  const growth = { pale: '', warm: '' };
+  for (let i = 0; i < 46; i++) {
+    const leg = rand() < 0.5 ? 0 : 1, z = 20 + rand() * 54;
+    growth[rand() < 0.6 ? 'pale' : 'warm'] += dot(heroWaterLegX(HERO_WATER_LEGS.front[leg], z) + (rand() - 0.5) * 4.4, z);
+  }
   const rocks = { fine: '', coarse: '' };
   [...HERO_WATER_LEGS.front, ...HERO_WATER_LEGS.back].forEach(leg => {
     for (let i = 0; i < 9; i++) {
@@ -114,14 +68,32 @@ const HERO_WATER_DOTS = (() => {
       rocks[rand() < 0.55 ? 'fine' : 'coarse'] += dot(x, y);
     }
   });
-  return { mussels, rocks };
+  return { mussels, growth, rocks };
 })();
 
 // The three small tilted shafts of moonlight in the back layer. They are static and very faint.
 const HERO_WATER_MOON = [[62, 14], [72, 12], [82, 15]];
 
-// Back layer: water, moon shafts and lamp light, and the far side of the jacket.
-const HeroWaterBack = React.memo(({ wellXPct }) => {
+// The top line of the sand: low waves in a 1000 by 12 box.
+const HERO_WATER_SAND = 'M0 7Q40 4 88 6T170 5T262 8T340 4T430 7T520 5T610 8T700 6T790 7T880 4T950 6T1000 5';
+// Starfish on the sand: x in percent and the turn in degrees.
+const HERO_WATER_STARFISH = [[12, 10], [27.5, 40], [51.5, 25], [59.8, 0], [80.4, 50], [92.6, 15]];
+
+// The wreck of an old steam trawler. It is far away in the haze, so it has two tones and a thin edge of light.
+const HeroWaterWreck = ({ style }) => (
+  <svg className="hero-water__item hero-water__wreck" viewBox="0 0 126 44" width="126" height="44" fill="none" style={style}>
+    <path d="M4 44L1 19Q11 25 27 26L70 30L75 37L85 32L120 36L124 44Z" fill="#17304a" />
+    <path d="M37 27V14H54V28.4ZM59 29L61 17H69L69 30Z" fill="#1c3956" />
+    <path d="M41 18.5h4M48 18.5h3" stroke="#0a1a2c" strokeWidth="3" />
+    <path d="M24 26L19 2M20 8L37 26M19.6 5L3 21M95 33L104 15M104 15L118 35" stroke="#2a4b6b" strokeWidth="1.2" />
+    <path d="M1 19Q11 25 27 26L37 27V14H54V28.4L59 29L61 17H69V30L75 37L85 32L120 36" stroke="#6f93b5" strokeOpacity=".6" strokeWidth=".9" strokeLinejoin="round" />
+    <path d="M12 36L108 40" stroke="#0a1a2c" strokeOpacity=".6" strokeWidth="1" strokeDasharray="9 7" />
+    <path d="M31 26v-3M45 14v-3M91 33v-3M65 17v-2.6" stroke="#c58a74" strokeWidth="1.8" strokeLinecap="round" />
+  </svg>
+);
+
+// Back layer: water, moon shafts, the far seabed with the wreck, lamp light, and the far side of the jacket.
+const HeroWaterBack = React.memo(({ wellXPct, wreckPct }) => {
   const [back0, back1] = HERO_WATER_LEGS.back;
   return (
     <div className="hero-water__back" aria-hidden="true">
@@ -135,6 +107,12 @@ const HeroWaterBack = React.memo(({ wellXPct }) => {
           <path key={x} d={`M${x * 10 - 5} 0H${x * 10 + 5}L${x * 10 - 18 + w * 2} 46H${x * 10 - 18 - w * 2}Z`} fill="url(#hero-water-moon)" />
         ))}
       </svg>
+      {/* Two rows of low hills behind the scene give the band its depth. */}
+      <svg className="hero-water__far" viewBox="0 0 1000 40" preserveAspectRatio="none">
+        <path d="M0 22Q70 8 160 16T330 12T480 22T640 10T800 20T1000 9V40H0Z" fill="#12304a" fillOpacity=".75" />
+        <path d="M0 30Q90 20 190 27T400 22T560 31T760 21T900 28T1000 22V40H0Z" fill="#0e2438" />
+      </svg>
+      <HeroWaterWreck style={{ left: `${wreckPct}%` }} />
       <div className="hero-water__site" style={{ left: `${wellXPct}%` }}>
         <svg viewBox={`-140 0 540 ${HERO_SEA_DEPTH}`} preserveAspectRatio="none" fill="none">
           <defs>
@@ -166,11 +144,49 @@ const HeroWaterLander = ({ index, ping = false, style }) => (
   </span>
 );
 
-// Front layer: the near side of the jacket, the seabed, the sensors, the axis and the one label.
-// The props are numbers and text only, so that the memo skips a frame when nothing moved. A range of -1 means none.
-const HeroWaterFront = React.memo(({ wellXPct, f1, f2, storageL, storageR, leakedL, leakedR, label, labelLeft, labelRight }) => {
+// Boulders with soft corals and anemones on them. The places are in percent of the width. kind picks the drawing.
+const HERO_WATER_BOULDERS = [[7.5, 0, 1], [16.5, 1, 0.8], [30, 1, 1], [43.5, 0, 0.75], [57, 1, 0.9], [62.5, 0, 0.7], [84.5, 0, 0.9], [96, 1, 1.1]];
+// Half of the boulders and starfish are left out on phones, where they would hide the sensors and the frame.
+const HERO_WATER_WIDE_ONLY = [7.5, 30, 57, 84.5, 12, 27.5, 51.5, 80.4, 92.6];
+const heroWaterWide = x => (HERO_WATER_WIDE_ONLY.includes(x) ? ' hero-water__wide' : '');
+// The faults change place from visit to visit. An item within 3 % of a sensor is left out, so it never hides the sensor.
+const heroWaterClear = (x, f1, f2) => Math.abs(x - f1) > 3 && Math.abs(x - f2) > 3;
+const HeroWaterBoulder = ({ kind, wide, style }) => (
+  <svg className={`hero-water__item${wide}`} viewBox="0 0 40 24" width="40" height="24" fill="none" style={style}>
+    {kind ? <>
+      <path d="M3 24Q4 15 12 14Q19 12 23 17Q30 15 34 24Z" fill="#33414f" />
+      <path d="M4.5 20Q6 15 12 14Q19 12 23 17" stroke="#7f95a8" strokeOpacity=".55" strokeWidth=".8" />
+      <path d="M9 15V10M9 12L7 9.6M9 12.4L11 9.4M16 13V7.6M16 10L13.8 7M16 10.6L18.4 6.8M27 17V13M27 15L25.4 12.6M27 15L28.8 12.4" stroke="#d98f73" strokeWidth="1.5" strokeLinecap="round" />
+    </> : <>
+      <path d="M5 24Q5 13 15 12Q26 10 31 17Q35 19 36 24Z" fill="#2d3a48" />
+      <path d="M6 19Q8 13 15 12Q24 10.4 30 16" stroke="#7f95a8" strokeOpacity=".5" strokeWidth=".8" />
+      {/* Plumose anemones: a pale stalk and a crown of thin arms. */}
+      <path d="M13 12.4V8.2M21 11.4V6.2M27.5 14V10.6" stroke="#c9b48e" strokeWidth="1.7" strokeLinecap="round" />
+      <path d="M13 8.4L9.8 7M13 8.4L10.8 5.2M13 8.4V4.4M13 8.4L15.2 5.2M13 8.4L16.2 7M21 6.4L17.2 4.8M21 6.4L18.4 2.6M21 6.4V1.6M21 6.4L23.6 2.6M21 6.4L24.8 4.8M27.5 10.8L25 9.6M27.5 10.8L25.9 8.2M27.5 10.8V7.6M27.5 10.8L29.1 8.2M27.5 10.8L30 9.6" stroke="#f0e2c4" strokeWidth="1" strokeLinecap="round" />
+    </>}
+  </svg>
+);
+
+// The wellhead frame on the seabed: a steel roof on four legs, valves and one small light. The pipeline goes through it.
+const HeroWaterManifold = ({ style }) => (
+  <span className="hero-water__item hero-water__manifold" style={style}>
+    <svg viewBox="0 0 64 30" width="64" height="30" fill="none">
+      <path d="M4 30L11 7H53L60 30" stroke="#c9a144" strokeWidth="2" strokeLinejoin="round" />
+      <path d="M7.5 18.5H56.5M11 7L22 18.5L32 7L42 18.5L53 7" stroke="#c9a144" strokeOpacity=".6" strokeWidth="1" />
+      <path d="M11 6.4H53" stroke="#f3dc9a" strokeWidth=".9" />
+      <path d="M32 6V1" stroke="#a9bccd" strokeWidth="1" />
+      <path d="M20 30V20H27V30M37 30V22H44V30" fill="#31465c" stroke="#8ba0b6" strokeOpacity=".7" strokeWidth=".8" />
+      <path d="M23.5 20V15M21 15H26M40.5 22V17M38 17H43" stroke="#a9bccd" strokeWidth="1.1" strokeLinecap="round" />
+      <path d="M48 7Q50 3.4 52 7Z" fill="#f0e2c4" /><path d="M14 7V3.6M14 5L12.6 3.2M14 5L15.6 3" stroke="#d98f73" strokeWidth="1.2" strokeLinecap="round" />
+    </svg>
+    <i className="hero-water__light" style={{ '--i': 1.5 }} />
+  </span>
+);
+
+// Front layer: the near side of the jacket, the seabed and what stands on it, the sensors and the axis.
+const HeroWaterFront = React.memo(({ wellXPct, f1, f2 }) => {
   const [front0, front1] = HERO_WATER_LEGS.front;
-  const { mussels, rocks } = HERO_WATER_DOTS;
+  const { mussels, growth, rocks } = HERO_WATER_DOTS;
   const feet = [...HERO_WATER_LEGS.front, ...HERO_WATER_LEGS.back].map(leg => leg[1]);
   return (
     <div className="hero-water__front" aria-hidden="true">
@@ -192,6 +208,8 @@ const HeroWaterFront = React.memo(({ wellXPct, f1, f2, storageL, storageR, leake
           <g strokeLinecap="round" vectorEffect="non-scaling-stroke">
             <path d={mussels.fine} stroke="rgba(96,124,112,.85)" strokeWidth="1.1" vectorEffect="non-scaling-stroke" />
             <path d={mussels.coarse} stroke="rgba(96,124,112,.85)" strokeWidth="1.7" vectorEffect="non-scaling-stroke" />
+            <path d={growth.pale} stroke="rgba(232,218,188,.85)" strokeWidth="2.1" vectorEffect="non-scaling-stroke" />
+            <path d={growth.warm} stroke="rgba(214,136,104,.85)" strokeWidth="2.3" vectorEffect="non-scaling-stroke" />
             <path d={rocks.fine} stroke="#4c5666" strokeWidth="1.6" vectorEffect="non-scaling-stroke" />
             <path d={rocks.coarse} stroke="#4c5666" strokeWidth="2.6" vectorEffect="non-scaling-stroke" />
             {/* Short piles under the front feet. */}
@@ -201,17 +219,25 @@ const HeroWaterFront = React.memo(({ wellXPct, f1, f2, storageL, storageR, leake
         {/* The third lander stands 26 px right of the right front foot. */}
         <HeroWaterLander index={2} style={{ left: `calc(${((front1[1] + 140) / 540 * 100).toFixed(3)}% + 26px)` }} />
       </div>
+      {/* The seabed: low sand waves, with the line of the rock section under them. */}
+      <svg className="hero-water__sand" viewBox="0 0 1000 12" preserveAspectRatio="none" fill="none">
+        <path d={HERO_WATER_SAND + 'V12H0Z'} fill="#4a4338" />
+        <path d={HERO_WATER_SAND} stroke="#a08f6d" strokeOpacity=".8" strokeWidth="1" vectorEffect="non-scaling-stroke" />
+      </svg>
       <div className="hero-water__bed" />
+      <div className="hero-water__line" style={{ left: `calc(${wellXPct}% + var(--hero-site-w) * ${((front1[1] - 48) / 540).toFixed(4)})` }} />
+      {HERO_WATER_BOULDERS.map(([x, kind, size], i) => heroWaterClear(x, f1, f2) && <HeroWaterBoulder key={x} kind={kind} wide={heroWaterWide(x)} style={{ left: `${x}%`, '--s': size, '--f': i % 3 ? 1 : -1 }} />)}
+      <HeroWaterManifold style={{ left: `${(wellXPct + 0.62 * (100 - wellXPct)).toFixed(2)}%` }} />
+      {HERO_WATER_STARFISH.map(([x, turn]) => heroWaterClear(x, f1, f2) && <svg key={x} className={`hero-water__star${heroWaterWide(x)}`} viewBox="-5 -5 10 10" width="8" height="8" style={{ left: `${x}%` }}>
+        <path d="M0 -4.6L1 -1.2L4.4 -1.4L1.7 .8L2.8 4L0 2.1L-2.8 4L-1.7 .8L-4.4 -1.4L-1 -1.2Z" fill="#e08a5a" transform={`rotate(${turn})`} />
+      </svg>)}
       <div className="hero-water__ripples" />
-      {storageL >= 0 && <i className="hero-water__foot hero-water__foot--storage" style={{ left: `${storageL}%`, width: `${storageR - storageL}%` }} />}
-      {leakedL >= 0 && <i className="hero-water__foot hero-water__foot--leaked" style={{ left: `${leakedL}%`, width: `${leakedR - leakedL}%` }} />}
       <HeroWaterLander index={0} style={{ left: `calc(${f1}% + 10px)` }} />
       <HeroWaterLander index={1} ping style={{ left: `calc(${f2}% + 10px)` }} />
       {/* The band's own axis. The rule goes on from the sea level to the seabed. */}
       <span className="hero-water__rule" />
       <span className="hero-water__tick" />
       <span className="hero-water__depth">{HERO_SEA_DEPTH} m</span>
-      {label && <span className="hero-water__label" style={labelLeft ? { left: labelLeft } : { right: labelRight }}>{label}</span>}
     </div>
   );
 });
@@ -238,44 +264,13 @@ const HeroWaterPipe = ({ wellXPct, flow, dim }) => (
   </div>
 );
 
-// The viewport width. A resize can move the label to the other side of the fault.
-const useHeroWaterViewport = () => {
-  const [width, setWidth] = useState(() => (typeof window !== 'undefined' && window.innerWidth) || 1200);
-  useEffect(() => {
-    const onResize = () => setWidth(window.innerWidth);
-    window.addEventListener('resize', onResize);
-    return () => window.removeEventListener('resize', onResize);
-  }, []);
-  return width;
-};
-
-// The band draws from the current model frame. Only the footprints and the label change between frames.
-const HeroWater = ({ geology, faults, frame, leak, roofR, flow = null, dim = 0 }) => {
-  const viewport = useHeroWaterViewport();
-  const { storage, leaked } = heroWaterFootprints(frame);
-  const label = heroWaterLabel(!!leak, heroWaterLeakTop(frame, roofR));
-  const faultsPct = faults.map(fault => fault.top.x / 10);
-  let labelLeft = null, labelRight = null;
-  if (label && leak) {
-    const fx = faultsPct[leak.fault];
-    if (viewport <= 600) labelLeft = '52px';
-    else {
-      const siteWidth = Math.min(648, 0.504 * viewport);
-      const side = heroWaterLabelSide({
-        faultPx: fx / 100 * viewport, labelPx: label.length * 7.2 + 10,
-        wellPx: geology.wellXPct / 100 * viewport, scale: siteWidth / 540, viewportPx: viewport,
-      });
-      if (side === 'left') labelRight = `calc(${100 - fx}% + 8px)`;
-      else labelLeft = `calc(${fx}% + 8px)`;
-    }
-  }
-  // Round the footprints to 0.5 percent. The memo then skips a frame when nothing moved.
-  const near = (range, i) => (range ? Math.round(range[i] * 2) / 2 : -1);
+// The band. Only the CO₂ in the conductor changes between frames.
+const HeroWater = ({ geology, faults, flow = null, dim = 0 }) => {
+  const [f1, f2] = faults.map(fault => fault.top.x / 10);
   return (
     <>
-      <HeroWaterBack wellXPct={geology.wellXPct} />
-      <HeroWaterFront wellXPct={geology.wellXPct} f1={faultsPct[0]} f2={faultsPct[1]} storageL={near(storage, 0)} storageR={near(storage, 1)}
-        leakedL={near(leaked, 0)} leakedR={near(leaked, 1)} label={label} labelLeft={labelLeft} labelRight={labelRight} />
+      <HeroWaterBack wellXPct={geology.wellXPct} wreckPct={(f1 + f2) / 2} />
+      <HeroWaterFront wellXPct={geology.wellXPct} f1={f1} f2={f2} />
       {flow !== null && <HeroWaterPipe wellXPct={geology.wellXPct} flow={flow} dim={dim} />}
     </>
   );

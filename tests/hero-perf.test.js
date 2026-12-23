@@ -186,7 +186,7 @@ test('the clock waits for the platform, because a per-frame update would restart
 
 test('the weather reaches the sky through custom properties, so the big sky parts do not build again', () => {
   const sky = hero.slice(hero.indexOf('const Sky = ('), hero.indexOf('const SkyBack = '));
-  for (const name of ['--wx-stars', '--wx-cloud', '--wx-deck', '--wx-fog', '--wx-horizon', '--wx-moon-op', '--moon-glow']) {
+  for (const name of ['--wx-stars', '--wx-cloud', '--wx-deck', '--wx-fog', '--wx-horizon', '--wx-moon-op', '--moon-glow', '--wx-cloud-time', '--wx-cloud-way']) {
     assert.ok(sky.includes(`'${name}'`), name);
   }
   assert.ok(sky.indexOf('Array.from') < 0, 'the Sky function holds no star or cloud drawing');
@@ -200,7 +200,7 @@ test('the weather reaches the sky through custom properties, so the big sky part
   assert.match(hero, /className="hero-deck" style=\{\{ opacity: 'var\(--wx-deck\)' \}\}/);
   assert.match(hero, /className="hero-fog" style=\{\{ opacity: 'var\(--wx-fog\)' \}\}/);
   assert.match(hero, /<SkyMoon moonPath=\{moonPath\} \/>/, 'only the moon phase path builds the moon again');
-  assert.match(hero, /<SkyRain rain=\{rain\} live=\{!!weather\.live\} wind=\{weather\.wind\} \/>/);
+  assert.match(hero, /<SkyRain rain=\{rain\} live=\{!!weather\.live\} wind=\{weather\.wind\} side=\{heroWeatherSide\(weather\.windDir\)\} \/>/);
 });
 
 test('the platform and the carrier are static memo parts, and only the moving parts are in the frame', () => {

@@ -52,6 +52,10 @@ const heroMoonPath = (phase, cx = 32, cy = 32, r = 29) => {
 // The moon setting of the sea: the lit fraction, dimmed by cloud, and off in fog.
 const heroWeatherMoonSetting = (lit, cloud, fog) => (fog > 0 ? 0 : heroWeatherClamp(lit * (1 - 0.85 * cloud), 0, 1));
 
+// The wind and the waves have a direction in degrees: where they come from. The section looks north, so east is on the right.
+// The side is 1 when they go to the right and -1 when they go to the left. Without data they go to the right (a west wind).
+const heroWeatherSide = from => (typeof from === 'number' && isFinite(from) && Math.sin(from * Math.PI / 180) > 0 ? -1 : 1);
+
 // ---- the mapping from the data to a state
 const HERO_WEATHER_FOG_CODES = [45, 48];
 const heroWeatherRainCode = code => (code >= 51 && code <= 67) || (code >= 80 && code <= 82);
@@ -71,6 +75,8 @@ const heroWeatherMap = (forecast, marine) => {
   const period = sea ? heroWeatherNumber(sea.wave_period) : null;
   const current = sea ? heroWeatherNumber(sea.ocean_current_velocity) : null;
   const currentDir = sea ? heroWeatherNumber(sea.ocean_current_direction) : null;
+  const windDir = heroWeatherNumber(now.wind_direction_10m);
+  const waveDir = sea ? heroWeatherNumber(sea.wave_direction) : null;
   const isFog = (visibility !== null && visibility < 2000) || HERO_WEATHER_FOG_CODES.includes(code);
   const isRain = rainMm > 0.1 || heroWeatherRainCode(code);
   const isGale = wind >= 14 || (waves !== null && waves >= 3.5);
@@ -81,6 +87,7 @@ const heroWeatherMap = (forecast, marine) => {
   return {
     state, live: true,
     wind: state === 'gale' ? Math.max(wind, 14) : wind, cloud, fog, rain, waves, period, current, currentDir,
+    windDir, waveDir: waveDir === null ? windDir : waveDir,
     windMs: wind, rainMm, temperature: heroWeatherNumber(now.temperature_2m),
   };
 };
@@ -124,6 +131,9 @@ const heroWeatherNote = weather => {
   return { text: `North Sea now, ${HERO_WEATHER_PLACE.lat}° N ${HERO_WEATHER_PLACE.lon}° E: ${parts.join(', ')}.`, credit: true };
 };
 
+// The time in seconds of one pass of the clouds. A strong wind moves them faster.
+const heroWeatherCloudSeconds = wind => Math.round(heroWeatherClamp(420 / Math.max(wind || 0, 1), 24, 140));
+
 // ---- the cache. Every read and write is in try/catch, because storage can throw.
 const heroWeatherReadCache = (storage, now) => {
   try {
@@ -152,16 +162,17 @@ const HERO_WEATHER_SAMPLES = {
 };
 const heroWeatherOverride = hash => {
   const query = String(hash || '').replace(/^#/, '');
-  let name = null, moon = null;
+  let name = null, moon = null, from = null;
   query.split('&').forEach(pair => {
     const [key, value] = pair.split('=');
     if (key === 'weather' && HERO_WEATHER_SAMPLES[value]) name = value;
+    if (key === 'from' && value !== '' && isFinite(Number(value))) from = Number(value);
     if (key === 'moon' && value !== '' && isFinite(Number(value))) moon = ((Number(value) % 1) + 1) % 1;
   });
   if (!name && moon === null) return null;
   const sample = name ? HERO_WEATHER_SAMPLES[name] : null;
   return {
-    weather: sample ? heroWeatherMap({ current: sample[0] }, { current: sample[1] }) : null,
+    weather: sample ? heroWeatherMap({ current: from === null ? sample[0] : { ...sample[0], wind_direction_10m: from } }, { current: from === null ? sample[1] : { ...sample[1], wave_direction: from } }) : null,
     moon: moon === null ? null : { phase: moon, age: moon * HERO_MOON_SYNODIC_DAYS, lit: (1 - Math.cos(2 * Math.PI * moon)) / 2, waxing: moon < 0.5 },
   };
 };
@@ -226,4 +237,15 @@ const heroWeatherStart = (onResult, win = window, now = Date.now()) => {
     if (timer !== null) win.clearTimeout(timer);
     win.removeEventListener('load', whenIdle);
   };
+};
+
+// Keep the weather fresh while the page stays open: look again after the cache is old, and only in a visible tab.
+const heroWeatherWatch = (onResult, win = window) => {
+  let stop = heroWeatherStart(onResult, win);
+  const timer = win.setInterval(() => {
+    if (win.document.hidden) return;
+    stop();
+    stop = heroWeatherStart(onResult, win);
+  }, HERO_WEATHER_CACHE_MS + 60000);
+  return () => { win.clearInterval(timer); stop(); };
 };

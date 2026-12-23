@@ -41,6 +41,15 @@ test('the drawn surface has the same 6 times scale as the orbits, and stays in t
   for (let x = 0; x < 1440; x += 7) assert.ok(Math.abs(gale.y(x, 3)) <= 1.1 * gale.amplitude + 1e-9);
 });
 
+test('the waves run to the right for a west wind and to the left for an east wind', () => {
+  const wave = H.heroWaterWave(6.25, 1.8, 0.95);
+  for (const side of [1, -1]) {
+    const s = H.heroWaterSurface(wave, 1.8, 0.95, side), speed = wave.omega / s.k;
+    assert.equal(Math.sign(speed), side);
+    near(Math.abs(s.k), H.heroWaterSurface(wave, 1.8, 0.95).k, 1e-12, 'the same length');
+  }
+});
+
 test('the carrier moves less than the water and pitches 1.8 degrees at most', () => {
   const pxPerM = 72 / 76, surface = H.heroWaterSurface(H.heroWaterWave(9.5, 4.6, pxPerM), 4.6, pxPerM);
   for (let t = 0; t < 20; t += 0.25) {

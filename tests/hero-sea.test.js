@@ -53,12 +53,12 @@ test('the default weather exists and reaches the uniforms', () => {
   const start = sea.indexOf('const HERO_WEATHER_DEFAULT');
   const end = sea.indexOf('// The shader.');
   const apply = sea.slice(sea.indexOf('const heroSeaApplyWeather'), sea.indexOf('// The centre of the moon'));
-  const context = {};
+  const context = { heroWeatherSide: () => -1 };
   vm.runInNewContext(sea.slice(start, end) + '\nthis.weather = HERO_WEATHER_DEFAULT;\n' + apply + '\nthis.apply = heroSeaApplyWeather;', context);
   assert.deepEqual({ ...context.weather }, { wind: 6, cloud: 0.35, fog: 0, moon: 1, rain: 0.5, waves: 1.2, period: 6.25, current: 0.6, currentDir: 214 });
   const sent = {};
   const gl = { uniform1f: (name, value) => { sent[name] = value; } };
-  context.apply(gl, { uWind: 'wind', uMoon: 'moon', uFog: 'fog', uLight: 'light', uPeriod: 'period', uSwell: 'swell', uBreaks: 'breaks' }, context.weather);
-  assert.deepEqual(sent, { wind: 6, moon: 1, fog: 0, light: 1, period: 6.25, swell: 0.7, breaks: 0 });
+  context.apply(gl, { uWind: 'wind', uMoon: 'moon', uFog: 'fog', uLight: 'light', uPeriod: 'period', uSwell: 'swell', uBreaks: 'breaks', uSide: 'side' }, context.weather);
+  assert.deepEqual(sent, { wind: 6, moon: 1, fog: 0, light: 1, period: 6.25, swell: 0.7, breaks: 0, side: 1 });
   assert.match(sea, /HeroSea = \(\{ weather = HERO_WEATHER_DEFAULT \}\)/);
 });

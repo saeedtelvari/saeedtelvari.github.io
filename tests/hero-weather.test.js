@@ -13,7 +13,8 @@ const heroSource = read('SubsurfaceHero.jsx');
 const defaultSource = seaSource.slice(seaSource.indexOf('const HERO_WEATHER_DEFAULT'), seaSource.indexOf('// The shader.'));
 const names = ['HERO_WEATHER_DEFAULT', 'HERO_WEATHER_TIMEOUT_MS', 'HERO_WEATHER_CACHE_KEY', 'HERO_WEATHER_CACHE_MS', 'HERO_WEATHER_SOURCE_URL',
   'heroMoonPhase', 'heroMoonPath', 'heroWeatherMoonSetting', 'heroWeatherMap', 'heroWeatherFallback', 'heroWeatherScene', 'heroWeatherNote',
-  'heroWeatherReadCache', 'heroWeatherWriteCache', 'heroWeatherOverride', 'heroWeatherInitial', 'heroWeatherFetch', 'heroWeatherStart', 'heroWeatherPeriod', 'heroWeatherWaves', 'HERO_WEATHER_MARINE_URL'];
+  'heroWeatherReadCache', 'heroWeatherWriteCache', 'heroWeatherOverride', 'heroWeatherInitial', 'heroWeatherFetch', 'heroWeatherStart', 'heroWeatherPeriod', 'heroWeatherWaves', 'HERO_WEATHER_MARINE_URL',
+  'heroWeatherSide', 'heroWeatherCloudSeconds', 'heroWeatherWatch'];
 const load = () => {
   const context = { Date, Promise, JSON, Math, isFinite, Number, String, Array, Error };
   vm.runInNewContext(`${defaultSource}\n${weatherSource}\nthis.api = { ${names.join(', ')} };`, context);
@@ -293,9 +294,46 @@ test('the debug override reads the page address once', () => {
   for (const name of ['clear', 'partly', 'overcast', 'rain', 'fog', 'gale']) assert.equal(W.heroWeatherOverride('#weather=' + name).weather.state, name);
 });
 
+test('the side of the wind and of the waves comes from the real direction', () => {
+  assert.equal(W.heroWeatherSide(250), 1, 'a west wind blows to the right');
+  assert.equal(W.heroWeatherSide(90), -1, 'an east wind blows to the left');
+  assert.equal(W.heroWeatherSide(null), 1);
+  assert.equal(W.heroWeatherSide(undefined), 1);
+  const both = W.heroWeatherMap(forecast({ wind_direction_10m: 70 }), marine());
+  assert.equal(both.windDir, 70);
+  assert.equal(both.waveDir, 260, 'the waves can come from another side than the wind');
+  assert.equal(W.heroWeatherMap(forecast({ wind_direction_10m: 70 }), null).waveDir, 70, 'without marine data the waves follow the wind');
+  assert.equal(W.heroWeatherOverride('#weather=rain&from=80').weather.windDir, 80);
+  assert.equal(W.heroWeatherOverride('#weather=rain&from=80').weather.waveDir, 80);
+});
+
+test('the clouds move faster in a strong wind, between 24 s and 140 s for one pass', () => {
+  assert.equal(W.heroWeatherCloudSeconds(0), 140);
+  assert.equal(W.heroWeatherCloudSeconds(6), 70);
+  assert.equal(W.heroWeatherCloudSeconds(30), 24);
+});
+
+test('an open page looks at the weather again after the cache is old, but not in a hidden tab', () => {
+  const win = fakeWindow({ readyState: 'complete' });
+  let tick = null, every = 0, cleared = 0;
+  win.setInterval = (fn, ms) => { tick = fn; every = ms; return 5; };
+  win.clearInterval = id => { cleared = id; };
+  const stop = W.heroWeatherWatch(() => {}, win);
+  assert.ok(every > W.HERO_WEATHER_CACHE_MS, 'the cache is old at each look');
+  assert.equal(win.log.timers.length, 1);
+  win.document.hidden = true;
+  tick();
+  assert.equal(win.log.timers.length, 1);
+  win.document.hidden = false;
+  tick();
+  assert.equal(win.log.timers.length, 2);
+  stop();
+  assert.equal(cleared, 5);
+});
+
 test('the hero starts with the fallback, then applies the live result', () => {
   assert.match(heroSource, /useState\(\(\) => heroWeatherInitial\(window\)\)/);
-  assert.match(heroSource, /useEffect\(\(\) => heroWeatherStart\(setWeather\), \[\]\)/);
+  assert.match(heroSource, /useEffect\(\(\) => heroWeatherWatch\(setWeather\), \[\]\)/);
   assert.match(heroSource, /<Sky weather=\{scene\}/);
 });
 

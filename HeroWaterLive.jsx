@@ -15,6 +15,7 @@ const HERO_LIVE_LAMPS = [4, 22, 44, 70, 88, 104]; // Lamp positions in site unit
 const HERO_WATER_LEG_TOPS = [8, 24, 88, 98]; // The jacket legs at the sea level, in site units.
 const HERO_WATER_SKY_WATER = '#050b16'; // The dark near water of the sea strip, above the wave line.
 const HERO_WATER_SNOW_ALPHA = [0.2, 0.28, 0.36, 0.44]; // Four alpha levels. The specks of one level draw in one batch.
+const HERO_WATER_WAVE_SCALE = [0.95, 0.58]; // px for 1 m of wave, on desktop and on phones.
 const HERO_WATER_STILL_TIME = 2;      // s. The time of the still frame for reduced motion.
 const HERO_WATER_GALE_HEIGHT = 3.5;   // m. A haze of sediment shows from this wave height.
 
@@ -47,9 +48,10 @@ const heroWaterOrbit = (height, pxPerM, k, z) => (height / 2) * pxPerM * HERO_WA
 // The drawn surface. Its length and its height are both 6 times the true size, the same scale as the orbits,
 // so the shape of the wave stays true. A second and a third shorter wave break the regular line.
 // The numbers are y in px, down from the mean level, and the slope.
-const heroWaterSurface = (wave, height, pxPerM) => {
+// side is 1 when the waves run to the right (east) and -1 when they run to the left.
+const heroWaterSurface = (wave, height, pxPerM, side = 1) => {
   const a = Math.min(15, Math.max(0.8, height / 2 * pxPerM * HERO_WATER_EXAG));
-  const k = 2 * Math.PI / Math.max(90, wave.length * pxPerM * HERO_WATER_EXAG);
+  const k = side * 2 * Math.PI / Math.max(90, wave.length * pxPerM * HERO_WATER_EXAG);
   // Each part: amplitude, wave number, angular speed, phase. Deep water: the speed grows as the root of k.
   const parts = [[0.72 * a, k, wave.omega, 0], [0.26 * a, 2.7 * k, wave.omega * Math.sqrt(2.7), 1.3], [0.12 * a, 6.3 * k, wave.omega * Math.sqrt(6.3), 4.1]];
   return {
@@ -124,13 +126,14 @@ const heroWaterParams = (weather, month) => {
     summer: heroWaterIsSummer(month),
     gale: height >= HERO_WATER_GALE_HEIGHT,
     light: weather.moon >= 0 ? weather.moon : 1,
+    waveSide: heroWeatherSide(weather.waveDir),
   };
 };
 
 // The drawing engine of the canvas. It owns the size, the specks, the fish and two gradients.
 const heroWaterEngine = canvas => {
   const ctx = canvas.getContext('2d');
-  let width = 0, height = 0, phone = false, snow = [], fish = [], warm = null, haze = null, glow = null;
+  let width = 0, height = 0, phone = false, snow = [], fish = [], warm = null, haze = null, glow = null, beam = null;
 
   const resize = (cssWidth, cssHeight, ratio) => {
     if (!ctx || !cssWidth || !cssHeight) return;
@@ -150,6 +153,11 @@ const heroWaterEngine = canvas => {
     glow = ctx.createLinearGradient(0, 0, 0, 30 * mpx);
     glow.addColorStop(0, 'rgba(120,178,214,0.20)');
     glow.addColorStop(1, 'rgba(120,178,214,0)');
+    // The light of the ROV, in the coordinates of its lamp.
+    beam = ctx.createLinearGradient(0, 0, 100, 0);
+    beam.addColorStop(0, 'rgba(255,240,206,0.50)');
+    beam.addColorStop(0.45, 'rgba(255,240,206,0.20)');
+    beam.addColorStop(1, 'rgba(255,240,206,0)');
     haze = ctx.createLinearGradient(0, (HERO_WATER_DEPTH - 16) * mpx, 0, height);
     haze.addColorStop(0, 'rgba(126,108,78,0)');
     haze.addColorStop(1, 'rgba(126,108,78,0.28)');
@@ -161,7 +169,9 @@ const heroWaterEngine = canvas => {
     const mpx = height / HERO_WATER_DEPTH;
     const wave = heroWaterWave(p.period, p.height, mpx);
     const sz = phone ? 0.62 : 1;
-    const surface = heroWaterSurface(wave, p.height, mpx);
+    // The band is taller than its waves need. The waves keep their own scale, so they stay calm in a tall band.
+    const wavePx = Math.min(mpx, HERO_WATER_WAVE_SCALE[phone ? 1 : 0]);
+    const surface = heroWaterSurface(wave, p.height, wavePx, p.waveSide);
     const base = surface.amplitude + 0.6;
     const line = [];
     for (let x = 0; x <= width + 6; x += 6) line.push(base + surface.y(x, t));
@@ -196,11 +206,11 @@ const heroWaterEngine = canvas => {
         const s = snow[i];
         if (s.level !== level) continue;
         const z = (s.z + s.sink * t) % HERO_WATER_DEPTH;
-        const r = heroWaterOrbit(p.height, mpx, wave.k, z);
+        const r = heroWaterOrbit(p.height, wavePx, wave.k, z);
         const x = (((s.x * width + drift * t) % width) + width) % width;
         // The specks under one crest move together, so the whole water column swings with the surface.
         const angle = surface.k * x - wave.omega * t + 0.35 * Math.sin(s.phase);
-        const cx = x - r * Math.cos(angle), cy = z * mpx + r * Math.sin(angle);
+        const cx = x - p.waveSide * r * Math.cos(angle), cy = z * mpx + r * Math.sin(angle);
         ctx.moveTo(cx + s.radius, cy);
         ctx.arc(cx, cy, s.radius, 0, 2 * Math.PI);
       }
@@ -233,6 +243,11 @@ const heroWaterEngine = canvas => {
       }
       ctx.stroke();
     }
+
+    // The porpoises, the herring, the cod and the ROV.
+    const surfaceY = x => base + surface.y(x, t);
+    const porpoises = heroLifePorpoises(t, width, height, surfaceY);
+    heroLifePaint(ctx, { t, width, height, mpx, size: sz, wellX, scale: su, phone, porpoises, beam });
 
     // The sea surface on the top edge. The strip above the line takes the colour of the dark near water.
     const trace = offset => { for (let i = 0; i < line.length; i++) if (i) ctx.lineTo(i * 6, line[i] + offset); else ctx.moveTo(0, line[0] + offset); };
@@ -280,7 +295,7 @@ const heroWaterEngine = canvas => {
     ctx.lineWidth = 1.2;
     for (const u of HERO_WATER_LEG_TOPS) {
       const x = wellX + (u - 48) * su, y = base + surface.y(x, t);
-      const wash = 0.5 - 0.5 * surface.y(x - 10, t) / surface.amplitude;
+      const wash = 0.5 - 0.5 * surface.y(x - 10 * p.waveSide, t) / surface.amplitude;
       ctx.globalAlpha = 0.25 + 0.55 * wash;
       const reach = (4 + 7 * wash) * sz;
       ctx.beginPath();
@@ -289,6 +304,7 @@ const heroWaterEngine = canvas => {
       ctx.stroke();
     }
     ctx.globalAlpha = 1;
+    heroLifePaintPorpoises(ctx, t, porpoises, sz, surfaceY);
     return surface;
   };
 
@@ -305,7 +321,7 @@ const HeroWaterLive = ({ weather, wellXPct, visible, hidden }) => {
   const reduced = useMemo(() => siteReducedMotion(), []);
   const month = useMemo(() => new Date().getUTCMonth(), []);
   const params = useMemo(() => heroWaterParams(weather, month),
-    [weather.waves, weather.period, weather.windMs, weather.wind, weather.current, weather.currentDir, weather.moon, month]);
+    [weather.waves, weather.period, weather.windMs, weather.wind, weather.current, weather.currentDir, weather.moon, weather.waveDir, month]);
   const running = !reduced && heroShouldTick({ playing: true, visible, hidden });
   const live = useRef(null);
   live.current = { params, wellXPct };

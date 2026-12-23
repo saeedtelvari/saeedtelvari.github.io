@@ -35,6 +35,8 @@ test('sky interaction brightens fixed stars and resets on leave, reduced motion,
     heroFixed: value => Math.round(value * 10) / 10,
     // Sky mounts the sea component and reads the default weather. The stubs keep this test on the sky.
     HeroSea: () => null,
+    heroWeatherSide: () => -1,
+    heroWeatherCloudSeconds: () => 42,
     HERO_WEATHER_DEFAULT: { wind: 6, cloud: 0.35, fog: 0, moon: 1 },
     React: {
       memo: component => component,
@@ -59,6 +61,8 @@ test('sky interaction brightens fixed stars and resets on leave, reduced motion,
   assert.equal(skyStyle['--wx-fog'], 0.5);
   assert.equal(skyStyle['--wx-moon-op'], 0.5, 'fog dims the moon');
   assert.equal(skyStyle['--moon-glow'], 0.4);
+  assert.equal(skyStyle['--wx-cloud-time'], '42s', 'the wind sets the speed of the clouds');
+  assert.equal(skyStyle['--wx-cloud-way'], 'reverse', 'an east wind moves the clouds to the left');
   assert.ok(rain.length > 0 && rain.every(drop =>
     parseFloat(drop.left) >= 0 && parseFloat(drop.left) <= 100 &&
     parseFloat(drop['--rain-speed']) > 0 && parseFloat(drop['--rain-phase']) <= 0 &&

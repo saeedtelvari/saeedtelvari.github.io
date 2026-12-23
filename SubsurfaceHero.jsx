@@ -395,7 +395,7 @@ const SubsurfaceHero = ({ onNavigate }) => {
     return (override && override.moon) || heroMoonPhase(new Date());
   }, []);
   const scene = useMemo(() => heroWeatherScene(weather, moon), [weather, moon]);
-  useEffect(() => heroWeatherStart(setWeather), []);
+  useEffect(() => heroWeatherWatch(setWeather), []);
   const shipRef = useRef(ship);
   // The 4D survey. The clock owns this ref: active, the pass time u, the clock factor, the survey year and the direction.
   // The leak flow and the injection flow read the factor from it. The state holds only the mounted pass.
@@ -585,7 +585,7 @@ const SubsurfaceHero = ({ onNavigate }) => {
       <HeroWaterLive weather={scene} wellXPct={heroGeology.wellXPct} visible={visible} hidden={hidden} />
       <HeroOverlay />
       <HeroWell flow={flow} dim={shut.dim} />
-      <HeroWater geology={heroGeology} faults={HERO_FAULTS} frame={frame} leak={leak} roofR={heroOverlying.roofR} flow={flow} dim={shut.dim} />
+      <HeroWater geology={heroGeology} faults={HERO_FAULTS} flow={flow} dim={shut.dim} />
       <HeroInjectionFlow sectionRef={sectionRef} injecting={!!run && year < injectionYears && ship.phase === 'moored'} speed={speed} playing={playing} visible={visible} hidden={hidden} surveyRef={surveyRef} />
       {survey && <HeroSurvey key={survey.id} sectionRef={sectionRef} run={run} surveyRef={surveyRef} year={survey.year} playing={playing} visible={visible} hidden={hidden} speed={speed} />}
       {late && <SurfaceSite geology={heroGeology} flow={flow} hose={shut.hose} dim={shut.dim} ship={ship} />}
@@ -1323,6 +1323,8 @@ const Sky = ({ weather = HERO_WEATHER_DEFAULT, late = true } = {}) => {
     '--wx-horizon': fog > 0 ? heroSkyRound(1 - 0.85 * fog) : 1,
     '--wx-moon-op': fog > 0 ? 0.5 : heroSkyRound(1 - 0.4 * cloud),
     // Behind an overcast deck the moon is a soft glow, not a grey disc.
+    '--wx-cloud-time': `${heroWeatherCloudSeconds(weather.wind)}s`,
+    '--wx-cloud-way': heroWeatherSide(weather.windDir) > 0 ? 'normal' : 'reverse',
     '--moon-glow': heroSkyRound(Math.max(weather.moon, 0.7 * (weather.breaks || 0))),
     '--moon-blur': deck > 0 ? '7px' : '0px',
   };
@@ -1367,7 +1369,7 @@ const SkyFront = ({ weather, rain }) => (
     <SkyHaze />
     <HeroSea weather={weather} />
     <SkyHorizon wind={weather.wind} />
-    <SkyRain rain={rain} live={!!weather.live} wind={weather.wind} />
+    <SkyRain rain={rain} live={!!weather.live} wind={weather.wind} side={heroWeatherSide(weather.windDir)} />
   </>
 );
 
@@ -1455,22 +1457,29 @@ const SkyMoon = React.memo(({ moonPath }) => {
   );
 });
 
+// The clouds move with the wind. Two equal copies move 160 px and fade in and out half a cycle apart, so the motion has no end.
 const SkyClouds = React.memo(() => (
-  <div className="hero-night-clouds" style={{position: 'absolute', inset: 0, opacity: 'var(--wx-cloud)'}}>
-    <svg viewBox="0 0 1000 420" preserveAspectRatio="none" width="104%" height="100%" style={{marginLeft: '-2%'}}>
+  <div className="hero-night-clouds" style={{ opacity: 'var(--wx-cloud)' }}>
+    <SkyCloudBank id="a" className="hero-cloud" />
+    <SkyCloudBank id="b" className="hero-cloud hero-cloud--late" />
+  </div>
+));
+
+const SkyCloudBank = ({ id, className }) => (
+    <svg className={className} viewBox="0 0 1000 420" preserveAspectRatio="none" width="100%" height="100%">
         <defs>
-          <linearGradient id="night-cloud-lit" x1="0" y1="0" x2="0.2" y2="1">
+          <linearGradient id={`night-cloud-lit-${id}`} x1="0" y1="0" x2="0.2" y2="1">
             <stop stopColor="#a1b6cd" stopOpacity="0.45"/>
             <stop offset="25%" stopColor="#536780" stopOpacity="0.60"/>
             <stop offset="65%" stopColor="#23324a" stopOpacity="0.88"/>
             <stop offset="100%" stopColor="#152137" stopOpacity="0"/>
           </linearGradient>
-          <linearGradient id="night-cloud-shadow" x1="0" y1="0" x2="0" y2="1">
+          <linearGradient id={`night-cloud-shadow-${id}`} x1="0" y1="0" x2="0" y2="1">
             <stop stopColor="#34415d" stopOpacity="0.72"/>
             <stop offset="30%" stopColor="#131d31" stopOpacity="0.94"/>
             <stop offset="100%" stopColor="#101b2c" stopOpacity="0"/>
           </linearGradient>
-          <filter id="night-cloud-texture" x="-10%" y="-30%" width="120%" height="160%" colorInterpolationFilters="sRGB">
+          <filter id={`night-cloud-texture-${id}`} x="-10%" y="-30%" width="120%" height="160%" colorInterpolationFilters="sRGB">
             <feTurbulence type="fractalNoise" baseFrequency="0.009 0.025" numOctaves="3" seed="12" result="cloud-noise"/>
             <feColorMatrix in="cloud-noise" type="matrix"
               values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  3 0 0 0 -1" result="cloud-density"/>
@@ -1481,20 +1490,19 @@ const SkyClouds = React.memo(() => (
           </filter>
         </defs>
         {/* Thin, textured banks drift in front of the moon. */}
-        <g filter="url(#night-cloud-texture)">
-          <g fill="url(#night-cloud-lit)">
+        <g filter={`url(#night-cloud-texture-${id})`}>
+          <g fill={`url(#night-cloud-lit-${id})`}>
             <path opacity="0.55" d="M 390 144 C 445 130 471 147 511 125 C 537 111 563 122 594 110 C 631 92 661 109 687 90 C 729 66 755 91 798 77 C 859 62 882 98 936 84 L 1100 81 L 1100 226 C 916 223 858 185 715 203 C 596 213 496 171 390 185 Z"/>
             <path d="M 557 215 C 603 188 625 207 650 187 C 677 165 699 182 722 159 C 741 143 764 163 782 149 C 816 121 839 147 864 136 C 887 126 917 155 943 140 C 991 114 1041 138 1100 118 L 1100 314 C 1023 294 960 317 885 284 C 787 252 723 284 651 250 C 611 235 585 240 557 248 Z"/>
             <path opacity="0.46" d="M 150 300 C 219 278 257 292 294 275 C 330 258 364 285 400 261 C 431 240 463 263 492 247 C 529 226 555 253 600 241 C 654 226 684 259 725 245 L 832 279 L 901 365 C 690 337 637 355 484 328 C 347 315 259 340 150 332 Z"/>
           </g>
-          <g fill="url(#night-cloud-shadow)">
+          <g fill={`url(#night-cloud-shadow-${id})`}>
             <path d="M 731 256 C 778 228 808 250 831 225 C 854 206 877 223 901 203 C 929 176 956 207 983 190 C 1022 174 1055 194 1100 181 L 1100 408 L 833 390 C 815 328 778 301 731 295 Z"/>
             <path opacity="0.75" d="M -80 343 C 4 322 43 341 87 317 C 128 293 157 323 202 304 C 244 280 283 308 320 292 C 362 273 387 311 435 298 L 561 372 L 628 432 L -80 432 Z"/>
           </g>
         </g>
       </svg>
-  </div>
-));
+);
 
 const SkyHaze = React.memo(() => (
   <svg className="hero-landscape" viewBox="0 0 1440 20" preserveAspectRatio="none">
@@ -1568,11 +1576,12 @@ const SkyHorizon = React.memo(({ wind = 6 }) => {
 
 // The rain layer. The drop count follows the rain strength. Zero rain draws nothing.
 // The slant follows the wind. Each drop falls along its own tilted axis.
-const SkyRain = React.memo(({ rain, live, wind = 6 }) => {
+// side is 1 when the wind blows to the right. A drop then falls to the right, so its axis turns the other way.
+const SkyRain = React.memo(({ rain, live, wind = 6, side = 1 }) => {
   if (!(rain > 0)) return null;
   const dropCount = Math.round(16 + 96 * rain);
   return (
-    <div className={`hero-rain${live ? ' hero-rain--live' : ''}`} style={{ '--rain-slant': `${heroFixed(heroRainSlant(wind))}deg` }}>
+    <div className={`hero-rain${live ? ' hero-rain--live' : ''}`} style={{ '--rain-slant': `${heroFixed(-side * heroRainSlant(wind))}deg` }}>
       {Array.from({ length: dropCount }, (_, i) => <span key={i} className="hero-rain-drop" style={{
         left: `${(i * 61.803 + 9) % 100}%`,
         '--rain-speed': `${.8 + i % 5 * .12}s`,

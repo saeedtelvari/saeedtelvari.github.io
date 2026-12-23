@@ -12,7 +12,7 @@ const build = read('build.js');
 
 const block = water.slice(water.indexOf('// ---- hero water helpers'), water.indexOf('// ---- end hero water helpers'));
 const H = new Function(`${block}
-return { HERO_SEA_DEPTH, heroWaterYToDepth, heroWaterFootprints, heroWaterLeakTop, heroWaterLabel, heroWaterLabelSide, heroWaterLegX };`)();
+return { HERO_SEA_DEPTH, heroWaterLegX };`)();
 
 const rule = (selector, source = css) => {
   const at = source.indexOf(`${selector} {`);
@@ -23,14 +23,14 @@ const rule = (selector, source = css) => {
 test('the hero scene defines the waterline, the water band, the seabed and the depth', () => {
   const scene = rule('.hero-scene');
   assert.match(scene, /--hero-waterline: max\(42vh, 480px\);/);
-  assert.match(scene, /--hero-water: clamp\(40px, 8vh, 80px\);/);
+  assert.match(scene, /--hero-water: clamp\(60px, calc\(45vh - 279px\), 150px\);/);
   assert.match(scene, /--hero-surface: calc\(var\(--hero-waterline\) \+ var\(--hero-water\)\);/);
   assert.match(scene, /--hero-depth: calc\(max\(100svh, 720px\) - var\(--hero-surface\)\);/);
 });
 
 test('the media rules set the waterline, and phones set a thinner band', () => {
   assert.match(css, /@media \(max-width: 860px\) \{[^@]*\.hero-scene \{ --hero-waterline: max\(42vh, 450px\); \}/);
-  assert.match(css, /@media \(max-width: 600px\) \{[^@]*\.hero-scene \{ --hero-waterline: max\(42vh, 492px\); --hero-water: clamp\(32px, 5\.2vh, 48px\); \}/);
+  assert.match(css, /@media \(max-width: 600px\) \{[^@]*\.hero-scene \{ --hero-waterline: max\(42vh, 492px\); --hero-water: clamp\(40px, calc\(26vh - 144px\), 84px\); --hero-site-w: 62vw; --hero-item: \.7; \}/);
   assert.ok(!/--hero-surface: max\(/.test(css), 'no media rule sets the seabed directly');
 });
 
@@ -51,55 +51,25 @@ test('the sea depth is 76 m and the axis says seabed', () => {
   assert.match(hero, /from the sea surface down: 76 m of sea, the seabed, overburden/);
 });
 
-test('the depth mapping is the inverse of the section mapping', () => {
-  assert.equal(H.heroWaterYToDepth(0), 0);
-  assert.equal(H.heroWaterYToDepth(28), 800);
-  assert.equal(H.heroWaterYToDepth(14), 400);
-  assert.equal(H.heroWaterYToDepth(38), 830);
+test('the leaked CO2 leaves no text and no colour on the seabed', () => {
+  assert.doesNotMatch(water, /Leaked|leaked|footprint|hero-water__label|hero-water__foot/);
+  assert.doesNotMatch(css, /hero-water__label|hero-water__foot/);
 });
 
-test('the label rounds to 10 m, stays within 32 characters and is null when nothing leaks', () => {
-  const y = 28 + 2.4 / 3 * 3; // 807 m, which rounds to 810
-  assert.equal(H.heroWaterLabel(true, 28 + 90 / 3 + 0.4), 'Leaked CO₂ 890 m below seabed');
-  assert.equal(H.heroWaterLabel(true, y), 'Leaked CO₂ 810 m below seabed');
-  assert.equal(H.heroWaterLabel(false, y), null);
-  assert.equal(H.heroWaterLabel(true, null), null);
-  assert.equal(H.heroWaterLabel(true, NaN), null);
-  for (const top of [5, 28, 60, 200, 400]) {
-    const text = H.heroWaterLabel(true, top);
-    assert.ok(text.length <= 32, `${text} has ${text.length} characters`);
-  }
+test('the seabed has boulders, a wreck, a wellhead frame, a pipeline and starfish, and no text', () => {
+  for (const name of ['HeroWaterBoulder', 'HeroWaterWreck', 'HeroWaterManifold']) assert.match(water, new RegExp(`<${name} `), name);
+  assert.match(water, /className="hero-water__line"/);
+  assert.match(water, /HERO_WATER_STARFISH\.map/);
+  assert.match(css, /\.hero-water__wide \{ display: none; \}/, 'phones leave out half of the small items');
+  assert.equal((water.match(/<span className="hero-water__depth">/g) || []).length, 1, 'the depth is the only text');
 });
 
-test('the footprints come from the frame', () => {
-  const cells = () => new Float32Array(201);
-  const frame = { h: cells(), hMax: cells(), h2: cells(), h2Max: cells() };
-  assert.deepEqual(H.heroWaterFootprints(frame), { storage: null, leaked: null });
-  assert.deepEqual(H.heroWaterFootprints(null), { storage: null, leaked: null });
-  frame.h[100] = 5; frame.hMax[120] = 5;
-  frame.h2Max[40] = 2;
-  const foot = H.heroWaterFootprints(frame);
-  assert.deepEqual(foot.storage, [49.5, 60.5]);
-  assert.deepEqual(foot.leaked, [19.5, 20.5]);
-  frame.h2[0] = 1;
-  assert.equal(H.heroWaterFootprints(frame).leaked[0], 0, 'the range stops at the left edge');
-});
-
-test('the top of the leaked CO2 is the shallowest roof under it', () => {
-  const frame = { h2: new Float32Array(201), h2Max: new Float32Array(201) };
-  const roof = Array.from({ length: 201 }, (_, k) => 40 - k * 0.1);
-  assert.equal(H.heroWaterLeakTop(frame, roof), null);
-  frame.h2[10] = 1; frame.h2Max[30] = 1;
-  assert.equal(H.heroWaterLeakTop(frame, roof), 37);
-  assert.equal(H.heroWaterLeakTop(null, roof), null);
-});
-
-test('the label goes to the other side of the fault when its first side hits the axis or the jacket', () => {
-  const base = { labelPx: 220, wellPx: 1000, scale: 1.2, viewportPx: 1440 };
-  assert.equal(H.heroWaterLabelSide({ ...base, faultPx: 700 }), 'left');
-  assert.equal(H.heroWaterLabelSide({ ...base, faultPx: 200 }), 'right', 'the axis is on the left');
-  assert.equal(H.heroWaterLabelSide({ ...base, faultPx: 1000 }), 'left', 'a fault at the well keeps the left side only if it is free');
-  assert.equal(H.heroWaterLabelSide({ ...base, faultPx: 1150 }), 'right', 'the jacket blocks the left side');
+test('no boulder and no starfish hides a sensor at a fault', () => {
+  const clear = new Function(`${water.match(/const heroWaterClear = [^\n]*/)[0]} return heroWaterClear;`)();
+  assert.equal(clear(30, 29.9, 50), false);
+  assert.equal(clear(51.5, 24, 50), false);
+  assert.equal(clear(43.5, 29.9, 50), true);
+  assert.equal((water.match(/=> heroWaterClear\(x, f1, f2\) && </g) || []).length, 2);
 });
 
 test('the legs match the platform at the sea level and spread to the seabed', () => {
@@ -140,14 +110,14 @@ test('the blink and the ping use opacity and transform only, and stop under redu
 test('HeroWater.jsx is built before SubsurfaceHero.jsx and the hero renders it', () => {
   const a = build.indexOf("'HeroWater.jsx'"), b = build.indexOf("'SubsurfaceHero.jsx'");
   assert.ok(a > 0 && a < b);
-  assert.match(hero, /<HeroWater geology=\{heroGeology\} faults=\{HERO_FAULTS\} frame=\{frame\} leak=\{leak\}/);
+  assert.match(hero, /<HeroWater geology=\{heroGeology\} faults=\{HERO_FAULTS\} flow=\{flow\}/);
   assert.ok(!/requestAnimationFrame/.test(water), 'the band adds no animation loop');
 });
 
 test('the CO2 flow goes on down the conductor through the water, with the same phase and shut-in dim', () => {
   assert.match(hero, /<HeroWater [^>]*flow=\{flow\} dim=\{shut\.dim\}/);
   assert.match(water, /\{flow !== null && <HeroWaterPipe wellXPct=\{geology\.wellXPct\} flow=\{flow\} dim=\{dim\} \/>\}/);
-  const pipe = water.slice(water.indexOf('const HeroWaterPipe'), water.indexOf('// The viewport width'));
+  const pipe = water.slice(water.indexOf('const HeroWaterPipe'), water.indexOf('// The band. Only'));
   assert.match(pipe, /gradientTransform=\{`translate\(0 \$\{flow \|\| 0\}\)`\}/);
   assert.match(pipe, /style=\{heroShutStyle\(dim\)\}/);
   assert.match(pipe, /style=\{heroShutCore\(dim\)\}/);

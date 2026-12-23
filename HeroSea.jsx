@@ -30,6 +30,7 @@ const heroSeaSwell = weather => {
     period: weather.period > 0 ? weather.period : 6.25,
     swell: Math.min(1.4, Math.max(0.4, 0.35 + 0.3 * waves)),
     breaks: weather.breaks >= 0 ? weather.breaks : 0,
+    side: heroWeatherSide(weather.windDir),
   };
 };
 
@@ -40,7 +41,7 @@ const HERO_SEA_FRAG = `
   precision highp float;
   uniform vec2 uRes; uniform float uTime; uniform float uMoonX; uniform float uScale;
   uniform float uWind; uniform float uMoon; uniform float uFog; uniform float uLight;
-  uniform float uPeriod; uniform float uSwell; uniform float uBreaks;
+  uniform float uPeriod; uniform float uSwell; uniform float uBreaks; uniform float uSide;
   const float CAM_H = 30.0, TAN_X = 0.58, TAN_BOTTOM = 0.064;
   float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
   float noise(vec2 p){ vec2 i = floor(p), f = fract(p); vec2 u = f*f*(3.0-2.0*f);
@@ -87,7 +88,7 @@ const HERO_SEA_FRAG = `
     col += vec3(0.040, 0.066, 0.104) * amp * max(face, 0.0) * uLight;
     col *= 1.0 - 0.42 * min(1.0, amp) * max(-face, 0.0);
     // Moonlight through the gaps in the cloud: patches of silver that move over the sea with the wind.
-    float gap = noise(vec2(uv.x * 3.4 - uTime * 0.045, D * 1.7 + uTime * 0.012));
+    float gap = noise(vec2(uv.x * 3.4 - uSide * uTime * 0.045, D * 1.7 + uTime * 0.012));
     gap = smoothstep(0.42, 0.74, gap) * uBreaks * smoothstep(0.1, 0.55, uv.x);
     col += vec3(0.26, 0.34, 0.44) * gap * (0.72 - 0.45 * v) * (0.6 + 0.6 * crest * amp);
     // Rows of crests come towards the viewer. Far rows creep, near rows move faster.
@@ -129,7 +130,7 @@ const HERO_SEA_FRAG = `
     float hz = 1.0 - smoothstep(0.0, 0.014, v);
     col = mix(col, vec3(0.78, 0.84, 0.92), hz * mix(0.15, 0.6, smoothstep(0.45, 0.85, uv.x)) * max(uMoon, 0.8 * gap));
     // Fog: haze over the far water.
-    col = mix(col, vec3(0.43, 0.52, 0.63), uFog * (1.0 - 0.7 * v) * 0.7);
+    col = mix(col, vec3(0.43, 0.52, 0.63), uFog * (1.0 - 0.7 * v) * 0.7 * mix(0.4, 1.0, smoothstep(0.05, 0.72, uv.x)));
     gl_FragColor = vec4(col, 1.0);
   }`;
 
@@ -288,7 +289,7 @@ const heroSeaFinish = state => {
   gl.enableVertexAttribArray(position);
   gl.vertexAttribPointer(position, 2, gl.FLOAT, false, 0, 0);
   const uniforms = {};
-  ['uRes', 'uTime', 'uMoonX', 'uScale', 'uWind', 'uMoon', 'uFog', 'uLight', 'uPeriod', 'uSwell', 'uBreaks'].forEach(name => { uniforms[name] = gl.getUniformLocation(program, name); });
+  ['uRes', 'uTime', 'uMoonX', 'uScale', 'uWind', 'uMoon', 'uFog', 'uLight', 'uPeriod', 'uSwell', 'uBreaks', 'uSide'].forEach(name => { uniforms[name] = gl.getUniformLocation(program, name); });
   return { gl, uniforms, free: state.free };
 };
 
@@ -301,6 +302,7 @@ const heroSeaApplyWeather = (gl, uniforms, weather) => {
   gl.uniform1f(uniforms.uPeriod, weather.period > 0 ? weather.period : 6.25);
   gl.uniform1f(uniforms.uSwell, weather.swell >= 0 ? weather.swell : 0.7);
   gl.uniform1f(uniforms.uBreaks, weather.breaks >= 0 ? weather.breaks : 0);
+  gl.uniform1f(uniforms.uSide, weather.side === -1 ? -1 : 1);
 };
 
 // The centre of the moon, in CSS pixels from the left edge of the strip.
@@ -361,7 +363,7 @@ const heroSeaDriver = (program, canvas) => {
   const raf = typeof requestAnimationFrame === 'function' ? requestAnimationFrame : fn => setTimeout(() => fn(performance.now()), 16);
   const caf = typeof cancelAnimationFrame === 'function' ? cancelAnimationFrame : clearTimeout;
   const { gl, uniforms } = program;
-  const params = { width: 1, height: 1, scale: 1, moonX: 0.955, wind: 6, moon: 1, fog: 0, light: 1, period: 6.25, swell: 0.7, breaks: 0 };
+  const params = { width: 1, height: 1, scale: 1, moonX: 0.955, wind: 6, moon: 1, fog: 0, light: 1, period: 6.25, swell: 0.7, breaks: 0, side: 1 };
   const start = performance.now();
   let frame = 0, last = 0;
   const draw = now => {
