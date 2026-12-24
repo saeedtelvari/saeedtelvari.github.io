@@ -17,7 +17,8 @@ test('publication facts are correct and shared by the homepage and CV', () => {
   const spe = pubs.find(p => /Permeability Upscaling/.test(p.title));
   assert.equal(spe.doi, '10.2118/231836-PA');
   assert.equal(spe.title, 'Accelerated Permeability Upscaling: A Convolutional Neural Network Approach');
-  assert.match(pubs[0].status, /under review/i);
+  assert.equal(pubs[0].doi, '10.1016/j.geoen.2026.214990');
+  assert.doesNotMatch(JSON.stringify(pubs), /under review|preprint/i, 'the VE paper is published');
   assert.deepEqual(pubs.map(p => p.year), [...pubs.map(p => p.year)].sort((a, b) => b - a));
   for (const file of ['HomeSections.jsx', 'CVPage.jsx']) {
     assert.ok(fs.readFileSync(path.join(root, file), 'utf8').includes('SITE_PUBLICATIONS'), `${file} reads SITE_PUBLICATIONS`);

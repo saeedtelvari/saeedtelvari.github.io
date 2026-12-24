@@ -1321,7 +1321,7 @@ const HeroPlayer = ({ year, playing, speed, frame, run, injectionYears, leak, sh
       </ul>
       {done && <div className="hero-player__end"><a className="hero-player__cta" href="./simulator.html">Run your own case in the VE simulator →</a></div>}
       <div id="hero-player-info" className="hero-player__info" hidden={!info}>
-        <p>Teaching model of a saline aquifer, 10 km wide, vertical exaggeration ×{exaggeration}. The depleted-gas model is in the 2026 preprint.</p>
+        <p>Teaching model of a saline aquifer, 10 km wide, vertical exaggeration ×{exaggeration}. The depleted-gas model is in the 2026 paper.</p>
         {receipt && <p>{receipt}</p>}
         {weatherNote && <p>{weatherNote.text}{weatherNote.credit && <> Data: <a href={HERO_WEATHER_SOURCE_URL} target="_blank" rel="noopener noreferrer">Open-Meteo</a>.</>}</p>}
       </div>
@@ -2067,7 +2067,7 @@ const Identity = React.memo(({ onNavigate }) => (
     <HeroName variant="contour" />
     <p className="hero-summary hero-reveal">
       I build fast models of CO<sub>2</sub> storage in depleted gas fields, up to 100× faster than full 3D{' '}
-      (<a className="hero-summary__source" href="#pub-ve-depleted-gas-2026" onClick={event => onNavigate && onNavigate('publications', event)}>preprint, 2026</a>).
+      (<a className="hero-summary__source" href="#pub-ve-depleted-gas-2026" onClick={event => onNavigate && onNavigate('publications', event)}>paper, 2026</a>).
     </p>
     <div className="hero-actions hero-reveal">
       <a className="btn btn--primary" href="./simulator.html" onClick={event => onNavigate && onNavigate('simulator', event)}>

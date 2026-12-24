@@ -7,18 +7,18 @@ const path = require('path');
 const root = path.join(__dirname, '..');
 const read = file => fs.readFileSync(path.join(root, file), 'utf8');
 
-test('the hero summary links to the id of the preprint card', () => {
+test('the hero summary links to the id of the paper card', () => {
   const hero = read('SubsurfaceHero.jsx');
   const sections = read('HomeSections.jsx');
   const content = read('site-content.js');
-  const link = hero.match(/href="#(pub-[a-z0-9-]+)".*>preprint, 2026<\/a>/);
-  assert.ok(link, 'the summary has a "preprint, 2026" link');
-  const preprint = content.match(/id: '(ve-depleted-gas-2026)'/);
-  assert.ok(preprint, 'the preprint has a publication id');
-  assert.equal(link[1], `pub-${preprint[1]}`);
+  const link = hero.match(/href="#(pub-[a-z0-9-]+)".*>paper, 2026<\/a>/);
+  assert.ok(link, 'the summary has a "paper, 2026" link');
+  const paper = content.match(/id: '(ve-depleted-gas-2026)'/);
+  assert.ok(paper, 'the paper has a publication id');
+  assert.equal(link[1], `pub-${paper[1]}`);
   assert.match(sections, /id=\{`pub-\$\{pub\.id\}`\}/, 'each publication card gets the id pub-<id>');
   assert.match(hero, /up to 100× faster than full 3D/);
-  assert.match(read('index.html'), /up to 100× \(preprint, 2026\)/);
+  assert.match(read('index.html'), /up to 100× \(paper, 2026\)/);
 });
 
 test('the top section stays short, and the publications show the two latest papers first', () => {
@@ -54,15 +54,15 @@ test('the speed button name contains its visible text', () => {
   assert.ok(button[1].includes('${speed}×'), `the name "${button[1]}" starts with the visible text`);
 });
 
-test('the preprint BibTeX is a @misc entry with the venue notes, the DOI and the year', () => {
+test('the BibTeX of the VE paper is an @article entry with the journal, the DOI and the year', () => {
   const sandbox = new Function(`${read('site-content.js')}\nreturn SITE_PUBLICATIONS;`);
-  const preprint = sandbox().find(pub => pub.id === 've-depleted-gas-2026');
-  assert.ok(preprint, 'the preprint is in the list');
-  assert.match(preprint.bibtex, /^@misc\{/);
-  assert.match(preprint.bibtex, /howpublished=\{EarthArXiv preprint\}/);
-  assert.match(preprint.bibtex, /note=\{Under review in Geoenergy Science and Engineering\}/);
-  assert.match(preprint.bibtex, /doi=\{10\.31223\/X5P49D\}/);
-  assert.match(preprint.bibtex, /year=\{2026\}/);
+  const paper = sandbox().find(pub => pub.id === 've-depleted-gas-2026');
+  assert.ok(paper, 'the paper is in the list');
+  assert.match(paper.bibtex, /^@article\{/);
+  assert.match(paper.bibtex, /journal=\{Geoenergy Science and Engineering\}/);
+  assert.match(paper.bibtex, /pages=\{214990\}/);
+  assert.match(paper.bibtex, /doi=\{10\.1016\/j\.geoen\.2026\.214990\}/);
+  assert.match(paper.bibtex, /year=\{2026\}/);
 });
 
 test('the JSON-LD email is a plain address', () => {
@@ -75,12 +75,12 @@ test('the JSON-LD email is a plain address', () => {
 test('the demos say which model they show, and the receipt does not claim a speed-up', () => {
   const hero = read('SubsurfaceHero.jsx');
   assert.match(hero, /<p>Teaching model of a saline aquifer, 10 km wide/);
-  assert.match(hero, /The depleted-gas model is in the 2026 preprint\./);
+  assert.match(hero, /The depleted-gas model is in the 2026 paper\./);
   const receipt = hero.match(/const heroReceiptText = [\s\S]*?\n};/)[0];
   assert.doesNotMatch(receipt, /100×/);
   assert.match(read('hero-simulation-worker.js'), /performance\.now\(\)/);
   assert.match(hero, /hero-simulation-worker\.js\?v=11/);
-  assert.match(read('site-content.js'), /It is a teaching model of a saline aquifer\. The depleted-gas model is in the 2026 preprint\./);
+  assert.match(read('site-content.js'), /It is a teaching model of a saline aquifer\. The depleted-gas model is in the 2026 paper\./);
 });
 
 test('the loader shows the hero text, and the font sheets do not block the first paint', () => {

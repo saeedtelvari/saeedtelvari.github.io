@@ -52,7 +52,7 @@ has('cv.html', /data-page="cv"/, 'CV renders its own entry');
 lacks('cv.html', /font-awesome/, 'CV must not load Font Awesome');
 
 has('site-content.js', /Telvari[^\n]+Ramachandran[^\n]+Wang[^\n]+Doster/, 'three-phase publication metadata must be corrected');
-has('site-content.js', /year: 2026,\s*title: 'A Vertical Equilibrium Model[^']*'[\s\S]*?venue: 'EarthArXiv preprint'/, 'EarthArXiv preprint year must be 2026');
+has('site-content.js', /year: 2026,\s*title: 'A Vertical Equilibrium Model[^']*'[\s\S]*?venue: 'Geoenergy Science and Engineering, 214990'/, 'the VE paper must be the 2026 journal article');
 
 has('GuidePage.jsx', /educational model/i, 'guide must state the simulator scope accurately');
 lacks('GuidePage.jsx', /schemes running inside the simulator/, 'guide must not claim unimplemented constitutive laws are running');

@@ -128,14 +128,14 @@ test('the first screen says how long the page is', () => {
   assert.equal(text(load({ reduced: true }).get('StoryIntro')({ on: true })), SITE_STORY.introReduced);
 });
 
-test('the sources are on the page: NOAA under the ppm line, and the preprint under the VE caption', () => {
+test('the sources are on the page: NOAA under the ppm line, and the paper under the VE caption', () => {
   assert.equal(SITE_STORY.ppmSource, 'Source: NOAA, Mauna Loa annual mean.');
   const page = load();
   const chapters = page.get('STORY_CHAPTERS');
   const words = id => page.get('StoryWords')({ chapter: chapters.find(chapter => chapter.id === id), on: true, caption: 1, onNavigate: null });
   assert.ok(nodes(words('orbit')).some(node => node.type === 'p' && text(node) === SITE_STORY.ppmSource));
   const line = nodes(words('ve')).find(node => node.type === 'p' && cls(node, /story-source/));
-  assert.equal(text(line), 'Speed-up from Telvari et al. (2026), preprint, Hugin Formation East case.');
+  assert.equal(text(line), 'Speed-up from Telvari et al. (2026), Hugin Formation East case.');
   assert.equal(nodes(line).find(node => node.type === 'a').props.href, './index.html#publications');
 });
 

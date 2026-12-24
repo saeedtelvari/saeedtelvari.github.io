@@ -29,7 +29,7 @@ const SITE_STORY = {
   // The source of the ppm line (co2.source has the full name).
   ppmSource: 'Source: NOAA, Mauna Loa annual mean.',
   // The source of the speed-up in the VE caption. The link goes to the publications of the homepage.
-  speedSource: { before: 'Speed-up from ', link: 'Telvari et al. (2026)', after: ', preprint, Hugin Formation East case.', href: './index.html#publications' },
+  speedSource: { before: 'Speed-up from ', link: 'Telvari et al. (2026)', after: ', Hugin Formation East case.', href: './index.html#publications' },
   // One text version of the figure of each chapter. The page hides it from the eye and shows it to a screen reader.
   descriptions: {
     orbit: 'Figure: the Earth seen from space, with the North Sea near the top of the disc. A counter rises from 280 ppm of CO₂ in 1850 to the value of today.',

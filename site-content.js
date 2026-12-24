@@ -20,18 +20,19 @@ const SITE_PUBLICATIONS = [
     year: 2026,
     title: 'A Vertical Equilibrium Model for CO₂ Migration in Depleted Gas Fields',
     authors: ['Telvari, S.', 'Ramachandran, H.', 'Wang, G.', 'Doster, F.'],
-    venue: 'EarthArXiv preprint',
-    status: 'Under review in Geoenergy Science and Engineering',
-    doi: '10.31223/X5P49D',
-    url: 'https://doi.org/10.31223/X5P49D',
+    venue: 'Geoenergy Science and Engineering, 214990',
+    status: 'Journal article',
+    doi: '10.1016/j.geoen.2026.214990',
+    url: 'https://doi.org/10.1016/j.geoen.2026.214990',
     summary: 'Extends vertical-equilibrium modelling to CO₂–methane–brine flow in depleted gas reservoirs and reproduces compositional simulations, including a Hugin Formation East field case, with speed-ups of up to 100×.',
-    bibtex: `@misc{telvari2026vertical,
+    bibtex: `@article{telvari2026vertical,
   title={A Vertical Equilibrium Model for CO2 Migration in Depleted Gas Fields},
-  author={Telvari, Sa'eed and Ramachandran, Harish and Wang, Gang and Doster, Florian},
-  howpublished={EarthArXiv preprint},
-  note={Under review in Geoenergy Science and Engineering},
+  author={Telvari, Sa'eed and Ramachandran, Hariharan and Wang, Gang and Doster, Florian},
+  journal={Geoenergy Science and Engineering},
+  pages={214990},
   year={2026},
-  doi={10.31223/X5P49D}
+  publisher={Elsevier},
+  doi={10.1016/j.geoen.2026.214990}
 }`,
   },
   {
@@ -98,6 +99,8 @@ const SITE_PUBLICATIONS = [
 ];
 
 const SITE_ACTIVITY = [
+  { month: '2026-12', date: 'Dec 2026', title: 'VE model paper published',
+    body: '“A Vertical Equilibrium Model for CO₂ Migration in Depleted Gas Fields” is out in Geoenergy Science and Engineering.' },
   { month: '2026-11', date: 'Nov 2026', title: 'Joint third place, SPE GeoHackathon 2026',
     body: 'As the solo team Single Core, built an LLM agent on the open-source GEMINI geothermal suite. It designs a deep-geothermal plant that heats and cools a district, and a physics gate checks every number.' },
   { month: '2026-09', date: 'Sep 2026', title: 'Talk and session co-chair, InterPore UK',
@@ -122,7 +125,7 @@ const SITE_PROJECTS = [
   {
     id: 'simulator',
     title: 'VE simulator',
-    body: 'A vertical-equilibrium simulator of CO₂ plume migration, structural, residual and dissolution trapping, fault leakage and pressure build-up in a saline aquifer, in SI units with a visible mass balance and an uncertainty study. It runs in the browser. It is a teaching model of a saline aquifer. The depleted-gas model is in the 2026 preprint.',
+    body: 'A vertical-equilibrium simulator of CO₂ plume migration, structural, residual and dissolution trapping, fault leakage and pressure build-up in a saline aquifer, in SI units with a visible mass balance and an uncertainty study. It runs in the browser. It is a teaching model of a saline aquifer. The depleted-gas model is in the 2026 paper.',
     links: [
       { label: 'Open the VE simulator', href: './simulator.html' },
       { label: 'Read the method', href: './simulator.html#method' },

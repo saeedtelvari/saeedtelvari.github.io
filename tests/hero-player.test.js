@@ -49,7 +49,7 @@ test('the player is small: the notes open with the info button, and a class with
   assert.equal(P.heroReceiptText(2000, 200), 'This model ran 2,000 years in 0.2 s in your browser.');
   assert.equal(P.heroReceiptText(2000, 10), 'This model ran 2,000 years in under 0.1 s in your browser.');
   assert.match(source, /aria-expanded=\{info\} aria-controls="hero-player-info"/);
-  assert.match(source, /hidden=\{!info\}>\s*<p>Teaching model of a saline aquifer, 10 km wide, vertical exaggeration ×\{exaggeration\}\. The depleted-gas model is in the 2026 preprint\.<\/p>/);
+  assert.match(source, /hidden=\{!info\}>\s*<p>Teaching model of a saline aquifer, 10 km wide, vertical exaggeration ×\{exaggeration\}\. The depleted-gas model is in the 2026 paper\.<\/p>/);
   assert.match(source, /classes\.filter\(\(\[key, , value\]\) => key === 'mobile' \|\| value > 0\)/);
   assert.match(css, /\.hero-player__info\[hidden\] \{ display: none; \}/);
 });
