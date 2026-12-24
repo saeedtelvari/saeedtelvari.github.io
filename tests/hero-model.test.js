@@ -198,19 +198,21 @@ test('the carrier berths before injection starts and sails once it ends', () => 
     return [ship, t];
   };
   let [ship, t] = until({ phase: 'away', p: 1 }, true, 'moored');
-  assert.ok(Math.abs(t - 3) < 0.2, `arrives in 2.2 s and connects in 0.8 s (took ${t.toFixed(2)} s)`);
+  assert.ok(Math.abs(t - 6.2) < 0.2, `arrives in 2.8 s, connects in 1.8 s and fills the line in 1.6 s (took ${t.toFixed(2)} s)`);
   assert.equal(h.heroCanAdvance(0, 30, 'connecting'), false, 'no injection before the hose is connected');
   assert.equal(h.heroCanAdvance(0, 30, 'moored'), true);
   assert.equal(h.heroCanAdvance(30, 30, 'departing'), true, 'migration never waits for the ship');
   [ship, t] = until(ship, false, 'away');
-  assert.ok(Math.abs(t - 11) < 0.2, `disconnects in 1 s and sails for 10 s (took ${t.toFixed(2)} s)`);
+  assert.ok(Math.abs(t - 11.4) < 0.2, `disconnects in 1.4 s and sails for 10 s (took ${t.toFixed(2)} s)`);
   // Restarting while the hose is coming off reconnects from where it was.
   const mid = h.heroShipStep({ phase: 'disconnecting', p: 0.25 }, 0, true);
   assert.equal(mid.phase, 'connecting');
   assert.ok(Math.abs(mid.p - 0.75) < 1e-12);
   // Reduced motion: every manoeuvre completes at once.
-  const instant = { arriving: 0, connecting: 0, disconnecting: 0, departing: 0 };
-  assert.equal(h.heroShipStep(h.heroShipStep({ phase: 'away', p: 1 }, 0.016, true, instant), 0.016, true, instant).phase, 'moored');
+  const instant = { arriving: 0, connecting: 0, filling: 0, disconnecting: 0, departing: 0 };
+  let quick = { phase: 'away', p: 1 };
+  for (let i = 0; i < 3; i++) quick = h.heroShipStep(quick, 0.016, true, instant);
+  assert.equal(quick.phase, 'moored');
   // Scrubbing jumps straight to the state that belongs to that year.
   assert.deepEqual(h.heroShipFor(10, 30), { phase: 'moored', p: 1 });
   assert.deepEqual(h.heroShipFor(400, 30), { phase: 'away', p: 1 });

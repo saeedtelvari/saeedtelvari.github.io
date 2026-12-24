@@ -12,11 +12,11 @@ const H = new Function(`${block}
 return { HERO_SHIP_SECONDS, HERO_SHUTIN_SECONDS, heroShipStep, heroShutIn, heroShutStyle, heroShutCore };`)();
 const near = (a, b, msg) => assert.ok(Math.abs(a - b) < 1e-9, `${msg}: ${a} vs ${b}`);
 
-test('the carrier arrives in 2.2 s', () => {
-  assert.equal(H.HERO_SHIP_SECONDS.arriving, 2.2);
+test('the carrier arrives in 2.8 s', () => {
+  assert.equal(H.HERO_SHIP_SECONDS.arriving, 2.8);
   let ship = { phase: 'away', p: 1 }, t = 0;
   while (ship.phase !== 'connecting' && t < 20) { ship = H.heroShipStep(ship, 0.01, true); t += 0.01; }
-  assert.ok(Math.abs(t - 2.2) < 0.05, `arrival took ${t.toFixed(2)} s`);
+  assert.ok(Math.abs(t - 2.8) < 0.05, `arrival took ${t.toFixed(2)} s`);
 });
 
 test('the pulses and the hose ease out over 0.8 s of real time', () => {
@@ -93,17 +93,18 @@ test('the injection droplets run only while CO2 flows, playback runs, the hero i
   assert.match(engine, /HERO_INJ_RATE \* speed \* dt \* emitScale/, 'the rate follows the playback speed and the survey factor');
 });
 
-test('a droplet is green, travels 6 to 16 px and fades out', () => {
+test('a droplet is green, goes up to 52 px, does not enter the caprock and fades out', () => {
   const eng = source.slice(source.indexOf('const HERO_INJ_RATE'), source.indexOf('const heroInjectionEngine'));
   const F = new Function('heroLeakEase', 'heroLeakClamp', `${eng}\nreturn { HERO_INJ_RATE, heroInjSpawn, heroInjLook };`)(
     t => 1 - Math.pow(1 - Math.max(0, Math.min(1, t)), 3), (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)));
-  assert.ok(F.HERO_INJ_RATE >= 6 && F.HERO_INJ_RATE <= 10);
+  assert.ok(F.HERO_INJ_RATE >= 10 && F.HERO_INJ_RATE <= 20);
   let seed = 5; const rand = () => ((seed = (1664525 * seed + 1013904223) >>> 0) / 2 ** 32);
   for (let i = 0; i < 200; i++) {
     const p = F.heroInjSpawn(rand, [100, 120], 40);
     const dist = Math.hypot(p.dx, p.dy);
-    assert.ok(dist >= 6 - 1e-9 && dist <= 16 + 1e-9, `distance ${dist}`);
+    assert.ok(dist > 1 && dist <= 52 + 1e-9, `distance ${dist}`);
     assert.ok(p.dy < 0, 'it rises');
+    assert.ok(p.y0 + p.dy >= 100 - 4 - 1e-9, 'it stays below the caprock');
     assert.equal(F.heroInjLook(p).c, 'green');
     p.t = 1;
     assert.ok(F.heroInjLook(p).a < 0.01, 'it has faded at the end');

@@ -244,19 +244,19 @@ const HeroWaterFront = React.memo(({ wellXPct, f1, f2 }) => {
 
 // The CO₂ in the conductor between the sea level and the seabed. The platform pipe ends at the sea level and the well
 // starts at the seabed, so this part closes the gap. It follows the same flow phase and the same shut-in dim as both.
-const HeroWaterPipe = ({ wellXPct, flow, dim }) => (
+const HeroWaterPipe = ({ wellXPct, flow, dim, fill }) => (
   <div className="hero-water__pipe" aria-hidden="true">
     <div className="hero-water__site" style={{ left: `${wellXPct}%` }}>
       <svg viewBox={`-140 0 540 ${HERO_SEA_DEPTH}`} preserveAspectRatio="none" fill="none">
         <defs>
           <linearGradient id="hero-water-flow" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="31" spreadMethod="repeat"
             gradientTransform={`translate(0 ${flow || 0})`}>
-            <stop stopColor="#fff" stopOpacity="0" /><stop offset=".5" stopColor="#fff" stopOpacity=".85" /><stop offset="1" stopColor="#fff" stopOpacity="0" />
+            <stop stopColor="#fff" stopOpacity="0" /><stop offset=".72" stopColor="#fff" stopOpacity=".9" /><stop offset=".86" stopColor="#fff" stopOpacity="0" /><stop offset="1" stopColor="#fff" stopOpacity="0" />
           </linearGradient>
         </defs>
         <g className="hero-well__flow" style={heroShutStyle(dim)}>
-          <path d={`M48 0V${HERO_SEA_DEPTH}`} className="hero-well__co2" strokeWidth="2.4" vectorEffect="non-scaling-stroke" style={heroShutCore(dim)} />
-          {dim < 1 && <path d={`M48 0V${HERO_SEA_DEPTH}`} className="hero-well__pulse" strokeWidth="2.4" stroke="url(#hero-water-flow)"
+          <path d={`M48 0V${HERO_SEA_DEPTH * fill}`} className="hero-well__co2" strokeWidth="2.4" vectorEffect="non-scaling-stroke" style={heroShutCore(dim)} />
+          {dim < 1 && <path d={`M48 0V${HERO_SEA_DEPTH * fill}`} className="hero-well__pulse" strokeWidth="2.4" stroke="url(#hero-water-flow)"
             vectorEffect="non-scaling-stroke" opacity={Math.round((1 - dim) * 100) / 100} />}
         </g>
       </svg>
@@ -265,13 +265,13 @@ const HeroWaterPipe = ({ wellXPct, flow, dim }) => (
 );
 
 // The band. Only the CO₂ in the conductor changes between frames.
-const HeroWater = ({ geology, faults, flow = null, dim = 0 }) => {
+const HeroWater = ({ geology, faults, flow = null, dim = 0, fill = 1 }) => {
   const [f1, f2] = faults.map(fault => fault.top.x / 10);
   return (
     <>
       <HeroWaterBack wellXPct={geology.wellXPct} wreckPct={(f1 + f2) / 2} />
       <HeroWaterFront wellXPct={geology.wellXPct} f1={f1} f2={f2} />
-      {flow !== null && <HeroWaterPipe wellXPct={geology.wellXPct} flow={flow} dim={dim} />}
+      {flow !== null && fill > 0 && <HeroWaterPipe wellXPct={geology.wellXPct} flow={flow} dim={dim} fill={fill} />}
     </>
   );
 };

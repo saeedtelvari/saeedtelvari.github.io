@@ -116,11 +116,11 @@ test('HeroWater.jsx is built before SubsurfaceHero.jsx and the hero renders it',
 
 test('the CO2 flow goes on down the conductor through the water, with the same phase and shut-in dim', () => {
   assert.match(hero, /<HeroWater [^>]*flow=\{flow\} dim=\{shut\.dim\}/);
-  assert.match(water, /\{flow !== null && <HeroWaterPipe wellXPct=\{geology\.wellXPct\} flow=\{flow\} dim=\{dim\} \/>\}/);
+  assert.match(water, /\{flow !== null && fill > 0 && <HeroWaterPipe wellXPct=\{geology\.wellXPct\} flow=\{flow\} dim=\{dim\} fill=\{fill\} \/>\}/);
   const pipe = water.slice(water.indexOf('const HeroWaterPipe'), water.indexOf('// The band. Only'));
   assert.match(pipe, /gradientTransform=\{`translate\(0 \$\{flow \|\| 0\}\)`\}/);
   assert.match(pipe, /style=\{heroShutStyle\(dim\)\}/);
   assert.match(pipe, /style=\{heroShutCore\(dim\)\}/);
-  assert.match(pipe, /M48 0V\$\{HERO_SEA_DEPTH\}/);
+  assert.match(pipe, /M48 0V\$\{HERO_SEA_DEPTH \* fill\}/);
   assert.match(css, /\.hero-water__pipe \{ z-index: 3; \}/);
 });

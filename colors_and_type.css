@@ -850,6 +850,10 @@ body:has(#app-loader) .hero-rain-drop { animation-play-state: paused; }
 
 /* The label above the carrier's tanks: 11 px on screen at 1440 px wide (the site is 648 px for 540 units, so 9.17 units).
    Below 932 px the site is under 470 px wide and the label would render under 8 px, so it is hidden. */
+/* An empty carrier floats higher (HERO_SHIP_RISE), and the liquid in the tank windows falls with the cargo. */
+.hero-ship__trim { transform: translateY(calc((1 - var(--ship-cargo, 1)) * -3.4px)); }
+.hero-ship__cargo { transform: translateY(calc((1 - var(--ship-cargo, 1)) * 9.4px + 1px)); }
+.hero-hose__co2 { stroke-linecap: butt; }
 .hero-ship__label { fill: color-mix(in srgb, #eef3f6 var(--wx-day, 0%), var(--sim-ink-muted, #9fb0c0)); font: 9.17px var(--sim-font-ui); letter-spacing: .02em; pointer-events: none;
   paint-order: stroke; stroke: rgb(var(--wx-veil, 8 14 28) / .6); stroke-width: 2.2px; stroke-linejoin: round; }
 @media (max-width: 931px) { .hero-ship__label { display: none; } }

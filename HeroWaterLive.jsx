@@ -370,10 +370,13 @@ const HeroWaterLive = ({ weather, wellXPct, visible, hidden }) => {
       const surface = engineRef.current.paint(live.current.params, timeRef.current, live.current.wellXPct);
       // The carrier rides the same wave. The attribute is on the SVG group, so React does not render.
       if (!hull) hull = document.querySelector('.hero-ship__hull');
-      if (!hull || !surface || !hull.getClientRects().length) return;
+      if (!hull || !surface) return;
+      // The hose hangs and sways also while no carrier is there.
+      if (!hull.getClientRects().length) { heroTransferPaint({ heave: 0, pitch: 0, t: timeRef.current }); return; }
       const width = canvasRef.current.clientWidth, scale = heroWaterSiteScale(width, width <= 600);
       const pose = heroWaterHullPose(surface, live.current.wellXPct / 100 * width + (270 - 48) * scale, timeRef.current);
       hull.setAttribute('transform', `translate(0 ${(pose.heave / scale).toFixed(2)}) rotate(${pose.pitch.toFixed(3)} 270 152)`);
+      heroTransferPaint({ heave: pose.heave / scale, pitch: pose.pitch, t: timeRef.current });
     };
     frameId = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frameId);

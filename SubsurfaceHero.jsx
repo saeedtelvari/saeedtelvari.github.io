@@ -10,19 +10,19 @@ const heroShouldTick = ({ playing, visible, hidden }) => playing && visible && !
 const heroPhase = (year, injectionYears, ship = 'moored') => {
   if (year >= injectionYears) return 'migrating';
   if (ship === 'arriving' || ship === 'away') return 'carrier arriving';
-  return ship === 'connecting' ? 'connecting the hose' : 'injecting';
+  return ship === 'connecting' ? 'connecting the hose' : ship === 'filling' ? 'filling the line' : 'injecting';
 };
-// The CO2 carrier: away -> arriving -> connecting -> moored (injection runs) -> disconnecting -> departing -> away.
+// The CO2 carrier: away -> arriving -> connecting -> filling -> moored (injection runs) -> disconnecting -> departing -> away.
 // Manoeuvres take real seconds; injection years only advance while the carrier is moored and connected.
-const HERO_SHIP_SECONDS = { arriving: 2.2, connecting: 0.8, disconnecting: 1, departing: 10 };
-const HERO_SHIP_NEXT = { arriving: 'connecting', connecting: 'moored', disconnecting: 'departing', departing: 'away' };
+const HERO_SHIP_SECONDS = { arriving: 2.8, connecting: 1.8, filling: 1.6, disconnecting: 1.4, departing: 10 };
+const HERO_SHIP_NEXT = { arriving: 'connecting', connecting: 'filling', filling: 'moored', disconnecting: 'departing', departing: 'away' };
 const heroShipStep = (ship, dt, wantMoored, seconds = HERO_SHIP_SECONDS) => {
   let { phase, p } = ship;
   if (wantMoored) {
     // A restart reconnects a hose that is still coming off, or brings the carrier back in.
     if (phase === 'disconnecting') { phase = 'connecting'; p = 1 - p; }
     else if (phase === 'away' || phase === 'departing') { phase = 'arriving'; p = 0; }
-  } else if (phase === 'moored') { phase = 'disconnecting'; p = 0; }
+  } else if (phase === 'moored' || phase === 'filling') { phase = 'disconnecting'; p = 0; }
   else if (phase === 'connecting') { phase = 'disconnecting'; p = 1 - p; }
   else if (phase === 'arriving') return { phase: 'away', p: 1 };
   if (phase === 'moored' || phase === 'away') return { phase, p: 1 };
@@ -412,7 +412,7 @@ const SubsurfaceHero = ({ onNavigate }) => {
   const shutRef = useRef(HERO_SHUTIN_SECONDS);
   const [shutSeconds, setShutSeconds] = useState(HERO_SHUTIN_SECONDS);
   // Under reduced motion the carrier's manoeuvres complete at once.
-  const shipSeconds = useMemo(() => (siteReducedMotion() ? { arriving: 0, connecting: 0, disconnecting: 0, departing: 0 } : HERO_SHIP_SECONDS), []);
+  const shipSeconds = useMemo(() => (siteReducedMotion() ? { arriving: 0, connecting: 0, filling: 0, disconnecting: 0, departing: 0 } : HERO_SHIP_SECONDS), []);
   yearRef.current = year;
 
   // The model runs once per page load, off the main thread when possible.
@@ -560,7 +560,10 @@ const SubsurfaceHero = ({ onNavigate }) => {
   // After shut-in the tubing stays filled: the pulses ease to a stop, then the core goes dim.
   const shut = heroShutIn(year, injectionYears, shutSeconds);
   const shutRate = 6 * HeroGeology.yearsPerSecond(injectionYears - 0.001, injectionYears) * speed;
-  const flow = !run ? null : year < injectionYears ? (ship.phase === 'moored' ? heroFlowPhase(year) : null) : heroFlowPhase(injectionYears) + shut.travel * shutRate;
+  // Before the first year the CO2 fills the line at the speed of the pulses, so nothing jumps when the injection starts.
+  const fill = year < injectionYears && ship.phase === 'filling' ? ship.p : 1;
+  const flow = !run ? null : year < injectionYears ? (ship.phase === 'moored' ? heroFlowPhase(year)
+    : ship.phase === 'filling' ? heroFlowPhase(year) - Math.round((1 - fill) * HERO_SHIP_SECONDS.filling * shutRate * 10) / 10 : null) : heroFlowPhase(injectionYears) + shut.travel * shutRate;
   const jumpShip = value => {
     shipRef.current = heroShipFor(value, injectionYears);
     setShip(shipRef.current);
@@ -590,11 +593,11 @@ const SubsurfaceHero = ({ onNavigate }) => {
         injectionYears={injectionYears} peak={leakScale.peak} firstYears={firstLeakYears} surveyRef={surveyRef} />}
       <HeroWaterLive weather={scene} wellXPct={heroGeology.wellXPct} visible={visible} hidden={hidden} />
       <HeroOverlay />
-      <HeroWell flow={flow} dim={shut.dim} />
-      <HeroWater geology={heroGeology} faults={HERO_FAULTS} flow={flow} dim={shut.dim} />
+      <HeroWell flow={flow} dim={shut.dim} fill={heroLineFill(fill, 'well')} />
+      <HeroWater geology={heroGeology} faults={HERO_FAULTS} flow={flow} dim={shut.dim} fill={heroLineFill(fill, 'water')} />
       <HeroInjectionFlow sectionRef={sectionRef} injecting={!!run && year < injectionYears && ship.phase === 'moored'} speed={speed} playing={playing} visible={visible} hidden={hidden} surveyRef={surveyRef} />
       {survey && <HeroSurvey key={survey.id} sectionRef={sectionRef} run={run} surveyRef={surveyRef} year={survey.year} playing={playing} visible={visible} hidden={hidden} speed={speed} />}
-      {late && <SurfaceSite geology={heroGeology} flow={flow} hose={shut.hose} dim={shut.dim} ship={ship} />}
+      {late && <SurfaceSite geology={heroGeology} flow={flow} hose={shut.hose} dim={shut.dim} fill={fill} cargo={heroShipCargo(year, injectionYears)} ship={ship} />}
       <HeroLabels />
       <HeroLeakReadout frame={frame} card={leak || hold} breachFault={breachFault} pushScale={pushScale} />
       <Identity onNavigate={onNavigate} />
@@ -1029,16 +1032,16 @@ const HeroOverlay = React.memo(() => (
    Well — a pixel-true strip over the section: x in px about the well, y in section units
    ===================================================== */
 const HERO_WELL = heroWellLayout(heroStorage.roofR[heroSection.wellCell], heroSection.wellBottom);
-const HeroWell = React.memo(({ flow, dim = 0 }) => {
+const HeroWell = React.memo(({ flow, dim = 0, fill = 1 }) => {
   const { packer, perforations, td } = HERO_WELL;
-  const bore = `M0 0V${heroFixed(td)}`;
+  const bore = `M0 0V${heroFixed(td)}`, filled = fill < 1 ? `M0 0V${heroFixed(td * fill)}` : bore;
   return (
     <svg className="hero-well" viewBox="-40 0 80 580" preserveAspectRatio="none" aria-hidden="true" style={{ left: `${heroGeology.wellXPct}%` }}>
       <defs>
         {/* Soft pulses that repeat down the tubing; the clock slides them. */}
         <linearGradient id="hero-well-flow" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="32" spreadMethod="repeat"
           gradientTransform={`translate(0 ${flow || 0})`}>
-          <stop stopColor="#fff" stopOpacity="0" /><stop offset=".5" stopColor="#fff" stopOpacity=".85" /><stop offset="1" stopColor="#fff" stopOpacity="0" />
+          <stop stopColor="#fff" stopOpacity="0" /><stop offset=".72" stopColor="#fff" stopOpacity=".9" /><stop offset=".86" stopColor="#fff" stopOpacity="0" /><stop offset="1" stopColor="#fff" stopOpacity="0" />
         </linearGradient>
       </defs>
       {/* Production casing to TD and surface casing to the axis break, each a light wall round a dark bore. */}
@@ -1048,9 +1051,9 @@ const HeroWell = React.memo(({ flow, dim = 0 }) => {
       <path d="M0 0V28" className="hero-well__bore hero-well__bore--surface" vectorEffect="non-scaling-stroke" />
       <path d={`M-5 ${heroFixed(packer)}H5`} className="hero-well__packer" vectorEffect="non-scaling-stroke" />
       <path d={perforations.map(y => `M-3.5 ${y}h-3M3.5 ${y}h3`).join('')} className="hero-well__perforations" vectorEffect="non-scaling-stroke" />
-      {flow !== null && <g className="hero-well__flow" style={heroShutStyle(dim)}>
-        <path d={bore} className="hero-well__co2" vectorEffect="non-scaling-stroke" style={heroShutCore(dim)} />
-        {dim < 1 && <path d={bore} className="hero-well__pulse" stroke="url(#hero-well-flow)" vectorEffect="non-scaling-stroke" opacity={heroSiteRound(1 - dim)} />}
+      {flow !== null && fill > 0 && <g className="hero-well__flow" style={heroShutStyle(dim)}>
+        <path d={filled} className="hero-well__co2" vectorEffect="non-scaling-stroke" style={heroShutCore(dim)} />
+        {dim < 1 && <path d={filled} className="hero-well__pulse" stroke="url(#hero-well-flow)" vectorEffect="non-scaling-stroke" opacity={heroSiteRound(1 - dim)} />}
       </g>}
     </svg>
   );
@@ -1059,20 +1062,25 @@ const HeroWell = React.memo(({ flow, dim = 0 }) => {
 /* =====================================================
    Injection flow — CO2 droplets that leave the perforations, on one small canvas at true pixel scale
    ===================================================== */
-const HERO_INJ_RATE = 8;       // droplets per second at 1x
-const HERO_INJ_MAX = 60;       // live droplets
-const HERO_INJ_BOX = 80;       // the canvas is as wide as the well strip
+const HERO_INJ_RATE = 16;       // droplets per second at 1x
+const HERO_INJ_MAX = 90;       // live droplets
+const HERO_INJ_BOX = 150;      // px, the reach of the jets on both sides of the well
 const HERO_INJ_SEED = 11;
-// One droplet leaves a perforation, rises 6 to 16 px into the aquifer and fades into the plume.
+// One droplet leaves a perforation as a jet, goes up to 52 px into the aquifer, bends up because CO2 is lighter than
+// brine, and fades into the plume.
 const heroInjSpawn = (rand, perforations, cx) => {
-  const side = rand() < 0.5 ? -1 : 1, length = 6 + 10 * rand();
-  const dx = side * length * (0.35 + 0.3 * rand());
-  return { x0: cx + side * 6.5, y0: perforations[Math.floor(rand() * perforations.length)], dx, dy: -Math.sqrt(length * length - dx * dx),
-    t: 0, dur: 0.7 + 0.7 * rand(), r: 1.15 + 0.75 * rand(), h: [], l: null };
+  // The plume is a cone, so the jets are short at the bottom of the well and long under the caprock.
+  const row = Math.floor(rand() * perforations.length), reach = 1 - 0.8 * row / Math.max(1, perforations.length - 1);
+  const side = rand() < 0.5 ? -1 : 1, length = (16 + 36 * rand()) * reach;
+  const dx = side * length * (0.6 + 0.3 * rand());
+  return { x0: cx + side * 6.5, y0: perforations[row], dx,
+    dy: -Math.min(Math.sqrt(length * length - dx * dx), perforations[row] - perforations[0] + 4), // the caprock stops the rise
+   
+    t: 0, dur: 1.1 + 0.9 * rand(), r: 1.3 + 0.9 * rand(), h: [], l: null };
 };
 const heroInjLook = p => {
   const e = heroLeakEase(p.t);
-  return { x: p.x0 + p.dx * e, y: p.y0 + p.dy * e, c: 'green', k: 0, R: p.r * (1 - 0.3 * p.t),
+  return { x: p.x0 + p.dx * e, y: p.y0 + p.dy * p.t * p.t, c: 'green', k: 0, R: p.r * (1 - 0.3 * p.t),
     a: 0.9 * heroLeakClamp(p.t / 0.12) * (1 - heroLeakClamp((p.t - 0.4) / 0.6)) };
 };
 const heroInjectionEngine = canvas => {
@@ -1646,80 +1654,113 @@ const SkySnow = React.memo(({ snow, wind = 6, side = 1 }) => {
 // The drawing of the carrier is static and builds once (HeroShipBody). The pose reaches it through three CSS
 // custom properties on the wrapper: --ship-wake, --ship-lights and --ship-engine. Between the manoeuvres
 // the wrapper is hidden, not removed, so the drawing never builds again.
-const HeroShip = ({ ship }) => {
+const HeroShip = ({ ship, cargo }) => {
   const pose = heroShipPose(ship);
   const engine = pose ? 0.15 + 0.85 * pose.wake : 0;
+  const hose = pose ? pose.hose : 0;
+  React.useLayoutEffect(() => { heroTransferPaint({ p: hose, cargo }); }, [hose, cargo]);
   return (
     <g className="hero-ship" style={pose ? {
       transform: `translateX(${heroFixed(pose.x)}px)`, opacity: heroFixed(pose.opacity * 100) / 100,
       '--ship-wake': heroFixed(pose.wake), '--ship-lights': pose.lights, '--ship-engine': heroFixed(engine * .22),
+      '--ship-cargo': Math.round(cargo * 200) / 200, '--ship-wash': ship.phase === 'arriving' ? heroFixed(10 * Math.max(0, ship.p - .5)) / 5 : 0,
+      '--ship-joined': pose.hose >= 1 ? 1 : 0,
     } : { display: 'none' }}>
       <HeroShipBody />
-      {/* The transfer hose is lowered from the platform to the manifold. */}
       {/* A decorative label above the tanks. It moves and fades with the carrier. */}
-      <text className="hero-ship__label" x="304" y="109" textAnchor="middle" aria-hidden="true">CO₂ carrier</text>
-      {pose && pose.hose > 0 && <use href="#site-feed-route" stroke="#0e1a28" strokeWidth="3.4" strokeDasharray="1 1" strokeDashoffset={(1 - pose.hose).toFixed(3)} />}
+      <text className="hero-ship__label" x="298" y="99" textAnchor="middle" aria-hidden="true">CO₂ carrier</text>
     </g>
   );
 };
 
+// A liquid CO₂ carrier like the first ships of the North Sea: two large cylinder tanks, a wind rotor on the bow and the
+// house aft. A window in each tank shows the cargo. The hull goes on below the water and is cut at the waterline, so it
+// shows more red paint as the tanks empty.
+const HERO_SHIP_TANKS = [[182, 62], [260, 74]];
 const HeroShipBody = React.memo(() => (
   <g transform="translate(0 -6)">
-          {/* Wake astern and the bow wave grow with the carrier's speed. */}
-          <g style={{ opacity: 'var(--ship-wake)' }}>
-            <path d="M394 151q30 1 70 -1M392 153q50 2 120 0M396 155q30 3 80 3" stroke="#cfdbe8" strokeWidth="1" strokeDasharray="18 6 30 8" opacity=".75" />
-            <ellipse cx="400" cy="153" rx="12" ry="1.6" fill="#dfe7f0" opacity=".55" />
-            <path d="M152 151q-12 -4 -26 0M149 153q-18 -2 -36 4" stroke="#e7eef7" strokeWidth="1" opacity=".8" />
-          </g>
-          <g className="hero-ship__hull">
-            <path d="M150 154H392" stroke="var(--wx-near, #05090f)" strokeWidth="3" opacity=".6" />
-            <path d="M144 126L166 133H394V146Q394 152 388 152H174Q158 152 152 141Z" fill="url(#ship-hull)" stroke={heroTone('#7c94b3')} strokeOpacity=".35" strokeWidth=".6" />
-            <path d="M156 147H392" stroke={heroTone('#6b2f36', '#a8443f')} strokeWidth="2" opacity=".75" />
-            <path d="M144 126L166 133H394" stroke={heroTone('#b7c9de')} strokeOpacity=".55" strokeWidth=".7" />
-            <path d="M148 127H172V133H166Z" fill={heroTone('#22344c')} />
-            <path d="M162 127V107M158 111h8" stroke={heroTone('#7d93ad')} strokeWidth="1" />
-            <circle cx="162" cy="106" r="1.3" fill="#f4f7fb" />
-            {/* Insulated cargo tanks with a highlight, and the midship manifold the hose connects to. */}
-            {[205, 262, 319].map(x => <g key={x}>
-              <rect x={x - 26} y="118" width="52" height="15" rx="7.5" fill="url(#ship-tank)" stroke={heroTone('#a9bfd8')} strokeOpacity=".35" strokeWidth=".5" />
-              <path d={`M${x - 20} 120.5h40`} stroke={heroTone('#dfe8f3')} strokeOpacity=".35" strokeWidth=".7" />
-            </g>)}
-            <path d="M233 133V111h6" stroke={heroTone('#7d93ad')} strokeWidth="1" />
-            {/* Accommodation and bridge aft, funnel, mast. The right face catches the moon. */}
-            <path d="M350 133V97H390V133Z" fill={heroTone('#3a4f6b', '#d3dade')} stroke={heroTone('#89a0bd')} strokeOpacity=".4" strokeWidth=".6" />
-            <path d="M390 97V133" stroke={heroTone('#b5c8de')} strokeOpacity=".45" strokeWidth=".7" />
-            <path d="M346 97H394V92H346Z" fill={heroTone('#2f4462', '#e6eaec')} />
-            {[103, 110, 117, 124].map((y, i) => <path key={y} d={`M354 ${y}h32`} stroke={heroTone('#f0cd8e', '#33434f')} strokeWidth="2" strokeDasharray="3 2" opacity={i ? .45 : .95} />)}
-            <path d="M374 92V80h9v12Z" fill={heroTone('#1b2a3d')} /><path d="M374 84h9" stroke={heroTone('#6b2f36', '#a8443f')} strokeWidth="1.4" />
-            <path d="M362 92V76M358 80h8" stroke={heroTone('#7d93ad')} strokeWidth="1" />
-            <circle cx="362" cy="75" r="1.3" fill="#f4f7fb" />
-            <circle cx="347" cy="95" r="1.3" fill="#ff5a4f" /><circle cx="394" cy="136" r="1" fill="#f4f7fb" opacity=".8" />
-            {/* Deck floodlights come on alongside, for the transfer. */}
-            <g style={{ opacity: 'calc(var(--ship-lights, 0) * var(--wx-lamps, 1))' }}>
-              <ellipse cx="236" cy="124" rx="30" ry="10" fill="url(#site-flood)" />
-              <ellipse cx="368" cy="126" rx="24" ry="9" fill="url(#site-flood)" />
-            </g>
-            {/* Exhaust thickens while the engines work. */}
-            {[[386, 73, 4], [396, 67, 5.5], [409, 62, 7]].map(([x, y, r]) => <circle key={x} cx={x} cy={y} r={r} fill={heroTone('#8b9bb0')} style={{ opacity: 'var(--ship-engine)' }} />)}
-            {/* Lamp reflections: short horizontal dashes that shimmer. Then the hull's dark reflection, broken up by the ripples. */}
-            <g style={{ opacity: 'var(--wx-lamps, 1)' }}>{HERO_SHIP_LAMPS.map(([x, color], i) => <g key={x} className="refl" style={{ '--rd': `${(-i * .37).toFixed(2)}s` }}>
-              <path d={`M${x - 2.4} 153.6h4.8M${x - 1.5} 156.4h3M${x - 2} 159.2h4`} stroke={color} strokeOpacity=".55" strokeWidth="1" strokeLinecap="round" />
-            </g>)}</g>
-            <path d="M172 153.6H388M184 156H378M196 158.4H362" stroke="var(--wx-near, #02060c)" strokeWidth="1.5" strokeDasharray="22 3 40 4 16 3" opacity=".6" />
-          </g>
+    {/* Wake astern and the bow wave grow with the carrier's speed. The side thrusters push white water at the end of the arrival. */}
+    <g style={{ opacity: 'var(--ship-wake)' }}>
+      <path d="M394 151q30 1 70 -1M392 153q50 2 120 0M396 155q30 3 80 3" stroke="#cfdbe8" strokeWidth="1" strokeDasharray="18 6 30 8" opacity=".75" />
+      <ellipse cx="400" cy="153" rx="12" ry="1.6" fill="#dfe7f0" opacity=".55" />
+      <path d="M156 151q-14 -5 -30 0M152 153.5q-20 -2 -42 4M160 155q-20 0 -40 4" stroke="#e7eef7" strokeWidth="1" opacity=".8" />
+    </g>
+    <path d="M150 153.4q10 -2.4 22 0t20 0M146 155.8q14 -2 30 0t24 0M352 153.6q10 -2 20 0t18 0" stroke="#e7eef7" strokeWidth="1.1" strokeLinecap="round"
+      style={{ opacity: 'calc(var(--ship-wash, 0) * .8)' }} />
+    <g clipPath="url(#ship-waterline)">
+      <g className="hero-ship__trim"><g className="hero-ship__hull">
+        {/* Funnel, mast and the wind rotor stand behind the deck line. */}
+        {[[384, 71, 3.4], [393, 65, 4.8], [405, 60, 6.4]].map(([x, y, r]) => <circle key={x} cx={x} cy={y} r={r} fill={heroTone('#8b9bb0')} style={{ opacity: 'var(--ship-engine)' }} />)}
+        <path d="M374 96L375.5 79H385.5L386 96Z" fill={heroTone('#1b2a3d', '#2f5876')} /><path d="M375.1 83.5H385.7" stroke={heroTone('#6b2f36', '#e6eaec')} strokeWidth="2.4" />
+        <path d="M358 92V72M353.5 77h9M355 81h6" stroke={heroTone('#7d93ad')} strokeWidth=".9" />
+        <circle cx="358" cy="71.4" r="1.2" fill="#f4f7fb" />
+        <g>
+          <path d="M160.5 118H175.5V121H160.5Z" fill={heroTone('#22344c')} />
+          <path d="M163.5 118V81H172.5V118Z" fill="url(#ship-rotor)" />
+          <g clipPath="url(#ship-rotor-clip)"><path id="ship-rotor-band" d="M166.4 81H169.6V118H166.4Z" fill={heroTone('#c5d5e6', '#ffffff')} opacity=".38" /></g>
+          <path d="M161 81Q168 77.6 175 81V82.4H161Z" fill={heroTone('#5b7391', '#dfe5e8')} />
         </g>
+        {/* Tanks: a white steel shell with bands, saddles, a dome and a window on the liquid. */}
+        {HERO_SHIP_TANKS.map(([x, w], i) => <g key={x}>
+          <path d={`M${x + w / 2 - 5} 113V109.6Q${x + w / 2} 106.6 ${x + w / 2 + 5} 109.6V113Z`} fill={heroTone('#5b7391', '#dfe5e8')} />
+          <rect x={x} y="112" width={w} height="23" rx="10.5" fill="url(#ship-tank)" stroke={heroTone('#a9bfd8')} strokeOpacity=".4" strokeWidth=".5" />
+          <path d={`M${x + 9} 114.6H${x + w - 9}`} stroke={heroTone('#dfe8f3', '#ffffff')} strokeOpacity=".5" strokeWidth=".9" strokeLinecap="round" />
+          <path d={[14, w - 14].map(b => `M${x + b} 112.3V134`).join('')} stroke={heroTone('#16222f', '#8f9ca5')} strokeOpacity=".5" strokeWidth=".8" />
+          <rect x={x + 18} y="117.4" width={w - 36} height="10.4" rx="2.6" fill={heroTone('#0d1826', '#25394a')} />
+          <g clipPath={`url(#ship-window-${i})`}><rect className="hero-ship__cargo" x={x + 18} y="117.4" width={w - 36} height="10.4" fill="var(--sim-glow-free)" fillOpacity=".62" /></g>
+          <rect x={x + 18} y="117.4" width={w - 36} height="10.4" rx="2.6" fill="none" stroke={heroTone('#89a0bd', '#f4f6f7')} strokeOpacity=".7" strokeWidth=".6" />
+        </g>)}
+        {/* The hull: a raked bow with a raised foredeck, red paint below, a light sheer line. */}
+        <path d="M143 117H178L183 129H392.5V151Q392.5 160 386 160H168Q159 160 156 148Q152 131 143 117Z" fill="url(#ship-hull)" />
+        <path d="M156.4 150.6H392.5V160H168Q159 160 156.4 150.6Z" fill={heroTone('#5a2830', '#a8443f')} />
+        <path d="M156.4 150.4H392.5" stroke={heroTone('#c9d6e4', '#f0f3f4')} strokeOpacity=".55" strokeWidth=".7" />
+        <path d="M143 117H178L183 129H392.5" stroke={heroTone('#b7c9de')} strokeOpacity=".6" strokeWidth=".8" strokeLinejoin="round" />
+        <path d="M150 124q6 8 8.6 20" stroke={heroTone('#7c94b3')} strokeOpacity=".22" strokeWidth=".7" />
+        <circle cx="156.4" cy="125.4" r="1" fill={heroTone('#0a111b', '#22384a')} />
+        <path d="M156.4 126.4V131" stroke={heroTone('#0a111b', '#22384a')} strokeWidth=".9" />
+        {/* Foredeck: light mast and winch. Main deck: rail and cargo pipes. */}
+        <path d="M149.5 117V102M147 106h5" stroke={heroTone('#7d93ad')} strokeWidth=".9" /><circle cx="149.5" cy="101" r="1.2" fill="#f4f7fb" />
+        <path d="M153 117v-3h5v3" fill={heroTone('#2f4462', '#8c9aa3')} />
+        <path d={`M184 125.6H340${Array.from({ length: 27 }, (_, i) => `M${184 + i * 6} 129V125.6`).join('')}`} stroke={heroTone('#6d86a4', '#c0c9ce')} strokeOpacity=".7" strokeWidth=".5" />
+        <path d="M200 131.4H338" stroke={heroTone('#4a6382', '#8fb0c4')} strokeOpacity=".6" strokeWidth="1" />
+        {/* The midship manifold: a steel frame with the coupling on top. Its lamp is green while the hose is on. */}
+        <path d="M247 129V110H257V129M247 129L257 119.5M257 129L247 119.5M247 119.5H257" stroke={heroTone('#7d93ad', '#c9a53c')} strokeWidth="1" />
+        <path d="M252 129V108" stroke={heroTone('#4a6382', '#dfe5e8')} strokeWidth="2.2" />
+        <path d="M248.6 108h6.8" stroke={heroTone('#a9bfd8', '#f4f6f7')} strokeWidth="1.6" />
+        <circle cx="259.6" cy="111" r="1.2" fill="#647b79" /><circle cx="259.6" cy="111" r="1.4" fill="var(--sim-glow-free)" style={{ opacity: 'var(--ship-joined, 0)' }} />
+        {/* The house aft: decks, bridge with wings, windows, and a free-fall lifeboat at the stern. */}
+        <path d="M344 129V101H388V129Z" fill={heroTone('#3a4f6b', '#d9dfe2')} />
+        <path d="M388 101V129" stroke={heroTone('#b5c8de', '#ffffff')} strokeOpacity=".5" strokeWidth=".8" />
+        <path d="M344 110.2H388M344 119.4H388" stroke={heroTone('#223349', '#a9b4bb')} strokeOpacity=".7" strokeWidth=".6" />
+        <path d="M340 101V93.6L343 92H385L387 93.6V101Z" fill={heroTone('#2f4462', '#eef1f2')} />
+        <path d="M341.6 96.6H380" stroke={heroTone('#f0cd8e', '#22384a')} strokeWidth="2.6" strokeDasharray="4.4 .8" />
+        {[105.6, 114.8, 124].map((y, i) => <path key={y} d="M348 0h34" transform={`translate(0 ${y})`} stroke={heroTone('#f0cd8e', '#33434f')} strokeWidth="2" strokeDasharray={i === 1 ? '2.4 3.6 2.4 7' : '2.4 3.6'} opacity={i ? .55 : .9} />)}
+        <path d="M389 121L397 126" stroke={heroTone('#7d93ad')} strokeWidth=".9" /><path d="M388.5 118.4L395 122.4Q396.6 119.6 393.4 117.4L390 116.6Z" fill={heroTone('#b5652c', '#e8803a')} />
+        <circle cx="341" cy="99" r="1.2" fill="#ff5a4f" /><circle cx="392.5" cy="131" r="1" fill="#f4f7fb" opacity=".8" />
+        {/* Deck floodlights come on alongside, for the transfer. */}
+        <g style={{ opacity: 'calc(var(--ship-lights, 0) * var(--wx-lamps, 1))' }}>
+          <ellipse cx="252" cy="120" rx="30" ry="12" fill="url(#site-flood)" />
+          <ellipse cx="364" cy="124" rx="26" ry="9" fill="url(#site-flood)" />
+        </g>
+      </g></g>
+    </g>
+    {/* The hull meets the water: a dark line, light foam, lamp reflections and the broken reflection of the hull. */}
+    <path d="M160 152.2H391" stroke="var(--wx-near, #05090f)" strokeWidth="1.6" opacity=".6" />
+    <path d="M155 152.4q5 -1.4 10 0M196 152.6h12M246 152.4h20M306 152.6h14M352 152.4h16M386 152.4q4 -1.2 8 0" stroke="#dfe9f5" strokeOpacity=".5" strokeWidth=".8" strokeLinecap="round" />
+    <g style={{ opacity: 'var(--wx-lamps, 1)' }}>{HERO_SHIP_LAMPS.map(([x, color], i) => <g key={x} className="refl" style={{ '--rd': `${(-i * .37).toFixed(2)}s` }}>
+      <path d={`M${x - 2.4} 153.6h4.8M${x - 1.5} 156.4h3M${x - 2} 159.2h4`} stroke={color} strokeOpacity=".55" strokeWidth="1" strokeLinecap="round" />
+    </g>)}</g>
+    <path d="M172 153.8H388M184 156H378M196 158.4H362" stroke="var(--wx-near, #02060c)" strokeWidth="1.5" strokeDasharray="22 3 40 4 16 3" opacity=".6" />
+  </g>
 ));
 
 // Both share the viewBox -140 0 540 160. The well is at x = 48. The cut line is at y = 160. The waterline is at y = 146.
 const HERO_SITE_WATERLINE = 146;
-// The hose runs from the carrier's manifold to the deck. The flow then goes left along the deck and down the conductor.
-const HERO_SITE_HOSE = 'M112 101Q176 144 236 108';
-const HERO_SITE_FLOW = 'M236 108Q176 144 112 101H48V160';
-const HERO_SITE_HOSE_FLOW = 'M236 108Q176 144 112 101';
-const HERO_SITE_PIPE_FLOW = 'M112 101H48V160';
+// The hose (HeroTransfer.js) runs from the carrier to the loading arm. The flow then goes down the arm, left along the deck and down the conductor.
+const HERO_SITE_PIPE_FLOW = 'M132 86L119 90V101H48V160';
 const heroSiteRound = value => Math.round(value * 100) / 100;
 // Lamp colours of the carrier's reflections: x position and colour.
-const HERO_SHIP_LAMPS = [[180, '#f0cd8e'], [236, '#f6e3b8'], [356, '#f0cd8e'], [372, '#f0cd8e'], [347, '#ff6a5c']];
+const HERO_SHIP_LAMPS = [[180, '#f0cd8e'], [252, '#f6e3b8'], [352, '#f0cd8e'], [372, '#f0cd8e'], [347, '#ff6a5c']];
 // Lamp reflections of the platform on the water: x position, colour and strength.
 const HERO_PLATFORM_LAMPS = [[4, '#f0cd8e', 1], [22, '#f0cd8e', .8], [44, '#f6e3b8', 1], [70, '#f0cd8e', .9], [88, '#cfe0f0', .6], [104, '#f0cd8e', .8]];
 // Accommodation windows: warm light, with some cold white and some dark.
@@ -1773,7 +1814,7 @@ const HERO_PLATFORM_FLOODS = [[10, 99], [40, 99], [70, 99], [100, 99], [30, 62],
 // The platform is split in three. SiteDefs, SitePlatformDeck and SitePlatformTop never build again: they are
 // static. SurfaceSite builds only the parts that move: the flow gradients, the status light, the flow
 // paths and the carrier wrapper. The order of the layers is the same as in one drawing.
-const SurfaceSite = React.memo(({ geology, flow, hose = 1, dim = 0, ship }) => (
+const SurfaceSite = React.memo(({ geology, flow, hose = 1, dim = 0, fill = 1, cargo = 1, ship }) => (
   <div className="hero-surface-site" aria-hidden="true" style={{ left: `${geology.wellXPct}%` }}>
     <svg viewBox="-140 0 540 160" width="100%" height="100%" fill="none">
       <SiteDefs />
@@ -1781,36 +1822,43 @@ const SurfaceSite = React.memo(({ geology, flow, hose = 1, dim = 0, ship }) => (
         {/* The same pulses as in the well: leftwards along the hose and deck, then down the conductor. */}
         <linearGradient id="site-flow-x" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="24" y2="0" spreadMethod="repeat"
           gradientTransform={`translate(${-(flow || 0)} 0)`}>
-          <stop stopColor="#fff" stopOpacity="0" /><stop offset=".5" stopColor="#fff" stopOpacity=".85" /><stop offset="1" stopColor="#fff" stopOpacity="0" />
+          <stop stopColor="#fff" stopOpacity="0" /><stop offset=".14" stopColor="#fff" stopOpacity="0" /><stop offset=".28" stopColor="#fff" stopOpacity=".9" /><stop offset="1" stopColor="#fff" stopOpacity="0" />
         </linearGradient>
         <linearGradient id="site-flow-y" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="24" spreadMethod="repeat"
           gradientTransform={`translate(0 ${flow || 0})`}>
-          <stop stopColor="#fff" stopOpacity="0" /><stop offset=".5" stopColor="#fff" stopOpacity=".85" /><stop offset="1" stopColor="#fff" stopOpacity="0" />
+          <stop stopColor="#fff" stopOpacity="0" /><stop offset=".72" stopColor="#fff" stopOpacity=".9" /><stop offset=".86" stopColor="#fff" stopOpacity="0" /><stop offset="1" stopColor="#fff" stopOpacity="0" />
         </linearGradient>
       </defs>
       {/* A faint warm bloom in the night air around the platform. */}
       <ellipse cx="54" cy="78" rx="120" ry="64" fill="url(#site-bloom)" style={{ opacity: 'var(--wx-lamps, 1)' }} />
-      <HeroShip ship={ship} />
+      <HeroShip ship={ship} cargo={cargo} />
       <SitePlatformDeck />
       <circle data-site-status="true" cx="48" cy="95" r="1.5" fill={flow !== null && dim < 1 ? 'var(--sim-glow-free)' : '#647b79'} style={{ fill: flow !== null && dim < 1 ? 'var(--sim-glow-free)' : '#647b79' }} />
       <SitePlatformTop />
-      {/* While connected, CO₂ runs from the carrier's manifold up the hose, across the deck to the well bay
-          and down the conductor; the section's well carries it on to the aquifer. */}
+      <SiteLoadingArm />
+      {/* One route carries the hose, the CO₂ and the pulses, so all three move together with the carrier. */}
+      <use href="#site-feed-route" stroke={heroTone('#0b1523', '#1d2a36')} strokeWidth="4.6" strokeLinecap="round" />
+      <use href="#site-feed-route" stroke={heroTone('#6d86a4', '#8fa1ad')} strokeOpacity=".5" strokeWidth="3.4" strokeDasharray=".006 .02" />
+      {/* CO₂ runs from the carrier up the hose, down the arm, across the deck and down the conductor; the well carries it on. */}
       {flow !== null && <>
-        {/* HERO_SITE_FLOW is drawn in two parts, so that the hose can empty first: its green fades with the hose fill. */}
-        {hose > 0 && <g className="hero-well__flow" opacity={heroSiteRound(hose)}>
-          <path d={HERO_SITE_HOSE_FLOW} className="hero-well__co2" strokeWidth="2" />
-          {dim < 1 && <path d={HERO_SITE_HOSE_FLOW} className="hero-well__pulse" strokeWidth="2" stroke="url(#site-flow-x)" />}
+        {/* The hose drains first after shut-in, from the carrier to the arm. */}
+        {hose > 0 && <g className="hero-well__flow">
+          <use href="#site-feed-route" className="hero-well__co2 hero-hose__co2" strokeWidth="2.2" strokeDasharray={heroFillDash(heroLineFill(fill, 'hose'), hose)} />
+          {dim < 1 && <use href="#site-feed-route" className="hero-well__pulse hero-hose__co2" strokeWidth="2.2" stroke="url(#site-flow-x)" strokeDasharray={heroFillDash(heroLineFill(fill, 'hose'), hose)} />}
         </g>}
         {/* The deck pipe and the conductor stay filled after shut-in: dim, with no pulses and no glow. */}
-        <g className="hero-well__flow" style={heroShutStyle(dim)}>
-          <path d={HERO_SITE_PIPE_FLOW} className="hero-well__co2" strokeWidth="2" style={heroShutCore(dim)} />
-          {dim < 1 && <g opacity={heroSiteRound(1 - dim)}>
-            <path d="M112 101H48" className="hero-well__pulse" strokeWidth="2" stroke="url(#site-flow-x)" />
+        {heroLineFill(fill, 'deck') > 0 && <g className="hero-well__flow" style={heroShutStyle(dim)}>
+          <path d={HERO_SITE_PIPE_FLOW} pathLength="1" className="hero-well__co2" strokeWidth="2" strokeDasharray={heroFillDash(heroLineFill(fill, 'deck'))} style={heroShutCore(dim)} />
+          {dim < 1 && fill >= HERO_LINE_PARTS.deck[1] && <g opacity={heroSiteRound(1 - dim)}>
+            <path d="M132 86L119 90V101H48" className="hero-well__pulse" strokeWidth="2" stroke="url(#site-flow-x)" />
             <path d="M48 101V160" className="hero-well__pulse" strokeWidth="2" stroke="url(#site-flow-y)" />
           </g>}
-        </g>
+        </g>}
       </>}
+      {/* The coupling at the free end of the hose. */}
+      <g id="site-hose-end" transform={`translate(${HERO_HOSE_AT_REST.x} ${HERO_HOSE_AT_REST.y})`}>
+        <path d="M-2.6 -1.6H2.6V3.4H-2.6Z" fill={heroTone('#8c7433', '#d9b03f')} /><path d="M-3.4 3.4H3.4" stroke={heroTone('#a9bfd8', '#f4f6f7')} strokeWidth="1.4" />
+      </g>
     </svg>
   </div>
 ));
@@ -1824,8 +1872,22 @@ const SiteDefs = React.memo(() => (
         <radialGradient id="site-bloom"><stop stopColor="#efcf95" stopOpacity=".16" /><stop offset="1" stopColor="#efcf95" stopOpacity="0" /></radialGradient>
         <linearGradient id="ship-hull" x1="0" y1="0" x2="0" y2="1"><stop stopColor={heroTone('#27394f', '#4d6f8c')} /><stop offset=".55" stopColor={heroTone('#162334', '#395872')} /><stop offset="1" stopColor={heroTone('#0d1622', '#2a4357')} /></linearGradient>
         <linearGradient id="ship-tank" x1="0" y1="0" x2="0" y2="1"><stop stopColor={heroTone('#8ea4bd', '#f4f6f7')} /><stop offset=".3" stopColor={heroTone('#4b6180', '#d5dcdf')} /><stop offset="1" stopColor={heroTone('#1c2a3e', '#8f9ca5')} /></linearGradient>
-        <path id="site-feed-route" pathLength="1" d={HERO_SITE_HOSE} />
+        <linearGradient id="ship-rotor" x1="0" y1="0" x2="1" y2="0"><stop stopColor={heroTone('#22344c', '#aab6bd')} /><stop offset=".6" stopColor={heroTone('#4b6180', '#e6eaec')} /><stop offset="1" stopColor={heroTone('#7d93ad', '#c9d2d6')} /></linearGradient>
+        <clipPath id="ship-rotor-clip"><path d="M163.5 81H172.5V118H163.5Z" /></clipPath>
+        <clipPath id="ship-waterline"><path d="M100 0H440V152.4H100Z" /></clipPath>
+        {HERO_SHIP_TANKS.map(([x, w], i) => <clipPath key={x} id={`ship-window-${i}`}><rect x={x + 18} y="117.4" width={w - 36} height="10.4" rx="2.6" fill="#fff" /></clipPath>)}
+        <path id="site-feed-route" pathLength="1" d={HERO_HOSE_AT_REST.d} />
   </defs>
+));
+
+// The loading arm on the east side of the deck: a pedestal, a braced arm and the wheel that carries the hose.
+const SiteLoadingArm = React.memo(() => (
+  <g stroke={heroTone('#8c7433', '#d9b03f')} strokeLinejoin="round">
+    <path d="M119 101V78" stroke={heroTone('#4f6683', '#7f8d97')} strokeWidth="3" />
+    <path d="M119 79L132 83M119 88L132 85M119 88L123.4 80.4L127.6 86.2L132 83" strokeWidth="1.1" />
+    <circle cx="132" cy="84.6" r="2.6" fill={heroTone('#16222f', '#3a4a57')} strokeWidth="1" />
+    <circle cx="119" cy="77" r="1.2" fill="#f6e3b8" stroke="none" />
+  </g>
 ));
 
 // From the back legs to the derrick.

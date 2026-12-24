@@ -19,8 +19,8 @@ const site = drawing.slice(drawing.indexOf('const SurfaceSite'));
 test('the platform keeps the well at x = 48 with the conductor down to the cut line', () => {
   assert.match(site, /viewBox="-140 0 540 160"/);
   assert.match(site, /<path d="M48 104V160" stroke=\{heroTone\('#3a4f69'\)\}/);
-  assert.match(site, /HERO_SITE_FLOW/);
-  assert.match(drawing, /HERO_SITE_FLOW = 'M236 108Q176 144 112 101H48V160'/);
+  assert.match(drawing, /HERO_SITE_PIPE_FLOW = 'M132 86L119 90V101H48V160'/);
+  assert.match(site, /d=\{HERO_SITE_PIPE_FLOW\}/);
   assert.match(site, /d="M48 101V160"/);
   assert.match(site, /data-site-status="true" cx="48"/);
   assert.match(site, /left: `\$\{geology\.wellXPct\}%`/);
@@ -28,15 +28,16 @@ test('the platform keeps the well at x = 48 with the conductor down to the cut l
 
 test('the waterline is at y = 146 and the carrier floats on it', () => {
   assert.match(drawing, /HERO_SITE_WATERLINE = 146;/);
-  // The hull bottom is at y = 152 in a group that is moved up by 6 units.
+  // The hull is cut at y = 152.4 in a group that is moved up by 6 units.
   assert.match(drawing, /<g transform="translate\(0 -6\)">/);
-  assert.match(drawing, /Q394 152 388 152H174/);
+  assert.match(drawing, /<clipPath id="ship-waterline"><path d="M100 0H440V152\.4H100Z" \/>/);
+  assert.match(drawing, /clipPath="url\(#ship-waterline\)"/);
 });
 
 test('the hose route and the flow paths exist', () => {
-  assert.match(drawing, /<path id="site-feed-route" pathLength="1" d=\{HERO_SITE_HOSE\} \/>/);
+  assert.match(drawing, /<path id="site-feed-route" pathLength="1" d=\{HERO_HOSE_AT_REST\.d\} \/>/);
   assert.match(drawing, /href="#site-feed-route"/);
-  assert.match(drawing, /HERO_SITE_HOSE = 'M112 101Q176 144 236 108'/);
+  assert.equal(drawing.match(/<use href="#site-feed-route"/g).length, 4, 'the hose, its bands, the CO2 and the pulses share one route');
   assert.match(site, /hero-well__flow/);
   assert.match(site, /stroke="url\(#site-flow-x\)"/);
   assert.match(site, /stroke="url\(#site-flow-y\)"/);
