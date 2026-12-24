@@ -281,12 +281,13 @@ test('the fetch has a 4 s timeout that aborts the requests', async () => {
 
 test('the player names the source with a link to open-meteo.com', () => {
   assert.equal(W.HERO_WEATHER_SOURCE_URL, 'https://open-meteo.com/');
-  assert.match(heroSource, /Weather by <a href=\{HERO_WEATHER_SOURCE_URL\}/);
+  assert.match(heroSource, /Data: <a href=\{HERO_WEATHER_SOURCE_URL\}/);
   const note = W.heroWeatherNote(W.heroWeatherMap(forecast({ rain: 0.3, wind_speed_10m: 9.2 }), marine(1.84)));
   assert.equal(note.credit, true);
   assert.equal(note.text, 'North Sea now, 57.5° N 2.5° E: 9 m/s wind, 1.8 m waves, light rain, 9 °C.');
   const scene = W.heroWeatherScene(W.heroWeatherMap(forecast({}), marine()), { phase: 0.5, lit: 1 }, NOON);
   assert.match(W.heroWeatherNote(scene).text, /^North Sea now \(day\), /);
+  assert.equal(note.short, 'North Sea now: 9 m/s wind, light rain, 9 °C.', 'the player shows the short note');
   assert.match(read('colors_and_type.css'), /@media \(max-width: 600px\)[\s\S]*\.hero-player__weather,\s*\n\s*\.hero-player__receipt \{ display: none; \}/, 'phones hide the note');
 });
 

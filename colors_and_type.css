@@ -390,15 +390,8 @@ code, kbd, .mono {
 /* Research */
 .research { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 48px; }
 .research__aside { padding-left: 32px; border-left: 1px solid var(--sim-rule); }
-.themes { display: grid; gap: 12px; margin: 0; }
-.themes > div {
-  padding: 10px 14px;
-  border-left: 2px solid var(--sim-accent);
-  border-radius: 0 8px 8px 0;
-  background: rgba(232, 237, 242, 0.03);
-}
-.themes dt { color: var(--sim-ink); font-weight: 600; }
-.themes dd { max-width: 64ch; margin: 2px 0 0; color: var(--sim-ink-muted); font-size: 15px; line-height: 1.6; }
+.themes { display: grid; gap: 10px; margin: 22px 0 0; padding: 0; list-style: none; }
+.themes li { padding: 9px 14px; border-left: 2px solid var(--sim-accent); border-radius: 0 8px 8px 0; background: rgba(232, 237, 242, 0.03); color: var(--sim-ink); font-weight: 600; }
 
 .sheet .activity__title { margin: 0 0 16px; }
 .activity__list {
@@ -424,7 +417,6 @@ code, kbd, .mono {
 }
 .activity__item time { display: block; color: var(--sim-ink-muted); font: 500 12.5px/1.4 var(--sim-font-mono); }
 .activity__item h4 { margin: 4px 0; color: var(--sim-ink); font: 600 15px/1.4 var(--sim-font-ui); }
-.sheet .activity__item p { margin: 0; color: var(--sim-ink-muted); font-size: 14px; line-height: 1.6; }
 
 /* Projects */
 .project-feature {
@@ -509,7 +501,6 @@ code, kbd, .mono {
   font-size: 12px;
   line-height: 1.6;
 }
-.sheet .pub__summary { margin: 0 0 14px; font-size: 15px; }
 .pub__actions { display: flex; flex-wrap: wrap; gap: 10px; }
 .sheet .pubs__more { margin: 8px 0 0; color: var(--sim-ink-muted); font-size: 14.5px; }
 
@@ -519,7 +510,6 @@ code, kbd, .mono {
 .contact__email a { display: inline-flex; align-items: center; gap: 10px; color: var(--sim-ink); font: 500 17px/1.4 var(--sim-font-mono); }
 .sheet .contact__cv { margin: 0 0 10px; color: var(--sim-ink-muted); font-size: 14.5px; }
 .sheet .contact__cv a { text-decoration: underline; text-underline-offset: 3px; }
-.sheet .contact__address { display: flex; align-items: center; gap: 8px; color: var(--sim-ink-muted); font-size: 14.5px; }
 .contact__profiles { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .contact__profiles a {
   display: flex;
@@ -536,7 +526,6 @@ code, kbd, .mono {
 .contact__profiles .icon { color: var(--sim-ink-muted); }
 .contact__profiles span { display: grid; }
 .contact__profiles strong { font-size: 14.5px; }
-.contact__profiles small { color: var(--sim-ink-muted); font: 400 13px var(--sim-font-ui); }
 
 @media (max-width: 860px) {
   .research,
@@ -1437,27 +1426,8 @@ body:has(#app-loader) .hero-rain-drop { animation-play-state: paused; }
 .hero-summary__source:hover { color: var(--hero-accent); }
 .hero-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 24px; }
 /* Three quiet paths under the buttons: a short question, then the target in the accent colour. */
-.hero-doors { width: max-content; max-width: calc(100vw - 48px); margin-top: 2px; }
-.hero-doors ul { display: flex; flex-wrap: wrap; gap: 0 22px; margin: 0; padding: 0; list-style: none; }
-.hero-doors li { color: var(--sim-ink-muted); font: 400 13px/1.4 var(--sim-font-ui); }
-.hero-doors a {
-  display: inline-flex;
-  align-items: center;
-  min-height: 28px;
-  color: var(--hero-accent);
-  font-weight: 600;
-  text-decoration: underline;
-  text-decoration-color: color-mix(in srgb, var(--hero-accent) 40%, transparent);
-  text-underline-offset: 3px;
-}
-.hero-doors a:hover { text-decoration-color: currentColor; }
-.hero-doors__short { display: none; }
 /* Up to 1180 px the full questions reach the platform deck, so the short labels show. The questions stay for screen readers. */
 @media (max-width: 1180px) {
-  .hero-doors a { text-shadow: 0 1px 3px rgba(4, 8, 16, 0.95), 0 0 8px rgba(4, 8, 16, 0.8); }
-  .hero-doors__long { display: none; }
-  .hero-doors__short { display: inline; }
-  .hero-doors__ask { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 }
 .hero-profiles { display: flex; gap: 2px; margin: 0 0 0 6px; padding: 0; list-style: none; }
 .hero-profiles a {
@@ -1586,13 +1556,6 @@ body:has(#app-loader) .hero-rain-drop { animation-play-state: paused; }
   .hero-actions { gap: 10px; margin-top: 16px; }
   .hero-actions > .btn { flex: 1 1 auto; padding: 0 14px; }
   /* On phones the paths are one short row. The questions stay for screen readers. */
-  .hero-doors { width: auto; max-width: none; margin-top: 0; }
-  .hero-doors ul { gap: 0 18px; }
-  .hero-doors li { display: flex; }
-  .hero-doors a { min-height: 44px; font-size: 14px; text-shadow: 0 1px 3px rgba(4, 8, 16, 0.95), 0 0 8px rgba(4, 8, 16, 0.8); }
-  .hero-doors__long { display: none; }
-  .hero-doors__short { display: inline; }
-  .hero-doors__ask { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .hero-profiles { width: 100%; gap: 4px; margin: 2px 0 0 -6px; }
   .hero-profiles a { width: 34px; height: 34px; }
   .hero-player {

@@ -1,4 +1,4 @@
-// Checks for the homepage audit: sources for the speed-up claim, the three doors, the CV PDF and small accessibility fixes.
+// Checks for the homepage audit: sources for the speed-up claim, the amount of text, the CV PDF and small accessibility fixes.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
@@ -17,17 +17,22 @@ test('the hero summary links to the id of the preprint card', () => {
   assert.ok(preprint, 'the preprint has a publication id');
   assert.equal(link[1], `pub-${preprint[1]}`);
   assert.match(sections, /id=\{`pub-\$\{pub\.id\}`\}/, 'each publication card gets the id pub-<id>');
-  assert.match(sections, /up to 100× faster \(preprint, 2026\)/);
+  assert.match(hero, /up to 100× faster than full 3D/);
   assert.match(read('index.html'), /up to 100× \(preprint, 2026\)/);
 });
 
-test('the doors nav has the three targets', () => {
-  const hero = read('SubsurfaceHero.jsx');
-  const nav = hero.match(/<nav className="hero-doors[^>]*aria-label="Paths for visitors">([\s\S]*?)<\/nav>/);
-  assert.ok(nav, 'the doors nav exists with its label');
-  const hrefs = [...nav[1].matchAll(/href="([^"]+)"/g)].map(match => match[1]);
-  assert.deepEqual(hrefs, ['#publications', './cv.html', './simulator.html#method']);
-  assert.ok(hero.indexOf('hero-actions') < hero.indexOf('hero-doors'), 'the doors come after the buttons');
+test('the homepage text stays short', () => {
+  const words = text => text.split(/\s+/).filter(Boolean).length;
+  const content = new Function(`${read('site-content.js')}\nreturn { SITE_PROJECTS, SITE_ACTIVITY, SITE_PUBLICATIONS };`)();
+  for (const project of content.SITE_PROJECTS) assert.ok(words(project.body) <= 22, `${project.id}: ${words(project.body)} words`);
+  for (const item of content.SITE_ACTIVITY) assert.equal(item.body, undefined, `${item.title} is one line`);
+  for (const pub of content.SITE_PUBLICATIONS) assert.equal(pub.summary, undefined, `${pub.id} has no summary`);
+  const plain = html => html.replace(/<[^>]*>/g, ' ').replace(/\{' '\}/g, ' ').replace(/\s+/g, ' ').trim();
+  const hero = read('SubsurfaceHero.jsx').match(/<p className="hero-summary[^>]*>([\s\S]*?)<\/p>/)[1];
+  const loader = read('index.html').match(/<p class="hero-summary">([\s\S]*?)<\/p>/)[1];
+  assert.match(plain(hero), /^I build fast models of CO 2 storage in depleted gas fields, up to 100× faster than full 3D/);
+  assert.match(plain(loader), /^I build fast models of CO 2 storage in depleted gas fields, up to 100× faster than full 3D/, 'the loader shows the same text');
+  assert.doesNotMatch(read('SubsurfaceHero.jsx') + read('colors_and_type.css'), /hero-doors/);
 });
 
 test('the CV PDF is off the site until its print layout is fixed, and the Contact section links to the web CV', () => {
@@ -66,13 +71,13 @@ test('the JSON-LD email is a plain address', () => {
 
 test('the demos say which model they show, and the receipt does not claim a speed-up', () => {
   const hero = read('SubsurfaceHero.jsx');
-  assert.match(hero, /Teaching model: a schematic saline aquifer, 10 km wide, vertical exaggeration/);
+  assert.match(hero, />Teaching model of a saline aquifer\.</);
   assert.match(hero, /The depleted-gas model is in the 2026 preprint\./);
   const receipt = hero.match(/const heroReceiptText = [\s\S]*?\n};/)[0];
   assert.doesNotMatch(receipt, /100×/);
   assert.match(read('hero-simulation-worker.js'), /performance\.now\(\)/);
   assert.match(hero, /hero-simulation-worker\.js\?v=11/);
-  assert.match(read('site-content.js'), /It is a teaching model of a saline aquifer\. The depleted-gas model is in the 2026 preprint\./);
+  assert.match(read('site-content.js'), /A teaching model of a saline aquifer\./);
 });
 
 test('the loader shows the hero text, and the font sheets do not block the first paint', () => {

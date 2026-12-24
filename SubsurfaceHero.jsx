@@ -1296,7 +1296,7 @@ const HeroPlayer = ({ year, playing, speed, frame, run, injectionYears, leak, pe
           aria-pressed={surveyOn ? 'true' : 'false'} aria-label="Run a 4D seismic survey" title="Run a 4D seismic survey">4D</button>
       </div>
       <div className="hero-player__head">
-        <p className="hero-player__title">Live VE model, year <span className="hero-player__year">{shownYear}</span> <span className="hero-player__phase">{phase}</span>{leak && <span className="hero-player__leak"> · F{leak.fault + 1} leaking</span>}</p>
+        <p className="hero-player__title">Year <span className="hero-player__year">{shownYear}</span> <span className="hero-player__phase">{phase}</span>{leak && <span className="hero-player__leak"> · F{leak.fault + 1} leaking</span>}</p>
         {receipt && (
           <span className="hero-player__badge">
             <span aria-hidden="true">{receipt.badge}</span>
@@ -1311,9 +1311,9 @@ const HeroPlayer = ({ year, playing, speed, frame, run, injectionYears, leak, pe
       <ul className="hero-player__legend" aria-hidden="true">
         {classes.map(([key, label, value]) => <li key={key}><i className={`is-${key}`} />{label} {share(value)}%</li>)}
       </ul>
-      <p className="hero-player__note">Teaching model: a schematic saline aquifer, 10 km wide, vertical exaggeration ×{exaggeration}. The depleted-gas model is in the 2026 preprint.</p>
+      <p className="hero-player__note" title={`A schematic saline aquifer, 10 km wide, vertical exaggeration ×${exaggeration}. The depleted-gas model is in the 2026 preprint.`}>Teaching model of a saline aquifer.</p>
       {done && <div className="hero-player__end"><a className="hero-player__cta" href="./simulator.html">Run your own case in the VE simulator →</a></div>}
-      {weatherNote && <p className="hero-player__weather">{weatherNote.text}{weatherNote.credit && <> Weather by <a href={HERO_WEATHER_SOURCE_URL} target="_blank" rel="noopener noreferrer">Open-Meteo</a>.</>}</p>}
+      {weatherNote && <p className="hero-player__weather" title={weatherNote.text}>{weatherNote.short}{weatherNote.credit && <> Data: <a href={HERO_WEATHER_SOURCE_URL} target="_blank" rel="noopener noreferrer">Open-Meteo</a>.</>}</p>}
     </div>
   );
 };
@@ -2055,8 +2055,7 @@ const Identity = React.memo(({ onNavigate }) => (
     <p className="hero-role hero-reveal">PhD candidate, Heriot-Watt University</p>
     <HeroName variant="contour" />
     <p className="hero-summary hero-reveal">
-      I build vertical-equilibrium models of CO<sub>2</sub> storage in depleted gas fields: reduced-order simulators
-      that run up to 100× faster than full 3D compositional models{' '}
+      I build fast models of CO<sub>2</sub> storage in depleted gas fields, up to 100× faster than full 3D{' '}
       (<a className="hero-summary__source" href="#pub-ve-depleted-gas-2026" onClick={event => onNavigate && onNavigate('publications', event)}>preprint, 2026</a>).
     </p>
     <div className="hero-actions hero-reveal">
@@ -2074,13 +2073,6 @@ const Identity = React.memo(({ onNavigate }) => (
         ))}
       </ul>
     </div>
-    <nav className="hero-doors hero-reveal" aria-label="Paths for visitors">
-      <ul>
-        <li><span className="hero-doors__ask">Reviewing my work?</span> <a href="#publications" onClick={event => onNavigate && onNavigate('publications', event)}><span className="hero-doors__long">Papers and BibTeX</span><span className="hero-doors__short">Papers &amp; BibTeX</span></a></li>
-        <li><span className="hero-doors__ask">Hiring?</span> <a href="./cv.html">CV</a></li>
-        <li><span className="hero-doors__ask">Working on CCS?</span> <a href="./simulator.html#method"><span className="hero-doors__long">The method and its checks</span><span className="hero-doors__short">Method</span></a></li>
-      </ul>
-    </nav>
   </div>
 ));
 

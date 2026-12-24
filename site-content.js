@@ -24,7 +24,6 @@ const SITE_PUBLICATIONS = [
     status: 'Under review in Geoenergy Science and Engineering',
     doi: '10.31223/X5P49D',
     url: 'https://doi.org/10.31223/X5P49D',
-    summary: 'Extends vertical-equilibrium modelling to CO₂–methane–brine flow in depleted gas reservoirs and reproduces compositional simulations, including a Hugin Formation East field case, with speed-ups of up to 100×.',
     bibtex: `@misc{telvari2026vertical,
   title={A Vertical Equilibrium Model for CO2 Migration in Depleted Gas Fields},
   author={Telvari, Sa'eed and Ramachandran, Harish and Wang, Gang and Doster, Florian},
@@ -43,7 +42,6 @@ const SITE_PUBLICATIONS = [
     status: 'Journal article',
     doi: '10.2118/231836-PA',
     url: 'https://doi.org/10.2118/231836-PA',
-    summary: 'A compact 3D convolutional network estimates upscaled permeability tensors from fine-scale permeability maps; it was tested on Gaussian fields and the Egg model and checked against pressure solutions.',
     bibtex: `@article{sayyafzadeh2026accelerated,
   title={Accelerated Permeability Upscaling: A Convolutional Neural Network Approach},
   author={Sayyafzadeh, Mohammad and Telvari, Sa'eed and Gu{\\'e}rillot, Dominique and Sharifi, Mohammad},
@@ -65,7 +63,6 @@ const SITE_PUBLICATIONS = [
     status: 'Extended abstract and poster',
     doi: '10.3997/2214-4609.202521145',
     url: 'https://doi.org/10.3997/2214-4609.202521145',
-    summary: 'A vertical-equilibrium model of three-phase CO₂–methane–brine flow for large-scale simulation of storage in depleted gas reservoirs.',
     bibtex: `@inproceedings{telvari2025three,
   title={Three-Phase VE Simulation of CO2--Methane--Brine Flow in Reservoirs},
   author={Telvari, Sa'eed and Ramachandran, Harish and Wang, Gang and Doster, Florian},
@@ -83,7 +80,6 @@ const SITE_PUBLICATIONS = [
     status: 'Journal article',
     doi: '10.1016/j.advwatres.2023.104442',
     url: 'https://doi.org/10.1016/j.advwatres.2023.104442',
-    summary: '3D convolutional networks predict relative permeability and capillary pressure curves from micro-CT images of sandstone.',
     bibtex: `@article{telvari2023prediction,
   title={Prediction of two-phase flow properties for digital sandstones using 3D convolutional neural networks},
   author={Telvari, Sa'eed and Sayyafzadeh, Mohammad and Siavashi, Javad and Sharifi, Mohammad},
@@ -98,31 +94,22 @@ const SITE_PUBLICATIONS = [
 ];
 
 const SITE_ACTIVITY = [
-  { month: '2026-11', date: 'Nov 2026', title: 'Joint third place, SPE GeoHackathon 2026',
-    body: 'As the solo team Single Core, built an LLM agent on the open-source GEMINI geothermal suite. It designs a deep-geothermal plant that heats and cools a district, and a physics gate checks every number.' },
-  { month: '2026-09', date: 'Sep 2026', title: 'Talk and session co-chair, InterPore UK',
-    body: 'Presented “A Compositional Vertical Equilibrium Model for CO₂ Storage in Depleted Gas Reservoirs” at the 9th InterPore UK Chapter Conference in Edinburgh, and co-chaired the Multiphase Phenomena session.' },
-  { month: '2026-09', date: 'Sep 2026', title: 'Approved as MSc demonstrator',
-    body: 'Formation Evaluation labs and Production Technology tutorials for MSc Petroleum Engineering at Heriot-Watt, from November 2026.' },
-  { month: '2026-08', date: 'Aug 2026', title: 'Field-scale case study',
-    body: 'Built vertical-equilibrium models of depleted gas fields for a European CO₂ storage project.' },
-  { month: '2026-06', date: 'Jun 2026', title: 'Team runner-up, EAGE “The Energy–AI Nexus” Hackathon',
-    body: 'Built a Python AI agent that manages an energy grid under growing AI demand, with a team at EAGE Annual 2026 in Aberdeen.' },
-  { month: '2026-05', date: 'May 2026', title: 'Talk at InterPore2026; preprint online',
-    body: 'Presented “Vertical-Equilibrium Modelling of CO₂ Migration in Depleted Reservoirs” at InterPore2026 in Nantes, and posted the VE model paper as a preprint on EarthArXiv.' },
-  { month: '2026-03', date: 'Mar 2026', title: 'Led an MRST rapid-prototyping session',
-    body: 'Guided Heriot-Watt PhD students and postdocs through building a single-phase flow simulator from scratch in MRST, in the SET-IT MATLAB/MRST workshop series.' },
-  { month: '2026-02', date: 'Feb 2026', title: 'Seminar talk and SPE bursary',
-    body: 'Spoke at the IGE GeoEnergy Seminar Series at Heriot-Watt, and was runner-up for the SPE Aberdeen Section Student Bursary (£1,000 awarded).' },
-  { month: '2025-10', date: 'Oct 2025', title: 'Poster at EAGE GET 2025',
-    body: 'Presented “Three-Phase VE Simulation of CO₂–Methane–Brine Flow in Reservoirs” at the Sixth EAGE Global Energy Transition Conference in Rotterdam.' },
+  { month: '2026-11', date: 'Nov 2026', title: 'Joint third place, SPE GeoHackathon 2026' },
+  { month: '2026-09', date: 'Sep 2026', title: 'Talk and session co-chair, InterPore UK' },
+  { month: '2026-09', date: 'Sep 2026', title: 'Approved as MSc demonstrator' },
+  { month: '2026-08', date: 'Aug 2026', title: 'Field-scale case study' },
+  { month: '2026-06', date: 'Jun 2026', title: 'Team runner-up, EAGE “The Energy–AI Nexus” Hackathon' },
+  { month: '2026-05', date: 'May 2026', title: 'Talk at InterPore2026; preprint online' },
+  { month: '2026-03', date: 'Mar 2026', title: 'Led an MRST rapid-prototyping session' },
+  { month: '2026-02', date: 'Feb 2026', title: 'Seminar talk and SPE bursary' },
+  { month: '2025-10', date: 'Oct 2025', title: 'Poster at EAGE GET 2025' },
 ];
 
 const SITE_PROJECTS = [
   {
     id: 'simulator',
     title: 'VE simulator',
-    body: 'A vertical-equilibrium simulator of CO₂ plume migration, structural, residual and dissolution trapping, fault leakage and pressure build-up in a saline aquifer, in SI units with a visible mass balance and an uncertainty study. It runs in the browser. It is a teaching model of a saline aquifer. The depleted-gas model is in the 2026 preprint.',
+    body: 'CO₂ plumes, trapping and fault leakage, live in the browser. A teaching model of a saline aquifer.',
     links: [
       { label: 'Open the VE simulator', href: './simulator.html' },
       { label: 'Read the method', href: './simulator.html#method' },
@@ -132,12 +119,12 @@ const SITE_PROJECTS = [
   },
   {
     id: 'geohackathon',
-    title: 'GeoHackathon 2026: an AI agent for geothermal design',
-    meta: 'Joint third place',
-    body: 'An LLM agent on top of GEMINI, the open-source geothermal suite of TNO, designs a deep-geothermal plant that heats and cools a district on every day of the year. A deterministic simulator supplies every number, and a physics gate checks every run. The submitted plant: 2 doublets at 3.2 km, €36.35/MWh and 84 % less CO₂ than gas.',
+    title: 'AI agent for geothermal design',
+    meta: 'Joint third, GeoHackathon 2026',
+    body: 'An LLM agent designs a deep-geothermal plant that heats and cools a district. A physics gate checks every run.',
     links: [
       { label: 'See the showcase', href: './geohackathon.html' },
-      { label: 'Read the GEMINI pull request', href: 'https://github.com/GEMINI-Digital-Twin/gemini-geothermal-suite-open/pull/68' },
+      { label: 'Pull request', href: 'https://github.com/GEMINI-Digital-Twin/gemini-geothermal-suite-open/pull/68' },
     ],
     image: { src: './assets/project-geohackathon.webp', width: 640, height: 360,
       alt: 'The submitted geothermal plant in section: two doublets from a district down to a reservoir at 3.2 km.' },
@@ -145,7 +132,7 @@ const SITE_PROJECTS = [
   {
     id: 'fault-detection',
     title: '3D fault detection for MRST',
-    body: 'Extended a 2D tool to 3D. It finds fault faces with signed distance fields on Cartesian and unstructured grids, and members of the MuPhi group use it.',
+    body: 'Finds fault faces on Cartesian and unstructured grids.',
   },
 ];
 

@@ -139,12 +139,13 @@ const heroWeatherWords = weather => {
   return { clear: 'clear sky', partly: 'partly cloudy', overcast: 'overcast', fog: 'fog', gale: 'gale' }[weather.state] || '';
 };
 const heroWeatherNote = weather => {
-  if (weather.live === false) return { text: 'Typical North Sea weather. Live weather is not available.', credit: false };
+  if (weather.live === false) return { text: 'Typical North Sea weather. Live weather is not available.', short: 'Typical North Sea weather.', credit: false };
   const parts = [`${Math.round(weather.windMs)} m/s wind`];
   if (weather.waves !== null && weather.waves !== undefined) parts.push(`${weather.waves.toFixed(1)} m waves`);
   parts.push(heroWeatherWords(weather));
   if (weather.temperature !== null && weather.temperature !== undefined) parts.push(`${Math.round(weather.temperature)} °C`);
-  return { text: `North Sea now${weather.sky ? ` (${weather.sky.word})` : ''}, ${HERO_WEATHER_PLACE.lat}° N ${HERO_WEATHER_PLACE.lon}° E: ${parts.join(', ')}.`, credit: true };
+  return { text: `North Sea now${weather.sky ? ` (${weather.sky.word})` : ''}, ${HERO_WEATHER_PLACE.lat}° N ${HERO_WEATHER_PLACE.lon}° E: ${parts.join(', ')}.`,
+    short: `North Sea now: ${parts.filter(part => !/waves$/.test(part)).join(', ')}.`, credit: true };
 };
 
 // The time in seconds of one pass of the clouds. A strong wind moves them faster.

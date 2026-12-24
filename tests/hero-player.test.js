@@ -76,7 +76,7 @@ test('the end state reads "complete" and shows the simulator link only at the en
   assert.match(source, /\{done && <div className="hero-player__end"><a className="hero-player__cta" href="\.\/simulator\.html">Run your own case in the VE simulator →<\/a><\/div>\}/);
   assert.doesNotMatch(css, /\.hero-player__end \{[^}]*min-height/);
   assert.match(css, /\.hero-player__cta \{[^}]*color: var\(--hero-accent\)/);
-  assert.match(source, /Teaching model: a schematic saline aquifer, 10 km wide, vertical exaggeration ×\{exaggeration\}\. The depleted-gas model is in the 2026 preprint\./);
+  assert.match(source, /title=\{`A schematic saline aquifer, 10 km wide, vertical exaggeration ×\$\{exaggeration\}\. The depleted-gas model is in the 2026 preprint\.`\}>Teaching model of a saline aquifer\.<\/p>/);
 });
 
 const barPerHead = 1.77;
