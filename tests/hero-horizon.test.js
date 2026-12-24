@@ -92,7 +92,7 @@ test('the shader and the SVG fallback read the sea light', () => {
   assert.match(sea, /uniform float uLight/);
   assert.match(sea, /\* \(0\.7 \+ 0\.3 \* wind\) \* uLight/);
   assert.match(sea, /band \* \(1\.0 - 0\.6 \* v\) \* uLight/);
-  assert.match(sea, /'uLight', 'uPeriod', 'uSwell', 'uBreaks', 'uSide', 'uFar', 'uSea', 'uNear', 'uRipple', 'uPath', 'uHaze', 'uDay'\]/);
+  assert.match(sea, /'uLight', 'uWave', 'uCrest', 'uSwell', 'uBreaks', 'uSide', 'uFar', 'uSea', 'uNear', 'uRipple', 'uPath', 'uHaze', 'uDay'\]/);
   assert.match(sea, /light: heroSeaLight\(now\)/);
   assert.match(sea, /gl\.uniform1f\(uniforms\.uLight/);
   assert.match(sea, /const light = heroSeaLight\(weather\)/);

@@ -1,5 +1,5 @@
 // HeroWaterLife.js - the animals and the inspection vehicle in the water band of the hero.
-// The live canvas (HeroWaterLive.jsx) calls these functions at each frame. They hold no state and no loop.
+// The live canvas (HeroWaterLive.jsx) calls these functions at each frame. They hold no loop. The only state is the lead of the ROV by a visitor (heroLifeSteer).
 // The animals live in the North Sea: harbour porpoises, cod and herring. The vehicle is an ROV that looks at the jacket.
 // All sizes are larger than true, so that a visitor can see them. The layer draws no text.
 
@@ -36,6 +36,44 @@ const heroLifeRov = (t, wellX, scale, size) => {
   const z = 40 + 15 * Math.sin(2 * Math.PI * t / 53 - 0.4);
   const leg = wellX + (HERO_LIFE_LEG[0] + (HERO_LIFE_LEG[1] - HERO_LIFE_LEG[0]) * z / 76 - 48) * scale;
   return { x: leg - (62 + 16 * Math.sin(2 * Math.PI * t / 37)) * size, z, leg, tilt: 0.16 * Math.sin(2 * Math.PI * t / 23) };
+};
+
+// The part of the water that the tether of the ROV allows, in px.
+const heroLifeReach = (wellX, width, height, size) => ({
+  left: Math.max(16, wellX - 330 * size), right: Math.min(width - 16, wellX + 250 * size), top: 24 * size, bottom: height - 13 * size,
+});
+
+// The state of a ROV that a visitor leads. dx, dy: px away from its own work. vx, vy: px/s. face: 1 right, -1 left.
+// aim: the angle of the light, down is positive.
+const heroLifeSteerNew = () => ({ dx: 0, dy: 0, vx: 0, vy: 0, face: 1, aim: 0, lead: 0 });
+
+// One step of dt seconds. The ROV has mass and thrusters: it speeds up slowly, stops softly and has a top speed.
+// Without a pointer it goes back to its work, more slowly.
+const heroLifeSteer = (s, home, pointer, dt, reach) => {
+  const clamp = (value, low, high) => Math.min(high, Math.max(low, value));
+  const toX = pointer ? clamp(pointer.x, reach.left, reach.right) - home.x : 0, toY = pointer ? clamp(pointer.y, reach.top, reach.bottom) - home.y : 0;
+  const pull = pointer ? 3 : 1.3, top = pointer ? 210 : 90, steps = Math.max(1, Math.ceil(dt / 0.02));
+  for (let i = 0; i < steps; i++) {
+    const h = dt / steps;
+    s.vx += (pull * pull * (toX - s.dx) - 2 * pull * s.vx) * h;
+    s.vy += (pull * pull * (toY - s.dy) - 2 * pull * s.vy) * h;
+    const speed = Math.hypot(s.vx, s.vy);
+    if (speed > top) { s.vx *= top / speed; s.vy *= top / speed; }
+    s.dx += s.vx * h; s.dy += s.vy * h;
+  }
+  const awayX = toX - s.dx, far = Math.abs(awayX) > 14;
+  // It turns when the pointer is clearly on the other side. Back at work it looks at the jacket again.
+  s.turn = pointer ? (far ? Math.sign(awayX) : s.turn || 1) : Math.abs(s.dx) > 30 && far ? Math.sign(awayX) : 1;
+  s.face += (s.turn - s.face) * Math.min(1, 7 * dt);
+  s.aim += ((pointer ? clamp(Math.atan2(toY - s.dy, Math.abs(awayX) + 30), -0.6, 0.6) : 0) - s.aim) * Math.min(1, 5 * dt);
+  s.lead += ((pointer ? 1 : 0) - s.lead) * Math.min(1, 3 * dt);
+  return s;
+};
+
+// The ROV of this frame in px: its own work plus the lead of the visitor.
+const heroLifeRovNow = (t, wellX, scale, size, mpx, steer) => {
+  const rov = heroLifeRov(t, wellX, scale, size), s = steer || heroLifeSteerNew();
+  return { x: rov.x + s.dx, y: rov.z * mpx + s.dy, tilt: rov.tilt * (1 - s.lead) + s.aim, face: s.face, vx: s.vx, vy: s.vy };
 };
 
 // How far a point at the distance (dx, dy) moves away from a porpoise. It is 0 beyond the reach.
@@ -138,7 +176,7 @@ const heroLifePorpoises = (t, width, height, surfaceY) => {
 
 // Draw the animals and the ROV that swim under the surface. scene holds the numbers of this frame.
 const heroLifePaint = (ctx, scene) => {
-  const { t, width, height, mpx, size, wellX, scale, phone, porpoises, beam } = scene;
+  const { t, width, height, mpx, size, wellX, scale, phone, porpoises, beam, rov } = scene;
   ctx.lineCap = 'round';
 
   // The herring school. A flash of silver runs through the school when the fish turn together.
@@ -153,6 +191,8 @@ const heroLifePaint = (ctx, scene) => {
       const [px, py] = heroLifeFlee(x - p.x, y - p.y, 58 * size);
       x += px; y += py;
     }
+    const [awayX, awayY] = heroLifeFlee(x - rov.x, y - rov.y, 46 * size);
+    x += awayX; y += awayY;
     const flash = Math.max(0, Math.sin(t * 1.25 - f.ox * 7)) ** 6;
     strokes[flash > 0.7 ? 2 : flash > 0.12 ? 1 : 0].push(x, y, f.length * size);
   }
@@ -179,7 +219,7 @@ const heroLifePaint = (ctx, scene) => {
   }
 
   // The ROV. The tether goes up to the platform. The light falls on the jacket leg.
-  const rov = heroLifeRov(t, wellX, scale, size), y = rov.z * mpx;
+  const y = rov.y, face = Math.abs(rov.face) < 0.2 ? 0.2 * (rov.face < 0 ? -1 : 1) : rov.face, speed = Math.hypot(rov.vx, rov.vy);
   const top = wellX + (2 - 48) * scale;
   ctx.beginPath();
   ctx.moveTo(top, 0);
@@ -189,7 +229,21 @@ const heroLifePaint = (ctx, scene) => {
   ctx.stroke();
   ctx.save();
   ctx.translate(rov.x, y + 0.8 * Math.sin(t * 1.1));
-  ctx.scale(size, size);
+  ctx.scale(size * face, size);
+  // The nose goes down when the thrusters push forward.
+  ctx.rotate(Math.max(-0.2, Math.min(0.2, 0.0016 * rov.vx * Math.sign(face))));
+  if (speed > 25) {
+    // The wash of the thrusters.
+    ctx.globalAlpha = Math.min(0.6, (speed - 25) / 160);
+    ctx.fillStyle = '#d6e8f2';
+    ctx.beginPath();
+    for (let i = 0; i < 7; i++) {
+      const u = (i * 5.3 + t * 26) % 30, r = 0.5 + 0.035 * u;
+      ctx.moveTo(-11 - u + r, 1 + 3 * Math.sin(i * 2.3) - 0.12 * u); ctx.arc(-11 - u, 1 + 3 * Math.sin(i * 2.3) - 0.12 * u, r, 0, 2 * Math.PI);
+    }
+    ctx.fill();
+    ctx.globalAlpha = 1;
+  }
   ctx.save();
   ctx.translate(9, 1);
   ctx.rotate(rov.tilt);

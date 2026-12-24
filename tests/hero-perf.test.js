@@ -15,7 +15,7 @@ const seaApi = (extra = {}) => {
   const constants = sea.slice(sea.indexOf('const HERO_SEA_VERT'), sea.indexOf('const heroSeaRandom'));
   const gl = sea.slice(sea.indexOf('// Start the program.'), sea.indexOf('const HeroSea = ('));
   const context = { ...extra };
-  vm.runInNewContext(`${constants}\n${gl}\nthis.api = { heroSeaStart, heroSeaDriver, heroSeaWorkerSource, heroSeaCanUseWorker };`, context);
+  vm.runInNewContext(`${read('HeroWaves.js')}\n${constants}\n${gl}\nthis.api = { heroSeaStart, heroSeaDriver, heroSeaWorkerSource, heroSeaCanUseWorker };`, context);
   return context.api;
 };
 
@@ -36,7 +36,7 @@ const fakeGl = ({ parallel = true, done = () => true, log = [] } = {}) => {
     useProgram() {}, createBuffer: () => ({}), bindBuffer() {}, bufferData() {}, getAttribLocation: () => 0,
     enableVertexAttribArray() {}, vertexAttribPointer() {}, getUniformLocation: name => name,
     deleteBuffer() {}, deleteShader() {}, deleteProgram() {},
-    viewport: () => log.push('viewport'), uniform1f() {}, uniform2f() {}, uniform3fv() {}, drawArrays: () => log.push('draw'),
+    viewport: () => log.push('viewport'), uniform1f() {}, uniform2f() {}, uniform3fv() {}, uniform4fv() {}, drawArrays: () => log.push('draw'),
   };
   return gl;
 };

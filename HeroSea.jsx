@@ -24,13 +24,14 @@ const heroSeaLight = weather => {
 };
 
 // How the swell and the broken cloud look, from the weather.
-// period: s, the time between two crests. swell: 0.4..1.4, how strongly the swell shades the sea.
+// period: s, the time between two crests. swell: 0.14..1.5, how strongly the swell shades the sea.
 // breaks: 0..1, the moonlight through the gaps in the cloud (heroWeatherBreaks). It moves over the water.
 const heroSeaSwell = weather => {
   const waves = weather.waves >= 0 ? weather.waves : 1.2;
   return {
     period: weather.period > 0 ? weather.period : 6.25,
-    swell: Math.min(1.4, Math.max(0.4, 0.35 + 0.3 * waves)),
+    swell: Math.min(1.5, 0.14 + 0.42 * waves),
+    waveDir: weather.waveDir >= 0 ? weather.waveDir : null,
     breaks: weather.breaks >= 0 ? weather.breaks : 0,
     side: heroWeatherSide(weather.windDir),
   };
@@ -43,7 +44,7 @@ const HERO_SEA_FRAG = `
   precision highp float;
   uniform vec2 uRes; uniform float uTime; uniform float uMoonX; uniform float uScale;
   uniform float uWind; uniform float uMoon; uniform float uFog; uniform float uLight;
-  uniform float uPeriod; uniform float uSwell; uniform float uBreaks; uniform float uSide;
+  uniform vec4 uWave[10]; uniform vec2 uCrest; uniform float uSwell; uniform float uBreaks; uniform float uSide;
   uniform vec3 uFar; uniform vec3 uSea; uniform vec3 uNear; uniform vec3 uRipple; uniform vec3 uPath; uniform vec3 uHaze; uniform float uDay;
   const float CAM_H = 30.0, TAN_X = 0.58, TAN_BOTTOM = 0.064;
   float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -80,13 +81,21 @@ const HERO_SEA_FRAG = `
     // By day the sky and the sea are light, so the calm side covers the whole text column (about 620 px).
     float open = mix(smoothstep(0.05, 0.72, uv.x), smoothstep(560.0, 900.0, X - 0.06 * cssW), uDay);
     col *= mix(mix(mix(0.42, 0.8, v), mix(0.5, 0.9, smoothstep(0.62, 1.0, v)), uDay), 1.0, open);
-    // The swell: long crests that roll towards the viewer. Noise bends the crests and groups them into sets.
+    // The sea state: ten waves of the spectrum on the sea plane (HeroWaves.js). They add up to sets and calm spells.
+    // uWave: the wave number across and away, the phase now, the amplitude. Far waves closer than about 3 px merge into the tone.
     float D = pow(v, 0.556);
-    float bend = noise(vec2(px * 0.007, D * 3.0 - uTime * 0.05)) - 0.5;
-    float sets = noise(vec2(px * 0.004 + 7.0, D * 2.5 - uTime * 0.08));
-    float ph = 6.2832 * (5.0 * D - uTime / uPeriod) + 4.0 * bend;
-    float amp = uSwell * (0.3 + 0.7 * sets) * smoothstep(0.03, 0.38, v);
-    float s = sin(ph), face = cos(ph);
+    float step1 = t * t * TAN_BOTTOM * uScale / (CAM_H * uRes.y);   // metres of sea for one CSS pixel down
+    float bend = 2.2 * noise(vec2(px * 0.006, t * 0.004 - uTime * 0.03));   // real crests are never straight
+    float eta = 0.0, slope = 0.0;
+    for (int i = 0; i < 10; i++) {
+      vec4 q = uWave[i];
+      float th = q.x * px + q.y * t + q.z + bend;
+      float seen = q.w * (1.0 - smoothstep(0.9, 2.2, q.y * step1));
+      eta += seen * cos(th);
+      slope += seen * q.y * uCrest.x * sin(th);
+    }
+    float amp = uSwell * smoothstep(0.03, 0.38, v);
+    float s = clamp(eta * 0.62, -1.0, 1.0), face = clamp(slope * 0.7, -1.2, 1.2);
     float crest = pow(0.5 + 0.5 * s, 3.0);
     // The far side of a crest reflects the sky. The side that faces the viewer is dark.
     col += uFar * 0.255 * amp * max(face, 0.0) * uLight;
@@ -124,8 +133,8 @@ const HERO_SEA_FRAG = `
     col = mix(col, cc, clamp((c1 + c2) * ca, 0.0, 1.0));
     // Whitecaps: short broken strokes on the crests. They start at about 7 m/s and grow with the wind.
     float caps = smoothstep(6.0, 16.0, uWind);
-    float foam = noise(vec2(px * 0.03 + floor(ph / 6.2832) * 17.0, uTime * 0.35));
-    foam = smoothstep(0.72 - 0.4 * caps, 0.95 - 0.4 * caps, foam) * smoothstep(0.62, 0.95, 0.5 + 0.5 * s) * caps;
+    float foam = noise(vec2(px * 0.03, (t + uTime * uCrest.y) * 0.02));   // the foam moves with the crests
+    foam = smoothstep(0.68 - 0.42 * caps, 0.88 - 0.42 * caps, foam) * smoothstep(0.58, 0.88, 0.5 + 0.5 * s) * caps;
     foam *= arcs(r1 * 1.7, s1 * 1.6, 0.85, w * 1.35, 23.0);          // the same drawn arcs as the ripples, but white
     foam *= mix(0.3, 1.0, smoothstep(0.42, 0.6, uv.x));              // calm water behind the text
     col = mix(col, vec3(0.74, 0.82, 0.90), foam * min(1.0, amp) * 0.85 * mix(0.55, 1.0, uLight));
@@ -293,7 +302,7 @@ const heroSeaFinish = state => {
   gl.enableVertexAttribArray(position);
   gl.vertexAttribPointer(position, 2, gl.FLOAT, false, 0, 0);
   const uniforms = {};
-  ['uRes', 'uTime', 'uMoonX', 'uScale', 'uWind', 'uMoon', 'uFog', 'uLight', 'uPeriod', 'uSwell', 'uBreaks', 'uSide', 'uFar', 'uSea', 'uNear', 'uRipple', 'uPath', 'uHaze', 'uDay'].forEach(name => { uniforms[name] = gl.getUniformLocation(program, name); });
+  ['uRes', 'uTime', 'uMoonX', 'uScale', 'uWind', 'uMoon', 'uFog', 'uLight', 'uWave', 'uCrest', 'uSwell', 'uBreaks', 'uSide', 'uFar', 'uSea', 'uNear', 'uRipple', 'uPath', 'uHaze', 'uDay'].forEach(name => { uniforms[name] = gl.getUniformLocation(program, name); });
   return { gl, uniforms, free: state.free };
 };
 
@@ -303,7 +312,6 @@ const heroSeaApplyWeather = (gl, uniforms, weather) => {
   gl.uniform1f(uniforms.uMoon, weather.moon);
   gl.uniform1f(uniforms.uFog, weather.fog);
   gl.uniform1f(uniforms.uLight, weather.light === undefined ? 1 : weather.light);
-  gl.uniform1f(uniforms.uPeriod, weather.period > 0 ? weather.period : 6.25);
   gl.uniform1f(uniforms.uSwell, weather.swell >= 0 ? weather.swell : 0.7);
   gl.uniform1f(uniforms.uBreaks, weather.breaks >= 0 ? weather.breaks : 0);
   gl.uniform1f(uniforms.uSide, weather.side === -1 ? -1 : 1);
@@ -316,6 +324,21 @@ const heroSeaApplyWeather = (gl, uniforms, weather) => {
   gl.uniform3fv(uniforms.uPath, tones.path);
   gl.uniform3fv(uniforms.uHaze, tones.haze);
   gl.uniform1f(uniforms.uDay, tones.day || 0);
+};
+
+// The ten waves for the shader. The strip shows the waves 2.2 times larger than the perspective gives, and larger on a low strip.
+// They cross the view in the true direction but always come towards the viewer, so the drawing stays easy to read.
+const heroSeaWaves = (period, waveDir, side, stripHeight) => {
+  const from = (typeof waveDir === 'number' ? waveDir : side * 35) * Math.PI / 180;
+  const heading = Math.atan2(Math.sin(from), Math.max(0.6, Math.abs(Math.cos(from))));
+  const zoom = 2.2 * Math.min(2, Math.max(0.8, 102 / stripHeight));
+  const waves = heroWaveSpectrum(4, period, 10, 2.6, 5).map(({ a, w, k, phase, turn }) => {
+    const angle = Math.max(-1.15, Math.min(1.15, heading + turn));
+    return { a, w, phase, x: -Math.sin(angle) * k / zoom, z: Math.cos(angle) * k / zoom };
+  });
+  const main = waves.reduce((best, wave) => (wave.a > best.a ? wave : best));
+  const steep = Math.sqrt(waves.reduce((sum, wave) => sum + Math.pow(wave.a * wave.z, 2) / 2, 0));
+  return { waves, crest: [1 / steep, main.w / main.z], data: new Float32Array(40) };
 };
 
 // The centre of the moon or of the sun, in CSS pixels from the left edge of the strip.
@@ -376,9 +399,9 @@ const heroSeaDriver = (program, canvas) => {
   const raf = typeof requestAnimationFrame === 'function' ? requestAnimationFrame : fn => setTimeout(() => fn(performance.now()), 16);
   const caf = typeof cancelAnimationFrame === 'function' ? cancelAnimationFrame : clearTimeout;
   const { gl, uniforms } = program;
-  const params = { width: 1, height: 1, scale: 1, moonX: 0.955, wind: 6, moon: 1, fog: 0, light: 1, period: 6.25, swell: 0.7, breaks: 0, side: 1 };
+  const params = { width: 1, height: 1, scale: 1, moonX: 0.955, wind: 6, moon: 1, fog: 0, light: 1, period: 6.25, swell: 0.7, breaks: 0, side: 1, waveDir: null };
   const start = performance.now();
-  let frame = 0, last = 0;
+  let frame = 0, last = 0, sea = null, key = '', moving = false;
   const draw = now => {
     const width = Math.max(1, params.width), height = Math.max(1, params.height);
     if (canvas.width !== width || canvas.height !== height) {
@@ -391,6 +414,16 @@ const heroSeaDriver = (program, canvas) => {
     gl.uniform1f(uniforms.uTime, (now - start) / 1000 + 20);
     gl.uniform1f(uniforms.uMoonX, params.moonX);
     heroSeaApplyWeather(gl, uniforms, params);
+    const nextKey = [params.period, params.waveDir, params.side, height, params.scale].join();
+    if (nextKey !== key) {
+      key = nextKey;
+      sea = heroSeaWaves(params.period, params.waveDir, params.side, height / params.scale);
+    }
+    const time = (now - start) / 1000 + 20;
+    sea.waves.forEach((wave, i) => sea.data.set([wave.x, wave.z, (wave.phase + wave.w * time) % (2 * Math.PI), wave.a], 4 * i));
+    gl.uniform4fv(uniforms.uWave, sea.data);
+    gl.uniform2f(uniforms.uCrest, sea.crest[0], sea.crest[1]);
+    gl.uniform1f(uniforms.uSwell, Math.min(1.6, params.swell * (moving ? heroWaveMood(Date.now() / 1000) : 1)));
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   };
   const loop = now => {
@@ -409,6 +442,7 @@ const heroSeaDriver = (program, canvas) => {
       if (redraw && !frame) draw(performance.now());
     },
     run: on => {
+      moving = moving || on;
       if (on && !frame) frame = raf(loop);
       if (!on) {
         stop();
@@ -462,7 +496,8 @@ const heroSeaWorkerSource = () => [
   `const HERO_SEA_FRAG = ${JSON.stringify(HERO_SEA_FRAG)};`,
   `const HERO_SEA_FRAME_MS = ${HERO_SEA_FRAME_MS};`,
   ...[['heroSeaBegin', heroSeaBegin], ['heroSeaDone', heroSeaDone], ['heroSeaFinish', heroSeaFinish],
-    ['heroSeaApplyWeather', heroSeaApplyWeather], ['heroSeaStart', heroSeaStart], ['heroSeaDriver', heroSeaDriver]]
+    ['heroSeaApplyWeather', heroSeaApplyWeather], ['heroWaveRandom', heroWaveRandom], ['heroWaveNumber', heroWaveNumber], ['heroWaveSpectrum', heroWaveSpectrum],
+    ['heroWaveMood', heroWaveMood], ['heroSeaWaves', heroSeaWaves], ['heroSeaStart', heroSeaStart], ['heroSeaDriver', heroSeaDriver]]
     .map(([name, fn]) => `const ${name} = ${fn.toString()};`),
   `(${heroSeaWorkerMain.toString()})();`,
 ].join('\n');

@@ -60,10 +60,10 @@ test('the default weather exists and reaches the uniforms', () => {
   assert.deepEqual({ ...context.weather }, { wind: 6, cloud: 0.35, fog: 0, moon: 1, rain: 0.5, waves: 1.2, period: 6.25, current: 0.6, currentDir: 214 });
   const sent = {};
   const gl = { uniform1f: (name, value) => { sent[name] = value; }, uniform3fv: (name, value) => { sent[name] = [...value]; } };
-  context.apply(gl, { uWind: 'wind', uMoon: 'moon', uFog: 'fog', uLight: 'light', uPeriod: 'period', uSwell: 'swell', uBreaks: 'breaks', uSide: 'side', uDay: 'day', uFar: 'far', uSea: 'sea', uNear: 'near', uRipple: 'ripple', uPath: 'path', uHaze: 'haze' }, context.weather);
+  context.apply(gl, { uWind: 'wind', uMoon: 'moon', uFog: 'fog', uLight: 'light', uSwell: 'swell', uBreaks: 'breaks', uSide: 'side', uDay: 'day', uFar: 'far', uSea: 'sea', uNear: 'near', uRipple: 'ripple', uPath: 'path', uHaze: 'haze' }, context.weather);
   // Without tones the sea has the night colours of the approved look.
   assert.deepEqual([sent.far, sent.sea, sent.near, sent.day], [[0.169, 0.259, 0.388], [0.071, 0.133, 0.231], [0.016, 0.039, 0.082], 0]);
   for (const name of ['far', 'sea', 'near', 'ripple', 'path', 'haze', 'day']) delete sent[name];
-  assert.deepEqual(sent, { wind: 6, moon: 1, fog: 0, light: 1, period: 6.25, swell: 0.7, breaks: 0, side: 1 });
+  assert.deepEqual(sent, { wind: 6, moon: 1, fog: 0, light: 1, swell: 0.7, breaks: 0, side: 1 });
   assert.match(sea, /HeroSea = \(\{ weather = HERO_WEATHER_DEFAULT \}\)/);
 });

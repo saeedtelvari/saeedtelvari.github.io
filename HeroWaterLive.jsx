@@ -7,7 +7,6 @@
 
 // ---- hero water helpers (pure; tests/hero-water-live.test.js evaluates this block)
 const HERO_WATER_DEPTH = 76;          // m. The real sea depth at the site (GEBCO 2020, 57.5 N 2.5 E).
-const HERO_WATER_GRAVITY = 9.81;      // m/s2
 const HERO_WATER_EXAG = 6;            // The orbits are drawn 6 times larger than the true size.
 const HERO_WATER_FRAME_MS = 30;       // The loop skips a frame that comes sooner than this (about 30 fps at 60 Hz).
 const HERO_WATER_MAX_SNOW = 160;      // The most specks of marine snow.
@@ -16,6 +15,8 @@ const HERO_WATER_LEG_TOPS = [8, 24, 88, 98]; // The jacket legs at the sea level
 const HERO_WATER_NIGHT = { near: 'rgb(5 11 22)', ripple: '134,166,204' }; // The near water of the sea strip above the wave line, and its strokes.
 const HERO_WATER_SNOW_ALPHA = [0.2, 0.28, 0.36, 0.44]; // Four alpha levels. The specks of one level draw in one batch.
 const HERO_WATER_WAVE_SCALE = [0.95, 0.58]; // px for 1 m of wave, on desktop and on phones.
+const HERO_WATER_LIFT = 1.5;          // The surface is drawn 1.5 times steeper than true, so that a normal sea is easy to see.
+const HERO_WATER_CREST = 20;          // px. The highest crest on desktop.
 const HERO_WATER_STILL_TIME = 2;      // s. The time of the still frame for reduced motion.
 const HERO_WATER_GALE_HEIGHT = 3.5;   // m. A haze of sediment shows from this wave height.
 
@@ -28,44 +29,48 @@ const heroLiveRandom = seed => () => {
   return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
 };
 
-// The wave of the sea for one period and one height. The pixel scale is the pixels for one metre of depth.
-// The wavelength is the deep-water value: L = g T^2 / (2 pi).
-const heroWaterWave = (period, height, pxPerM) => {
-  const length = HERO_WATER_GRAVITY * period * period / (2 * Math.PI);
-  return {
-    length,
-    k: 2 * Math.PI / length,
-    omega: 2 * Math.PI / period,
-    lambda: Math.max(14, length * pxPerM),
-    amplitude: Math.max(0.5, height / 2 * pxPerM),
-  };
-};
-
-// The radius of the orbit of a water particle at depth z (m). It falls with depth as exp(-k z).
-// The radius is drawn 6 times larger than the true size.
-const heroWaterOrbit = (height, pxPerM, k, z) => (height / 2) * pxPerM * HERO_WATER_EXAG * Math.exp(-k * z);
-
-// The drawn surface. Its length and its height are both 6 times the true size, the same scale as the orbits,
-// so the shape of the wave stays true. A second and a third shorter wave break the regular line.
-// The numbers are y in px, down from the mean level, and the slope.
+// The drawn sea surface, from the waves of the sea state (HeroWaves.js). Its length and its height are both 6 times
+// the true size, and the height has the lift on top. The numbers are y in px, down from the mean level.
 // side is 1 when the waves run to the right (east) and -1 when they run to the left.
-const heroWaterSurface = (wave, height, pxPerM, side = 1) => {
-  const a = Math.min(15, Math.max(0.8, height / 2 * pxPerM * HERO_WATER_EXAG));
-  const k = side * 2 * Math.PI / Math.max(90, wave.length * pxPerM * HERO_WATER_EXAG);
-  // Each part: amplitude, wave number, angular speed, phase. Deep water: the speed grows as the root of k.
-  const parts = [[0.72 * a, k, wave.omega, 0], [0.26 * a, 2.7 * k, wave.omega * Math.sqrt(2.7), 1.3], [0.12 * a, 6.3 * k, wave.omega * Math.sqrt(6.3), 4.1]];
+// mood is the slow factor on the height. The highest crests bend to a limit, so the water stays in its band.
+const heroWaterSurface = (height, period, pxPerM, side = 1) => {
+  const size = pxPerM * HERO_WATER_EXAG;
+  const waves = heroWaveSpectrum(Math.max(0.12, height), period, 22).map(({ a, w, k, phase }) => ({ a: a * size * HERO_WATER_LIFT, w, k: side * k / size, deep: k, phase }));
+  const rms = Math.max(0.12, height) / 4 * size * HERO_WATER_LIFT, limit = Math.min(3.2 * rms, HERO_WATER_CREST * pxPerM / HERO_WATER_WAVE_SCALE[0]);
+  const long = [...waves].sort((p, q) => q.a - p.a).slice(0, 6);
   return {
-    amplitude: a, k, parts,
-    y: (x, t) => parts[0][0] * Math.sin(parts[0][1] * x - parts[0][2] * t + parts[0][3])
-      + parts[1][0] * Math.sin(parts[1][1] * x - parts[1][2] * t + parts[1][3])
-      + parts[2][0] * Math.sin(parts[2][1] * x - parts[2][2] * t + parts[2][3]),
+    amplitude: limit, rms, waves, long,
+    // Water moves in circles, so crests are sharper than troughs. The first sum finds the water that is now at x.
+    y: (x, t, mood = 1) => {
+      let from = x, up = 0;
+      for (const { a, w, k, phase } of waves) from += 1.4 * mood * a * Math.sign(k) * Math.sin(k * x - w * t + phase);
+      for (const { a, w, k, phase } of waves) up += a * Math.cos(k * from - w * t + phase);
+      return -limit * Math.tanh(mood * up / limit);
+    },
   };
 };
 
-// The pose of the carrier on the main wave: heave in px and pitch in degrees. The hull is long, so it moves less than the water.
-const heroWaterHullPose = (surface, x, t) => {
-  const [b, k, w] = surface.parts[0], angle = k * x - w * t;
-  return { heave: 0.5 * b * Math.sin(angle), pitch: Math.max(-1.8, Math.min(1.8, 0.22 * b * k * Math.cos(angle) * 180 / Math.PI)) };
+// The place of a speck at depth z (m) relative to its rest: the sum of the orbits of the six largest waves.
+const heroWaterOrbit = (surface, x, z, t, mood = 1) => {
+  let dx = 0, dy = 0;
+  for (const { a, w, k, deep, phase } of surface.long) {
+    const r = mood * a * Math.exp(-deep * z), angle = k * x - w * t + phase;
+    dx -= Math.sign(k) * r * Math.sin(angle);
+    dy -= r * Math.cos(angle);
+  }
+  return [dx, dy];
+};
+
+// The pose of the carrier: heave in px and pitch in degrees. It is the straight line that fits the water along the hull
+// best, so short waves pass below the ship and only long waves lift it. half is half of the hull length in px.
+const heroWaterHullPose = (surface, x, t, half, mood = 1) => {
+  let heave = 0, slope = 0;
+  for (const { a, w, k, phase } of surface.waves) {
+    const q = Math.abs(k) * half, angle = k * x - w * t + phase;
+    heave -= a * Math.sin(q) / q * Math.cos(angle);
+    slope += 3 * a * Math.sign(k) * (Math.sin(q) - q * Math.cos(q)) / (q * q * half) * Math.sin(angle);
+  }
+  return { heave: 6 * Math.tanh(0.7 * mood * heave / 6), pitch: 1.8 * Math.tanh(0.7 * mood * slope * 180 / Math.PI / 1.8) };
 };
 
 const heroWaterSnowCount = width => Math.min(HERO_WATER_MAX_SNOW, Math.round(width / 9));
@@ -171,18 +176,20 @@ const heroWaterEngine = canvas => {
     haze.addColorStop(1, 'rgba(126,108,78,0.28)');
   };
 
-  const paint = (p, t, wellXPct) => {
+  let surface = null, key = '';
+  const paint = (p, t, wellXPct, mood = 1, steer = null) => {
     if (!ctx || !width) return;
     ctx.clearRect(0, 0, width, height);
     const mpx = height / HERO_WATER_DEPTH;
-    const wave = heroWaterWave(p.period, p.height, mpx);
     const sz = phone ? 0.62 : 1;
     // The band is taller than its waves need. The waves keep their own scale, so they stay calm in a tall band.
     const wavePx = Math.min(mpx, HERO_WATER_WAVE_SCALE[phone ? 1 : 0]);
-    const surface = heroWaterSurface(wave, p.height, wavePx, p.waveSide);
+    const nextKey = [p.height, p.period, wavePx, p.waveSide].join();
+    if (nextKey !== key) { key = nextKey; surface = heroWaterSurface(p.height, p.period, wavePx, p.waveSide); }
+    const yAt = x => surface.y(x, t, mood), high = 2 * surface.rms;
     const base = surface.amplitude + 0.6;
     const line = [];
-    for (let x = 0; x <= width + 6; x += 6) line.push(base + surface.y(x, t));
+    for (let x = 0; x <= width + 6; x += 6) line.push(base + yAt(x));
 
     // The light under the surface, and shafts that lean and fade as the waves above them pass.
     if (p.day > 0) {
@@ -194,7 +201,7 @@ const heroWaterEngine = canvas => {
     ctx.fillStyle = glow;
     ctx.fillRect(0, 0, width, 30 * mpx);
     for (let i = 0, step = phone ? 74 : 118; i * step < width + step; i++) {
-      const x = i * step + 26 * Math.sin(i * 2.4), bright = surface.y(x, t) / surface.amplitude;
+      const x = i * step + 26 * Math.sin(i * 2.4), bright = Math.max(-1, Math.min(1, yAt(x) / high));
       const right = 0.35 + 0.65 * Math.min(1, x / width);
       ctx.globalAlpha = Math.max(0, 0.18 + 0.5 * bright) * right * (0.35 + 0.65 * p.light);
       const lean = 16 * sz + 5 * bright, w = (5 + 3 * Math.sin(i * 1.7)) * sz;
@@ -220,11 +227,10 @@ const heroWaterEngine = canvas => {
         const s = snow[i];
         if (s.level !== level) continue;
         const z = (s.z + s.sink * t) % HERO_WATER_DEPTH;
-        const r = heroWaterOrbit(p.height, wavePx, wave.k, z);
         const x = (((s.x * width + drift * t) % width) + width) % width;
         // The specks under one crest move together, so the whole water column swings with the surface.
-        const angle = surface.k * x - wave.omega * t + 0.35 * Math.sin(s.phase);
-        const cx = x - p.waveSide * r * Math.cos(angle), cy = z * mpx + r * Math.sin(angle);
+        const [dx, dy] = heroWaterOrbit(surface, x, z, t, mood);
+        const cx = x + dx, cy = z * mpx + dy;
         ctx.moveTo(cx + s.radius, cy);
         ctx.arc(cx, cy, s.radius, 0, 2 * Math.PI);
       }
@@ -237,6 +243,7 @@ const heroWaterEngine = canvas => {
     const su = heroWaterSiteScale(width, phone);
     const lampX = HERO_LIVE_LAMPS.map(u => wellX + (u - 48) * su);
     const school = heroWaterSchool(t, wellX, phone);
+    const rov = heroLifeRovNow(t, wellX, su, sz, mpx, steer);
     const dir = school.dir;
     ctx.lineWidth = Math.max(0.6, 0.9 * sz);
     ctx.lineCap = 'round';
@@ -245,8 +252,10 @@ const heroWaterEngine = canvas => {
       ctx.beginPath();
       for (let i = 0; i < fish.length; i++) {
         const f = fish[i];
-        const x = school.x + f.ox * 64 * sz + 4 * sz * Math.sin(t * 1.3 * f.speed + f.phase);
-        const y = (school.z + f.oy * 11) * mpx + 1.6 * sz * Math.cos(t * 1.1 * f.speed + f.phase);
+        let x = school.x + f.ox * 64 * sz + 4 * sz * Math.sin(t * 1.3 * f.speed + f.phase);
+        let y = (school.z + f.oy * 11) * mpx + 1.6 * sz * Math.cos(t * 1.1 * f.speed + f.phase);
+        const [awayX, awayY] = heroLifeFlee(x - rov.x, y - rov.y, 34 * sz);
+        x += awayX; y += awayY;
         let lit = false;
         if (y < 28 * mpx) for (let j = 0; j < lampX.length; j++) if (Math.abs(lampX[j] - x) < 14 * sz) { lit = true; break; }
         if ((pass === 1) !== lit) continue;
@@ -259,9 +268,9 @@ const heroWaterEngine = canvas => {
     }
 
     // The porpoises, the herring, the cod and the ROV.
-    const surfaceY = x => base + surface.y(x, t);
+    const surfaceY = x => base + yAt(x);
     const porpoises = heroLifePorpoises(t, width, height, surfaceY);
-    heroLifePaint(ctx, { t, width, height, mpx, size: sz, wellX, scale: su, phone, porpoises, beam });
+    heroLifePaint(ctx, { t, width, height, mpx, size: sz, wellX, scale: su, phone, porpoises, beam, rov });
 
     // The sea surface on the top edge. The strip above the line takes the colour of the near water.
     const trace = offset => { for (let i = 0; i < line.length; i++) if (i) ctx.lineTo(i * 6, line[i] + offset); else ctx.moveTo(0, line[0] + offset); };
@@ -293,7 +302,7 @@ const heroWaterEngine = canvas => {
     ctx.strokeStyle = 'rgba(226,238,250,0.2)';
     ctx.lineWidth = 1.4;
     for (let step = 0; step < 4; step++) {
-      const limit = base - (0.1 + 0.2 * step) * surface.amplitude;
+      const limit = base - (0.1 + 0.2 * step) * high;
       let open = false;
       ctx.beginPath();
       for (let i = 0; i < line.length; i++) {
@@ -308,8 +317,8 @@ const heroWaterEngine = canvas => {
     ctx.strokeStyle = '#dbe7f2';
     ctx.lineWidth = 1.2;
     for (const u of HERO_WATER_LEG_TOPS) {
-      const x = wellX + (u - 48) * su, y = base + surface.y(x, t);
-      const wash = 0.5 - 0.5 * surface.y(x - 10 * p.waveSide, t) / surface.amplitude;
+      const x = wellX + (u - 48) * su, y = base + yAt(x);
+      const wash = 0.5 - 0.5 * Math.max(-1, Math.min(1, yAt(x - 10 * p.waveSide) / high));
       ctx.globalAlpha = 0.25 + 0.55 * wash;
       const reach = (4 + 7 * wash) * sz;
       ctx.beginPath();
@@ -322,7 +331,15 @@ const heroWaterEngine = canvas => {
     return surface;
   };
 
-  return { resize, paint };
+  // Move the ROV towards the pointer, or back to its work when pointer is null.
+  const steerRov = (steer, pointer, t, dt, wellXPct) => {
+    if (!width) return;
+    const sz = phone ? 0.62 : 1, mpx = height / HERO_WATER_DEPTH, wellX = wellXPct / 100 * width;
+    const home = heroLifeRovNow(t, wellX, heroWaterSiteScale(width, phone), sz, mpx, null);
+    heroLifeSteer(steer, home, pointer, dt, heroLifeReach(wellX, width, height, sz));
+  };
+
+  return { resize, paint, steerRov };
 };
 
 // One canvas in the water band. It has its own loop at 30 fps at most.
@@ -337,6 +354,9 @@ const HeroWaterLive = ({ weather, wellXPct, visible, hidden }) => {
   const params = useMemo(() => heroWaterParams(weather, month),
     [weather.waves, weather.period, weather.windMs, weather.wind, weather.current, weather.currentDir, weather.moon, weather.waveDir, weather.sky, month]);
   const running = !reduced && heroShouldTick({ playing: true, visible, hidden });
+  const pointerRef = useRef(null);
+  const steerRef = useRef(null);
+  if (!steerRef.current) steerRef.current = heroLifeSteerNew();
   const live = useRef(null);
   live.current = { params, wellXPct };
 
@@ -367,14 +387,17 @@ const HeroWaterLive = ({ weather, wellXPct, visible, hidden }) => {
       last = now;
       timeRef.current += dt;
       if (!engineRef.current) return;
-      const surface = engineRef.current.paint(live.current.params, timeRef.current, live.current.wellXPct);
+      if (pointerRef.current && now > pointerRef.current.until) pointerRef.current = null;
+      engineRef.current.steerRov(steerRef.current, pointerRef.current, timeRef.current, dt, live.current.wellXPct);
+      const mood = heroWaveMood(Date.now() / 1000);
+      const surface = engineRef.current.paint(live.current.params, timeRef.current, live.current.wellXPct, mood, steerRef.current);
       // The carrier rides the same wave. The attribute is on the SVG group, so React does not render.
       if (!hull) hull = document.querySelector('.hero-ship__hull');
       if (!hull || !surface) return;
       // The hose hangs and sways also while no carrier is there.
       if (!hull.getClientRects().length) { heroTransferPaint({ heave: 0, pitch: 0, t: timeRef.current }); return; }
       const width = canvasRef.current.clientWidth, scale = heroWaterSiteScale(width, width <= 600);
-      const pose = heroWaterHullPose(surface, live.current.wellXPct / 100 * width + (270 - 48) * scale, timeRef.current);
+      const pose = heroWaterHullPose(surface, live.current.wellXPct / 100 * width + (270 - 48) * scale, timeRef.current, 126 * scale, mood);
       hull.setAttribute('transform', `translate(0 ${(pose.heave / scale).toFixed(2)}) rotate(${pose.pitch.toFixed(3)} 270 152)`);
       heroTransferPaint({ heave: pose.heave / scale, pitch: pose.pitch, t: timeRef.current });
     };
@@ -382,9 +405,34 @@ const HeroWaterLive = ({ weather, wellXPct, visible, hidden }) => {
     return () => cancelAnimationFrame(frameId);
   }, [running]);
 
+  // The visitor can lead the ROV: it swims to the mouse in the water near the platform. On a touch screen it swims to a tap.
+  // The canvas takes no pointer events, so scroll, links and buttons work as before.
+  useEffect(() => {
+    const scene = canvasRef.current.closest('.hero-scene');
+    if (!running || !scene) return undefined;
+    const lead = event => {
+      const touch = event.pointerType === 'touch';
+      if (touch !== (event.type === 'pointerdown')) return;
+      const box = canvasRef.current.getBoundingClientRect(), x = event.clientX - box.left, y = event.clientY - box.top;
+      const reach = heroLifeReach(live.current.wellXPct / 100 * box.width, box.width, box.height, box.width <= 600 ? 0.62 : 1);
+      const inside = y > 0 && y < box.height && x > reach.left - 40 && x < reach.right + 40 && !event.target.closest('a, button, input');
+      pointerRef.current = inside ? { x, y, until: performance.now() + (touch ? 4000 : 20000) } : null;
+    };
+    const leave = event => { if (!event || event.pointerType !== 'touch') pointerRef.current = null; };
+    scene.addEventListener('pointermove', lead);
+    scene.addEventListener('pointerdown', lead);
+    scene.addEventListener('pointerleave', leave);
+    return () => {
+      scene.removeEventListener('pointermove', lead);
+      scene.removeEventListener('pointerdown', lead);
+      scene.removeEventListener('pointerleave', leave);
+      leave();
+    };
+  }, [running]);
+
   // A pause, reduced motion or a new weather: draw one frame at the current time.
   useEffect(() => {
-    if (!running && engineRef.current) engineRef.current.paint(params, timeRef.current, wellXPct);
+    if (!running && engineRef.current) engineRef.current.paint(params, timeRef.current, wellXPct, 1, steerRef.current);
   }, [params, running, wellXPct]);
 
   return <canvas ref={canvasRef} className="hero-water__live" aria-hidden="true" />;

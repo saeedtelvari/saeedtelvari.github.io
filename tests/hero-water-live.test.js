@@ -9,53 +9,66 @@ const source = read('HeroWaterLive.jsx');
 const build = read('build.js');
 const css = read('colors_and_type.css');
 const block = source.slice(source.indexOf('// ---- hero water helpers'), source.indexOf('// ---- end hero water helpers'));
-const H = new Function(`${block}
-return { HERO_WATER_FRAME_MS, HERO_WATER_MAX_SNOW, HERO_LIVE_LAMPS, heroLiveRandom, heroWaterWave, heroWaterOrbit, heroWaterSnowCount,
+const H = new Function(`${read('HeroWaves.js')}
+${block}
+return { HERO_WATER_FRAME_MS, HERO_WATER_MAX_SNOW, HERO_LIVE_LAMPS, heroLiveRandom, heroWaveNumber, heroWaveSpectrum, heroWaveMood, heroWaterOrbit, heroWaterSnowCount,
   heroWaterSnow, heroWaterDrift, heroWaterIsSummer, heroWaterSiteScale, heroWaterFish, heroWaterSchool, heroWaterSurface, heroWaterHullPose };`)();
 const near = (a, b, tolerance, msg) => assert.ok(Math.abs(a - b) <= tolerance, `${msg}: ${a} vs ${b}`);
 
-test('the wavelength is the deep-water value g T^2 / 2 pi', () => {
-  const wave = H.heroWaterWave(6.25, 1.88, 1);
-  near(wave.length, 9.81 * 6.25 * 6.25 / (2 * Math.PI), 1e-9, 'length');
-  near(wave.length, 61, 0.1, 'about 61 m at 6.25 s');
-  near(wave.k, 2 * Math.PI / wave.length, 1e-12, 'k');
-  near(wave.omega, 2 * Math.PI / 6.25, 1e-12, 'omega');
-  assert.equal(H.heroWaterWave(1, 0.1, 0.1).lambda, 14, 'the wavelength on the screen is at least 14 px');
-  assert.equal(H.heroWaterWave(6, 0.2, 0.9).amplitude, 0.5 > 0.1 * 0.9 ? 0.5 : 0, 'the amplitude is at least 0.5 px');
+const surfaceOf = (height, period, side = 1) => H.heroWaterSurface(height, period, 0.95, side);
+const rmsOf = values => Math.sqrt(values.reduce((sum, v) => sum + v * v, 0) / values.length);
+
+test('the wave number follows the dispersion relation in 76 m of water', () => {
+  for (const w of [0.4, 0.8, 1.6]) { const k = H.heroWaveNumber(w); near(9.81 * k * Math.tanh(76 * k), w * w, 1e-3, 'w^2 = g k tanh(k d)'); }
 });
 
-test('the orbit radius is 6 times the true size at the surface and falls with exp(-k z)', () => {
-  const pxPerM = 72 / 76, wave = H.heroWaterWave(6.25, 1.88, pxPerM);
-  near(H.heroWaterOrbit(1.88, pxPerM, wave.k, 0), 1.88 / 2 * pxPerM * 6, 1e-9, 'surface radius');
-  const r10 = H.heroWaterOrbit(1.88, pxPerM, wave.k, 10), r20 = H.heroWaterOrbit(1.88, pxPerM, wave.k, 20);
-  near(r20 / r10, Math.exp(-wave.k * 10), 1e-9, 'decay with depth');
-  assert.ok(r10 < H.heroWaterOrbit(1.88, pxPerM, wave.k, 0) && r20 < r10, 'the radius falls with depth');
+test('the waves of the spectrum have the live wave height, and the peak is near 1.2 times the mean period', () => {
+  const waves = H.heroWaveSpectrum(1.8, 6, 22);
+  assert.equal(waves.length, 22);
+  near(4 * Math.sqrt(waves.reduce((sum, { a }) => sum + a * a / 2, 0)), 1.8, 1e-9, 'significant height');
+  const main = waves.reduce((best, wave) => (wave.a > best.a ? wave : best));
+  near(2 * Math.PI / main.w, 7.2, 1.2, 'peak period');
+  assert.deepEqual(waves, H.heroWaveSpectrum(1.8, 6, 22), 'the same sea at each visit');
 });
 
-test('the drawn surface has the same 6 times scale as the orbits, and stays in the band', () => {
-  const pxPerM = 72 / 76, wave = H.heroWaterWave(6.25, 1.8, pxPerM), surface = H.heroWaterSurface(wave, 1.8, pxPerM);
-  near(surface.amplitude, 0.9 * pxPerM * 6, 1e-9, 'height');
-  near(2 * Math.PI / surface.k, wave.length * pxPerM * 6, 1e-9, 'length');
-  const gale = H.heroWaterSurface(H.heroWaterWave(12, 9, pxPerM), 9, pxPerM);
-  assert.equal(gale.amplitude, 15, 'a cap, so the trough of a storm stays above the seabed');
-  for (let x = 0; x < 1440; x += 7) assert.ok(Math.abs(gale.y(x, 3)) <= 1.1 * gale.amplitude + 1e-9);
+test('the waves come in sets: some minutes have much higher waves than others', () => {
+  const s = surfaceOf(1.4, 6), sets = [];
+  for (let t = 0; t < 600; t += 20) sets.push(rmsOf(Array.from({ length: 80 }, (_, i) => s.y(700, t + i / 4))));
+  assert.ok(Math.max(...sets) > 1.6 * Math.min(...sets), `${Math.min(...sets)} to ${Math.max(...sets)}`);
+});
+
+test('the slow change of the sea stays between a calm and a rough spell around the live height', () => {
+  const list = Array.from({ length: 20000 }, (_, i) => H.heroWaveMood(i));
+  assert.ok(Math.min(...list) > 0.6 && Math.min(...list) < 0.7 && Math.max(...list) > 1.45 && Math.max(...list) < 1.65);
+  near(list.reduce((sum, v) => sum + v, 0) / list.length, 1, 0.06, 'mean');
+});
+
+test('the surface stays in its band, also in a storm, and a higher sea has higher waves', () => {
+  for (const [height, period] of [[0.2, 4], [1.4, 6], [4.6, 9.5], [9, 12]]) {
+    const s = surfaceOf(height, period);
+    assert.ok(s.amplitude <= 20);
+    for (let x = 0; x < 1440; x += 7) assert.ok(Math.abs(s.y(x, 3, 1.6)) <= s.amplitude);
+  }
+  assert.ok(surfaceOf(4.6, 9.5).rms > 2 * surfaceOf(1.4, 6).rms);
 });
 
 test('the waves run to the right for side 1 (an east wind) and to the left for side -1 (a west wind)', () => {
-  const wave = H.heroWaterWave(6.25, 1.8, 0.95);
-  for (const side of [1, -1]) {
-    const s = H.heroWaterSurface(wave, 1.8, 0.95, side), speed = wave.omega / s.k;
-    assert.equal(Math.sign(speed), side);
-    near(Math.abs(s.k), H.heroWaterSurface(wave, 1.8, 0.95).k, 1e-12, 'the same length');
-  }
+  for (const side of [1, -1]) assert.ok(surfaceOf(1.8, 6, side).waves.every(({ w, k }) => Math.sign(w / k) === side));
+});
+
+test('the orbit of the water falls with depth', () => {
+  const s = surfaceOf(1.8, 6), size = z => rmsOf(Array.from({ length: 200 }, (_, i) => Math.hypot(...H.heroWaterOrbit(s, 300, z, i / 3))));
+  assert.ok(size(0) > size(10) && size(10) > size(30) && size(70) < 0.1 * size(0));
 });
 
 test('the carrier moves less than the water and pitches 1.8 degrees at most', () => {
-  const pxPerM = 72 / 76, surface = H.heroWaterSurface(H.heroWaterWave(9.5, 4.6, pxPerM), 4.6, pxPerM);
-  for (let t = 0; t < 20; t += 0.25) {
-    const pose = H.heroWaterHullPose(surface, 1290, t);
-    assert.ok(Math.abs(pose.heave) <= 0.5 * surface.amplitude && Math.abs(pose.pitch) <= 1.8);
+  const s = surfaceOf(4.6, 9.5), water = [], ship = [];
+  for (let t = 0; t < 200; t += 0.5) {
+    const pose = H.heroWaterHullPose(s, 1290, t, 150);
+    water.push(s.y(1290, t)); ship.push(pose.heave);
+    assert.ok(Math.abs(pose.heave) <= 6 && Math.abs(pose.pitch) <= 1.8);
   }
+  assert.ok(rmsOf(ship) < 0.7 * rmsOf(water));
   assert.match(source, /if \(!running\) return undefined;/, 'no motion of the hull under reduced motion');
 });
 

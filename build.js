@@ -25,6 +25,7 @@ https.get('https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.5/babel.
       'hero-geology.js',
       'HeroTransfer.js', 'HeroLight.js',
       'HeroWeather.js',
+      'HeroWaves.js',
       'HeroSea.jsx',
       'HeroWater.jsx',
       'HeroWaterLive.jsx',
