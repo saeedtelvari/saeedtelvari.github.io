@@ -674,7 +674,7 @@ const HeroSection = React.memo(({ sectionRef }) => {
       {/* A light line on the outline of each aquifer. It shows where the seal starts. */}
       {[HERO_PATHS.overlying, HERO_PATHS.storage].map((d, i) => <path key={i} d={d} className="hero-sand-edge" fill="none" vectorEffect="non-scaling-stroke" />)}
       <g clipPath="url(#hero-lower-rock)">
-        <rect width="1000" height="580" fill="url(#descent-rock-shale)" mask="url(#hero-lower-texture-mask)"/>
+        <rect width="1000" height="580" fill="url(#descent-rock-shale)" mask="url(#hero-lower-texture-mask)" style={{ mixBlendMode: 'soft-light' }}/>
         <rect width="1000" height="580" fill="url(#hero-descent-bridge)"/>
       </g>
       {detail && <GeologyTexture faults={heroGeology.faults} geology={heroGeology} />}
