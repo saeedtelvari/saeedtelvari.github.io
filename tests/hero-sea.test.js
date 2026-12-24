@@ -44,8 +44,10 @@ test('the sea strip and the horizon use --hero-sea-h', () => {
   assert.match(css, /\.hero-horizon \{[^}]*bottom: var\(--hero-sea-h\)/);
 });
 
-test('the moon sits at 95.5 percent and the beacons blink together', () => {
-  assert.match(css, /left: calc\(95\.5% - var\(--moon-size\) \/ 2\)/);
+test('the moon and the sun stay between the text and 95.5 percent, and the beacons blink together', () => {
+  assert.match(css, /--sky-east: min\(88%, 6% \+ 700px\)/);
+  assert.match(css, /95\.5% \* var\(--moon-x, 1\) - var\(--moon-size\) \/ 2\)/);
+  assert.match(css, /95\.5% \* var\(--sun-x, 1\) - var\(--moon-size\) \/ 2\)/);
   assert.match(css, /\.hero-beacon \{[^}]*animation: hero-beacon 2s steps\(1\) infinite/);
 });
 
@@ -57,8 +59,11 @@ test('the default weather exists and reaches the uniforms', () => {
   vm.runInNewContext(sea.slice(start, end) + '\nthis.weather = HERO_WEATHER_DEFAULT;\n' + apply + '\nthis.apply = heroSeaApplyWeather;', context);
   assert.deepEqual({ ...context.weather }, { wind: 6, cloud: 0.35, fog: 0, moon: 1, rain: 0.5, waves: 1.2, period: 6.25, current: 0.6, currentDir: 214 });
   const sent = {};
-  const gl = { uniform1f: (name, value) => { sent[name] = value; } };
-  context.apply(gl, { uWind: 'wind', uMoon: 'moon', uFog: 'fog', uLight: 'light', uPeriod: 'period', uSwell: 'swell', uBreaks: 'breaks', uSide: 'side' }, context.weather);
+  const gl = { uniform1f: (name, value) => { sent[name] = value; }, uniform3fv: (name, value) => { sent[name] = [...value]; } };
+  context.apply(gl, { uWind: 'wind', uMoon: 'moon', uFog: 'fog', uLight: 'light', uPeriod: 'period', uSwell: 'swell', uBreaks: 'breaks', uSide: 'side', uDay: 'day', uFar: 'far', uSea: 'sea', uNear: 'near', uRipple: 'ripple', uPath: 'path', uHaze: 'haze' }, context.weather);
+  // Without tones the sea has the night colours of the approved look.
+  assert.deepEqual([sent.far, sent.sea, sent.near, sent.day], [[0.169, 0.259, 0.388], [0.071, 0.133, 0.231], [0.016, 0.039, 0.082], 0]);
+  for (const name of ['far', 'sea', 'near', 'ripple', 'path', 'haze', 'day']) delete sent[name];
   assert.deepEqual(sent, { wind: 6, moon: 1, fog: 0, light: 1, period: 6.25, swell: 0.7, breaks: 0, side: 1 });
   assert.match(sea, /HeroSea = \(\{ weather = HERO_WEATHER_DEFAULT \}\)/);
 });

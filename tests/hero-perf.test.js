@@ -36,7 +36,7 @@ const fakeGl = ({ parallel = true, done = () => true, log = [] } = {}) => {
     useProgram() {}, createBuffer: () => ({}), bindBuffer() {}, bufferData() {}, getAttribLocation: () => 0,
     enableVertexAttribArray() {}, vertexAttribPointer() {}, getUniformLocation: name => name,
     deleteBuffer() {}, deleteShader() {}, deleteProgram() {},
-    viewport: () => log.push('viewport'), uniform1f() {}, uniform2f() {}, drawArrays: () => log.push('draw'),
+    viewport: () => log.push('viewport'), uniform1f() {}, uniform2f() {}, uniform3fv() {}, drawArrays: () => log.push('draw'),
   };
   return gl;
 };
@@ -152,7 +152,7 @@ test('the page uses a worker and an OffscreenCanvas when it can, and the page th
 });
 
 test('the canvas shows flat tones first and fades in, and reduced motion has no fade', () => {
-  assert.match(css, /\.hero-sea \{ background: linear-gradient\(180deg, #2b4263 0%, #12223b 42%, #040a15 100%\); \}/);
+  assert.match(css, /\.hero-sea \{ background: linear-gradient\(180deg, var\(--wx-far, #2b4263\) 0%, var\(--wx-sea, #12223b\) 42%, var\(--wx-near, #040a15\) 100%\); \}/);
   assert.match(css, /\.hero-sea__canvas \{ opacity: 0; transition: opacity 400ms/);
   assert.match(css, /\.hero-sea\[data-ready="true"\] \.hero-sea__canvas \{ opacity: 1; \}/);
   assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{\s*\.hero-sea__canvas \{ transition: none; \}/);
@@ -191,7 +191,7 @@ test('the weather reaches the sky through custom properties, so the big sky part
   }
   assert.ok(sky.indexOf('Array.from') < 0, 'the Sky function holds no star or cloud drawing');
   assert.ok(sky.indexOf('useMemo') < 0 && sky.indexOf('[weather]') < 0);
-  for (const name of ['SkyStars', 'SkyMoon', 'SkyClouds', 'SkyHaze', 'SkyHorizon', 'SkyRain']) {
+  for (const name of ['SkyStars', 'SkyMoon', 'SkyCirrus', 'SkyClouds', 'SkyHaze', 'SkyHorizon', 'SkyRain', 'SkySnow']) {
     assert.match(hero, new RegExp(`const ${name} = React\\.memo\\(`), `${name} is memoized`);
   }
   assert.match(hero, /<SkyStars \/>/);
@@ -212,7 +212,7 @@ test('the platform and the carrier are static memo parts, and only the moving pa
   assert.ok(body.indexOf('flow') < 0, 'the carrier drawing does not read the flow');
   for (const name of ['--ship-wake', '--ship-lights', '--ship-engine']) {
     assert.ok(hero.includes(`'${name}'`), `${name} is set on the wrapper`);
-    assert.ok(body.includes(`var(${name})`), `${name} is read by the drawing`);
+    assert.match(body, new RegExp(`var\\(${name}[,)]`), `${name} is read by the drawing`);
   }
   const deck = hero.slice(hero.indexOf('const SitePlatformDeck'), hero.indexOf('const SitePlatformTop'));
   const top = hero.slice(hero.indexOf('const SitePlatformTop'), hero.indexOf('const HeroName'));

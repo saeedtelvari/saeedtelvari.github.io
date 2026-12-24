@@ -18,7 +18,7 @@ const site = drawing.slice(drawing.indexOf('const SurfaceSite'));
 
 test('the platform keeps the well at x = 48 with the conductor down to the cut line', () => {
   assert.match(site, /viewBox="-140 0 540 160"/);
-  assert.match(site, /<path d="M48 104V160" stroke="#3a4f69"/);
+  assert.match(site, /<path d="M48 104V160" stroke=\{heroTone\('#3a4f69'\)\}/);
   assert.match(site, /HERO_SITE_FLOW/);
   assert.match(drawing, /HERO_SITE_FLOW = 'M236 108Q176 144 112 101H48V160'/);
   assert.match(site, /d="M48 101V160"/);

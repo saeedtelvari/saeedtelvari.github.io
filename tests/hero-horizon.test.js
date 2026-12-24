@@ -84,13 +84,15 @@ test('the sea light follows the moon and the rain and stays between 0.4 and 1', 
   assert.ok(Math.abs(light({ moon: 0, rain: 1 }) - 0.4) < 1e-9, 'a rainy new moon night is dim');
   assert.equal(light({ moon: 0, rain: 3 }), 0.4);
   assert.equal(light({ moon: 1, rain: 1 }), 0.85);
+  assert.equal(light({ moon: 0, rain: 0, sky: { day: 1, grey: 0 } }), 1, 'the daylight does the work of the moon');
+  assert.ok(light({ moon: 0, rain: 0, sky: { day: 1, grey: 1 } }) < 1, 'a closed sky is duller');
 });
 
 test('the shader and the SVG fallback read the sea light', () => {
   assert.match(sea, /uniform float uLight/);
   assert.match(sea, /\* \(0\.7 \+ 0\.3 \* wind\) \* uLight/);
   assert.match(sea, /band \* \(1\.0 - 0\.6 \* v\) \* uLight/);
-  assert.match(sea, /'uLight', 'uPeriod', 'uSwell', 'uBreaks', 'uSide'\]/);
+  assert.match(sea, /'uLight', 'uPeriod', 'uSwell', 'uBreaks', 'uSide', 'uFar', 'uSea', 'uNear', 'uRipple', 'uPath', 'uHaze', 'uDay'\]/);
   assert.match(sea, /light: heroSeaLight\(now\)/);
   assert.match(sea, /gl\.uniform1f\(uniforms\.uLight/);
   assert.match(sea, /const light = heroSeaLight\(weather\)/);

@@ -13,7 +13,7 @@ const HERO_WATER_FRAME_MS = 30;       // The loop skips a frame that comes soone
 const HERO_WATER_MAX_SNOW = 160;      // The most specks of marine snow.
 const HERO_LIVE_LAMPS = [4, 22, 44, 70, 88, 104]; // Lamp positions in site units.
 const HERO_WATER_LEG_TOPS = [8, 24, 88, 98]; // The jacket legs at the sea level, in site units.
-const HERO_WATER_SKY_WATER = '#050b16'; // The dark near water of the sea strip, above the wave line.
+const HERO_WATER_NIGHT = { near: 'rgb(5 11 22)', ripple: '134,166,204' }; // The near water of the sea strip above the wave line, and its strokes.
 const HERO_WATER_SNOW_ALPHA = [0.2, 0.28, 0.36, 0.44]; // Four alpha levels. The specks of one level draw in one batch.
 const HERO_WATER_WAVE_SCALE = [0.95, 0.58]; // px for 1 m of wave, on desktop and on phones.
 const HERO_WATER_STILL_TIME = 2;      // s. The time of the still frame for reduced motion.
@@ -82,11 +82,11 @@ const heroWaterSnow = (count, phone) => {
 
 // The sideways drift in px/s. It is illustrative: 7 px/s at 0.6 km/h on desktop and 3 px/s on phones.
 // Open-Meteo documents ocean_current_direction as the direction the current flows towards (0 north, 90 east).
-// The section x axis is east, so the east part of the current is sin(direction).
+// The scene looks south, so east is on the left and the drift on the screen is -sin(direction).
 // A missing speed or direction gives no drift.
 const heroWaterDrift = (current, direction, phone) => {
   if (current === null || current === undefined || direction === null || direction === undefined) return 0;
-  return (phone ? 3 : 7) * (current / 0.6) * Math.sin(direction * Math.PI / 180);
+  return -(phone ? 3 : 7) * (current / 0.6) * Math.sin(direction * Math.PI / 180);
 };
 
 // The month is 0 for January. The warm layer shows from June to September.
@@ -125,7 +125,11 @@ const heroWaterParams = (weather, month) => {
     drift: weather.current === null || weather.current === undefined ? null : { current: weather.current, direction: weather.currentDir },
     summer: heroWaterIsSummer(month),
     gale: height >= HERO_WATER_GALE_HEIGHT,
-    light: weather.moon >= 0 ? weather.moon : 1,
+    light: Math.max(weather.moon >= 0 ? weather.moon : 1, weather.sky ? weather.sky.day * (1 - 0.4 * weather.sky.grey) : 0),
+    // The daylight that comes through the surface: 0 at night, 1 at noon.
+    day: weather.sky ? weather.sky.day * (1 - 0.45 * weather.sky.grey) : 0,
+    near: weather.sky ? `rgb(${weather.sky.colours.near.map(Math.round).join(' ')})` : HERO_WATER_NIGHT.near,
+    ripple: weather.sky ? weather.sky.colours.ripple.map(Math.round).join(',') : HERO_WATER_NIGHT.ripple,
     waveSide: heroWeatherSide(weather.waveDir),
   };
 };
@@ -133,7 +137,7 @@ const heroWaterParams = (weather, month) => {
 // The drawing engine of the canvas. It owns the size, the specks, the fish and two gradients.
 const heroWaterEngine = canvas => {
   const ctx = canvas.getContext('2d');
-  let width = 0, height = 0, phone = false, snow = [], fish = [], warm = null, haze = null, glow = null, beam = null;
+  let width = 0, height = 0, phone = false, snow = [], fish = [], warm = null, haze = null, glow = null, beam = null, sunny = null;
 
   const resize = (cssWidth, cssHeight, ratio) => {
     if (!ctx || !cssWidth || !cssHeight) return;
@@ -153,6 +157,10 @@ const heroWaterEngine = canvas => {
     glow = ctx.createLinearGradient(0, 0, 0, 30 * mpx);
     glow.addColorStop(0, 'rgba(120,178,214,0.20)');
     glow.addColorStop(1, 'rgba(120,178,214,0)');
+    // Daylight goes deeper and is stronger than moonlight.
+    sunny = ctx.createLinearGradient(0, 0, 0, 52 * mpx);
+    sunny.addColorStop(0, 'rgba(150,214,220,0.30)');
+    sunny.addColorStop(1, 'rgba(150,214,220,0)');
     // The light of the ROV, in the coordinates of its lamp.
     beam = ctx.createLinearGradient(0, 0, 100, 0);
     beam.addColorStop(0, 'rgba(255,240,206,0.50)');
@@ -177,6 +185,12 @@ const heroWaterEngine = canvas => {
     for (let x = 0; x <= width + 6; x += 6) line.push(base + surface.y(x, t));
 
     // The light under the surface, and shafts that lean and fade as the waves above them pass.
+    if (p.day > 0) {
+      ctx.globalAlpha = p.day;
+      ctx.fillStyle = sunny;
+      ctx.fillRect(0, 0, width, 52 * mpx);
+      ctx.globalAlpha = 1;
+    }
     ctx.fillStyle = glow;
     ctx.fillRect(0, 0, width, 30 * mpx);
     for (let i = 0, step = phone ? 74 : 118; i * step < width + step; i++) {
@@ -249,17 +263,17 @@ const heroWaterEngine = canvas => {
     const porpoises = heroLifePorpoises(t, width, height, surfaceY);
     heroLifePaint(ctx, { t, width, height, mpx, size: sz, wellX, scale: su, phone, porpoises, beam });
 
-    // The sea surface on the top edge. The strip above the line takes the colour of the dark near water.
+    // The sea surface on the top edge. The strip above the line takes the colour of the near water.
     const trace = offset => { for (let i = 0; i < line.length; i++) if (i) ctx.lineTo(i * 6, line[i] + offset); else ctx.moveTo(0, line[0] + offset); };
     ctx.beginPath();
     trace(0);
     ctx.lineTo(width + 6, 0);
     ctx.lineTo(0, 0);
     ctx.closePath();
-    ctx.fillStyle = HERO_WATER_SKY_WATER;
+    ctx.fillStyle = p.near;
     ctx.fill();
     // Two broken ripple lines on the near water. They follow the surface, so the water in front of the cut has a shape.
-    ctx.strokeStyle = 'rgba(134,166,204,0.26)';
+    ctx.strokeStyle = `rgba(${p.ripple},0.26)`;
     ctx.lineWidth = 0.9;
     [[-5, [26, 34, 12, 48]], [-11, [18, 52, 30, 40]]].forEach(([offset, dash], i) => {
       ctx.setLineDash(dash);
@@ -321,7 +335,7 @@ const HeroWaterLive = ({ weather, wellXPct, visible, hidden }) => {
   const reduced = useMemo(() => siteReducedMotion(), []);
   const month = useMemo(() => new Date().getUTCMonth(), []);
   const params = useMemo(() => heroWaterParams(weather, month),
-    [weather.waves, weather.period, weather.windMs, weather.wind, weather.current, weather.currentDir, weather.moon, weather.waveDir, month]);
+    [weather.waves, weather.period, weather.windMs, weather.wind, weather.current, weather.currentDir, weather.moon, weather.waveDir, weather.sky, month]);
   const running = !reduced && heroShouldTick({ playing: true, visible, hidden });
   const live = useRef(null);
   live.current = { params, wellXPct };

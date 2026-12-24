@@ -390,12 +390,18 @@ const SubsurfaceHero = ({ onNavigate }) => {
   }, [step]);
   // The first paint never waits for the network. The hero starts with the cache or the typical night, then applies the live weather.
   const [weather, setWeather] = useState(() => heroWeatherInitial(window));
-  const moon = useMemo(() => {
+  // The daylight follows the clock at the North Sea point: the first paint already has the right light.
+  const [now, setNow] = useState(() => heroLightNow(window));
+  const scene = useMemo(() => {
     const override = heroWeatherOverride(window.location && window.location.hash);
-    return (override && override.moon) || heroMoonPhase(new Date());
-  }, []);
-  const scene = useMemo(() => heroWeatherScene(weather, moon), [weather, moon]);
+    return heroWeatherScene(weather, (override && override.moon) || heroMoonPhase(now), now);
+  }, [weather, now]);
   useEffect(() => heroWeatherWatch(setWeather), []);
+  useEffect(() => heroLightWatch(date => {
+    const override = heroWeatherOverride(window.location && window.location.hash);
+    if (override && override.weather) setWeather(override.weather);
+    setNow(date);
+  }), []);
   const shipRef = useRef(ship);
   // The 4D survey. The clock owns this ref: active, the pass time u, the clock factor, the survey year and the direction.
   // The leak flow and the injection flow read the factor from it. The state holds only the mounted pass.
@@ -576,7 +582,7 @@ const SubsurfaceHero = ({ onNavigate }) => {
 
   return (
     <section id="home" ref={heroRef} className="hero-scene" aria-labelledby="hero-name" data-visible={visible && !hidden ? 'true' : 'false'}
-      style={{ '--hero-foam': scene.foam }}>
+      style={{ '--hero-foam': scene.foam, ...scene.vars }}>
       <Sky weather={scene} late={step >= 1} />
       <HeroSection sectionRef={sectionRef} />
       <HeroPlume frame={frame} />
@@ -1305,71 +1311,79 @@ const HeroPlayer = ({ year, playing, speed, frame, run, injectionYears, leak, pe
 };
 
 /* =====================================================
-   Sky — moonlight and drifting clouds above a Highland field site.
+   Sky — the real daylight or moonlight and drifting clouds above the North Sea.
+   The colours are custom properties of the hero section (heroLightVars). They follow the height of the sun.
    The weather reaches the sky through CSS custom properties on one container, so the large static parts
    are built once. Only the moon phase and the number of rain drops can build again, and they are small.
    ===================================================== */
 const Sky = ({ weather = HERO_WEATHER_DEFAULT, late = true } = {}) => {
   // The weather sets the art. Cloud sets the cloud layer, the overcast deck and the stars. Fog sets the haze.
   // Rain sets the number of drops. The moon disc shows the real phase (moonPath is the lit part).
-  const { cloud = 0.35, fog = 0, rain = 0.5, moonPath = null } = weather;
+  // The moon is pale in daylight and hidden under the horizon. Only low and middle cloud make the flat deck.
+  const { cloud = 0.35, fog = 0, haze = 0, rain = 0.5, snow = 0, moonPath = null, sky = null } = weather;
+  const { cloudLow = cloud, cloudMid = 0, cloudHigh = 0 } = weather;
+  const closed = Math.max(cloudLow, 0.9 * cloudMid), day = sky ? sky.day : 0, dark = sky ? sky.dark : 1, moonUp = sky ? sky.moonUp : 1;
   const heroSkyRound = value => Math.round(value * 1000) / 1000;
-  const deck = cloud >= 0.7 ? 0.45 + 0.4 * Math.min(1, (cloud - 0.7) / 0.3) : 0;
+  const deck = closed >= 0.7 ? 0.45 + 0.4 * Math.min(1, (closed - 0.7) / 0.3) : 0;
   const vars = {
-    '--wx-stars': heroSkyRound(Math.max(0, (1 - 0.9 * cloud) * (1 - 0.6 * fog))),
-    '--wx-cloud': heroSkyRound(Math.min(1, 0.2 + cloud)),
+    '--wx-stars': heroSkyRound(Math.max(0, dark * (1 - 0.9 * cloud) * (1 - 0.6 * fog))),
+    '--wx-cloud': heroSkyRound(Math.min(1, 0.2 + Math.max(closed, 0.4 * cloud))),
+    // High thin cloud shows only where the lower sky is open.
+    '--wx-cirrus': heroSkyRound(0.85 * cloudHigh * (1 - closed)),
     '--wx-deck': heroSkyRound(deck),
-    '--wx-fog': heroSkyRound(fog),
-    '--wx-horizon': fog > 0 ? heroSkyRound(1 - 0.85 * fog) : 1,
-    '--wx-moon-op': fog > 0 ? 0.5 : heroSkyRound(1 - 0.4 * cloud),
+    '--wx-fog': heroSkyRound(Math.max(fog, haze)),
+    '--wx-horizon': fog > 0 ? heroSkyRound(1 - 0.85 * fog) : heroSkyRound(1 - 1.4 * haze),
+    '--wx-moon-op': heroSkyRound((fog > 0 ? 0.5 : 1 - 0.4 * cloud) * moonUp * (1 - (0.55 + 0.45 * Math.min(1, cloud + fog)) * day)),
     // Behind an overcast deck the moon is a soft glow, not a grey disc.
     '--wx-cloud-time': `${heroWeatherCloudSeconds(weather.wind)}s`,
     '--wx-cloud-way': heroWeatherSide(weather.windDir) > 0 ? 'normal' : 'reverse',
-    '--moon-glow': heroSkyRound(Math.max(weather.moon, 0.7 * (weather.breaks || 0))),
+    '--moon-glow': heroSkyRound(Math.max(weather.moon, 0.7 * (weather.breaks || 0)) * (1 - day)),
     '--moon-blur': deck > 0 ? '7px' : '0px',
   };
   return (
   <div data-layer="sky" aria-hidden="true" style={{
     position: 'absolute', inset: '0 0 auto', height: 'var(--hero-waterline)',
     overflow: 'hidden', pointerEvents: 'none',
-    background: 'linear-gradient(180deg, #070d1a 0%, #111e32 58%, #253449 100%)',
+    background: 'linear-gradient(180deg, var(--wx-top, #070d1a) 0%, var(--wx-mid, #111e32) 58%, var(--wx-low, #253449) 100%)',
     ...vars,
   }}>
     <div style={{
-      position: 'absolute', inset: 0,
+      position: 'absolute', inset: 0, opacity: 'calc(1 - var(--wx-light, 0))',
       background: 'radial-gradient(ellipse at 95.5% 28%, rgba(159,183,209,0.1), transparent 52%)',
     }}/>
-    {late && <SkyBack moonPath={moonPath} />}
-    {/* A dark left veil protects the identity; a cool horizon ties into the blue reservoirs. */}
-    <div style={{
-      position: 'absolute', inset: 0,
-      background: 'linear-gradient(90deg, rgba(8,14,28,0.94) 0%, rgba(8,14,28,0.72) 29%, rgba(8,14,28,0.15) 58%, transparent 78%)',
-    }}/>
-    {late && <SkyFront weather={weather} rain={rain} />}
+    {late && <SkyBack moonPath={moonPath} source={sky ? sky.source : 'moon'} cirrus={cloudHigh * (1 - closed) > 0.05} />}
+    {/* A dark left veil protects the identity. By day it is a deeper blue or grey of the same sky. */}
+    <div className="hero-veil" />
+    {late && <SkyFront weather={weather} rain={rain} snow={snow} />}
   </div>
   );
 };
 
-// Stars, moon, clouds, overcast deck and fog. They mount in the second step, after the first paint.
-const SkyBack = ({ moonPath }) => (
+// Stars, sun, moon, clouds, overcast deck and fog. They mount in the second step, after the first paint.
+// data-light marks the disc that lights the sea: the sea reads the place of its light path from it.
+const SkyBack = ({ moonPath, source = 'moon', cirrus = false }) => (
   <>
     <SkyStars />
-    <div className="hero-moon" style={{ opacity: 'var(--wx-moon-op)' }}><SkyMoon moonPath={moonPath} /></div>
+    <div className="hero-sunglow" />
+    <div className="hero-moon" data-light={source === 'moon' ? 'on' : undefined} style={{ opacity: 'var(--wx-moon-op)' }}><SkyMoon moonPath={moonPath} /></div>
+    <div className="hero-sun" data-light={source === 'sun' ? 'on' : undefined} />
+    {cirrus && <SkyCirrus />}
     <SkyClouds />
-    {/* A flat overcast deck covers the upper sky when cloud is 70 percent or more. Its lower edge is soft. */}
+    {/* A flat overcast deck covers the upper sky when low or middle cloud is 70 percent or more. Its lower edge is soft. */}
     <div className="hero-deck" style={{ opacity: 'var(--wx-deck)' }} />
     {/* Fog: a flat haze that rises from the horizon. */}
     <div className="hero-fog" style={{ opacity: 'var(--wx-fog)' }} />
   </>
 );
 
-// The horizon haze, the sea strip, the distant features and the rain.
-const SkyFront = ({ weather, rain }) => (
+// The horizon haze, the sea strip, the distant features, the rain and the snow.
+const SkyFront = ({ weather, rain, snow = 0 }) => (
   <>
     <SkyHaze />
     <HeroSea weather={weather} />
     <SkyHorizon wind={weather.wind} />
     <SkyRain rain={rain} live={!!weather.live} wind={weather.wind} side={heroWeatherSide(weather.windDir)} />
+    <SkySnow snow={snow} wind={weather.wind} side={heroWeatherSide(weather.windDir)} />
   </>
 );
 
@@ -1442,7 +1456,7 @@ const SkyMoon = React.memo(({ moonPath }) => {
           <filter id="moon-soft"><feGaussianBlur stdDeviation=".6" /></filter>
         </defs>
         {moonPath !== null && <>
-          <circle cx="32" cy="32" r="29" fill="#0b1527" fillOpacity={newMoon ? 0.35 : 0.6} stroke="#8aa0ba" strokeOpacity={newMoon ? 0.5 : 0.22} strokeWidth="1" />
+          <circle cx="32" cy="32" r="29" style={{ opacity: 'calc(1 - var(--wx-light, 0))' }} fill="#0b1527" fillOpacity={newMoon ? 0.35 : 0.6} stroke="#8aa0ba" strokeOpacity={newMoon ? 0.5 : 0.22} strokeWidth="1" />
           <clipPath id="moon-lit">{newMoon ? null : <path d={moonPath} />}</clipPath>
         </>}
         <g clipPath={moonPath ? 'url(#moon-lit)' : undefined}>
@@ -1469,15 +1483,15 @@ const SkyCloudBank = ({ id, className }) => (
     <svg className={className} viewBox="0 0 1000 420" preserveAspectRatio="none" width="100%" height="100%">
         <defs>
           <linearGradient id={`night-cloud-lit-${id}`} x1="0" y1="0" x2="0.2" y2="1">
-            <stop stopColor="#a1b6cd" stopOpacity="0.45"/>
-            <stop offset="25%" stopColor="#536780" stopOpacity="0.60"/>
-            <stop offset="65%" stopColor="#23324a" stopOpacity="0.88"/>
-            <stop offset="100%" stopColor="#152137" stopOpacity="0"/>
+            <stop stopColor="var(--wx-cloud-1, #a1b6cd)" stopOpacity="0.45"/>
+            <stop offset="25%" stopColor="var(--wx-cloud-2, #536780)" stopOpacity="0.60"/>
+            <stop offset="65%" stopColor="var(--wx-cloud-3, #23324a)" stopOpacity="0.88"/>
+            <stop offset="100%" stopColor="var(--wx-cloud-5, #152137)" stopOpacity="0"/>
           </linearGradient>
           <linearGradient id={`night-cloud-shadow-${id}`} x1="0" y1="0" x2="0" y2="1">
-            <stop stopColor="#34415d" stopOpacity="0.72"/>
-            <stop offset="30%" stopColor="#131d31" stopOpacity="0.94"/>
-            <stop offset="100%" stopColor="#101b2c" stopOpacity="0"/>
+            <stop stopColor="var(--wx-cloud-4, #34415d)" stopOpacity="0.72"/>
+            <stop offset="30%" stopColor="var(--wx-cloud-5, #131d31)" stopOpacity="0.94"/>
+            <stop offset="100%" stopColor="var(--wx-cloud-5, #101b2c)" stopOpacity="0"/>
           </linearGradient>
           <filter id={`night-cloud-texture-${id}`} x="-10%" y="-30%" width="120%" height="160%" colorInterpolationFilters="sRGB">
             <feTurbulence type="fractalNoise" baseFrequency="0.009 0.025" numOctaves="3" seed="12" result="cloud-noise"/>
@@ -1504,6 +1518,18 @@ const SkyCloudBank = ({ id, className }) => (
       </svg>
 );
 
+// High thin cloud: long wisps of ice that lie across the wind. They do not move, because they are very high.
+const SkyCirrus = React.memo(() => (
+  <svg className="hero-cirrus" viewBox="0 0 1000 300" preserveAspectRatio="none" fill="none" stroke="var(--wx-cloud-1, #a1b6cd)" strokeLinecap="round">
+    <defs><filter id="cirrus-soft" x="-5%" y="-30%" width="110%" height="160%"><feGaussianBlur stdDeviation="5 1.6" /></filter></defs>
+    <g filter="url(#cirrus-soft)">
+      <path d="M380 92C470 70 560 84 660 58S850 40 960 22M430 108C540 92 640 96 760 70M700 88C790 74 880 72 1000 46" strokeWidth="5" strokeOpacity=".34" />
+      <path d="M470 150C580 128 690 140 800 112S940 100 1010 84M560 164C650 150 740 154 850 132" strokeWidth="4" strokeOpacity=".26" />
+      <path d="M520 44C600 34 680 36 770 18M820 132C890 118 940 122 1010 108M400 132C450 122 500 122 560 112" strokeWidth="3" strokeOpacity=".3" />
+    </g>
+  </svg>
+));
+
 const SkyHaze = React.memo(() => (
   <svg className="hero-landscape" viewBox="0 0 1440 20" preserveAspectRatio="none">
       <defs>
@@ -1525,7 +1551,7 @@ const heroTurbinePeriod = wind => {
 const heroRainSlant = wind => Math.min(18, Math.max(6, 4 + 0.9 * (wind >= 0 ? wind : 0)));
 
 // The far ship stands at this share of the width. The main platform covers 68 to 72 percent,
-// the far platform stands at 33 percent and the wind farm covers about 43 to 57 percent.
+// the far platform stands at 35.6 percent, clear of the buttons, and the wind farm covers about 43 to 57 percent.
 const HERO_FAR_SHIP_LEFT = 38;
 
 // One turbine of the far wind farm: x and the tower height in the 200 x 32 box, and the start angle of the blades.
@@ -1538,21 +1564,21 @@ const SkyHorizon = React.memo(({ wind = 6 }) => {
   const period = heroTurbinePeriod(wind);
   return (
     <div className="hero-horizon" style={{ opacity: 'var(--wx-horizon)', '--turbine-period': `${Math.round(period * 100) / 100}s` }}>
-      <svg className="hero-horizon__item" style={{ left: '33%' }} width="34" height="20" viewBox="0 0 34 20">
+      <svg className="hero-horizon__item" style={{ left: '35.6%' }} width="34" height="20" viewBox="0 0 34 20">
         <defs>
           <radialGradient id="far-platform-glow">
             <stop stopColor="#e3c286" stopOpacity=".09" /><stop offset="1" stopColor="#e3c286" stopOpacity="0" />
           </radialGradient>
         </defs>
-        <ellipse cx="17" cy="10" rx="17" ry="10" fill="url(#far-platform-glow)" />
-        <path d="M8 20V11h18v9M10 11V6h8v5M22 11V2" stroke="#2b3e57" strokeWidth="1.2" fill="none" />
+        <ellipse cx="17" cy="10" rx="17" ry="10" fill="url(#far-platform-glow)" style={{ opacity: 'var(--wx-lamps, 1)' }} />
+        <path d="M8 20V11h18v9M10 11V6h8v5M22 11V2" stroke={heroTone('#2b3e57', '#7d8f9d')} strokeWidth="1.2" fill="none" />
         <circle className="hero-beacon hero-beacon--slow" cx="22" cy="2" r="1" fill="#ff5a4f" /><circle cx="13" cy="8.5" r=".9" fill="#e9c98f" />
         <circle cx="19" cy="14" r=".9" fill="#e9c98f" opacity=".7" />
       </svg>
       <div className={`hero-horizon__item hero-farm${period ? '' : ' hero-farm--calm'}`} style={{ left: '50%', width: 200, height: 32 }}>
         <svg width="200" height="32" viewBox="0 0 200 32" style={{ position: 'absolute', left: 0, top: 0 }}>
           {HERO_FARM.map(([x, h]) => <g key={x}>
-            <path d={`M${x} 32V${32 - h}`} stroke="#3a5070" strokeWidth=".9" fill="none" />
+            <path d={`M${x} 32V${32 - h}`} stroke={heroTone('#3a5070', '#e4ebef')} strokeWidth=".9" fill="none" />
             <circle className="hero-beacon" cx={x} cy={32 - h} r="1.1" fill="#ff5a4f" />
           </g>)}
         </svg>
@@ -1560,14 +1586,14 @@ const SkyHorizon = React.memo(({ wind = 6 }) => {
           const r = h * .42, blade = k => { const t = (a + k * 120) * Math.PI / 180; return `M${heroFixed(r)} ${heroFixed(r)}l${heroFixed(r * Math.cos(t))} ${heroFixed(r * Math.sin(t))}`; };
           return <div key={x} className="hero-rotor" style={{ left: heroFixed(x - r), top: heroFixed(32 - h - r), width: heroFixed(2 * r), height: heroFixed(2 * r) }}>
             <svg width={heroFixed(2 * r)} height={heroFixed(2 * r)} viewBox={`0 0 ${heroFixed(2 * r)} ${heroFixed(2 * r)}`} style={{ display: 'block', overflow: 'visible' }}>
-              <path d={`${blade(0)}${blade(1)}${blade(2)}`} stroke="#3a5070" strokeWidth=".9" fill="none" />
+              <path d={`${blade(0)}${blade(1)}${blade(2)}`} stroke={heroTone('#3a5070', '#e4ebef')} strokeWidth=".9" fill="none" />
             </svg>
           </div>;
         })}
       </div>
       {/* A distant ship: a white masthead light and a warm deck light. */}
       <svg className="hero-horizon__item hero-horizon__ship" style={{ left: `${HERO_FAR_SHIP_LEFT}%` }} width="24" height="10" viewBox="0 0 24 10">
-        <path d="M3 10h18l-2 -2h-14z" fill="#1a2738" />
+        <path d="M3 10h18l-2 -2h-14z" fill={heroTone('#1a2738', '#6a7d8c')} />
         <circle cx="12" cy="5" r=".9" fill="#f4f7fb" /><circle cx="6" cy="9" r=".7" fill="#e9c98f" opacity=".8" />
       </svg>
     </div>
@@ -1589,6 +1615,28 @@ const SkyRain = React.memo(({ rain, live, wind = 6, side = 1 }) => {
         '--rain-length': `${14 + i % 6 * 3}px`,
         '--rain-alpha': .13 + i % 4 * .04,
       }}/>) }
+    </div>
+  );
+});
+
+// The snow. The flakes are slow and light, so the wind carries them far to the side. Zero snow draws nothing.
+// Three sheets of flakes at three distances move by one tile, so the compositor moves only three layers.
+const HERO_SNOW_SHEETS = [[260, 1.1, 26, .55], [320, 1.6, 20, .75], [400, 2.2, 12, .9]].map(([size, radius, count, alpha], sheet) => ({
+  alpha,
+  image: Array.from({ length: count }, (_, i) => {
+    const x = (i * 61.803 + sheet * 17) % 92 + 4, y = (i * 38.197 + i * i * 7.3 + sheet * 29) % 92 + 4, r = radius * (0.7 + i % 3 * 0.25);
+    return `radial-gradient(circle at ${x.toFixed(1)}% ${y.toFixed(1)}%, #f1f6fa ${(r * 0.6).toFixed(2)}px, transparent ${r.toFixed(2)}px)`;
+  }).join(','),
+  size,
+}));
+const SkySnow = React.memo(({ snow, wind = 6, side = 1 }) => {
+  if (!(snow > 0)) return null;
+  const slant = Math.min(48, 14 + 2.6 * (wind >= 0 ? wind : 0));
+  return (
+    <div className="hero-snow" style={{ '--snow-slant': `${heroFixed(-side * slant)}deg` }}>
+      {HERO_SNOW_SHEETS.map(({ image, size, alpha }) => <span key={size} className={`hero-snow-sheet hero-snow-sheet--${size}`} style={{
+        backgroundImage: image, backgroundSize: `${size}px ${size}px`, opacity: heroFixed(10 * alpha * (0.55 + 0.45 * snow)) / 10,
+      }}/>)}
     </div>
   );
 });
@@ -1624,40 +1672,40 @@ const HeroShipBody = React.memo(() => (
             <path d="M152 151q-12 -4 -26 0M149 153q-18 -2 -36 4" stroke="#e7eef7" strokeWidth="1" opacity=".8" />
           </g>
           <g className="hero-ship__hull">
-            <path d="M150 154H392" stroke="#05090f" strokeWidth="3" opacity=".6" />
-            <path d="M144 126L166 133H394V146Q394 152 388 152H174Q158 152 152 141Z" fill="url(#ship-hull)" stroke="#7c94b3" strokeOpacity=".35" strokeWidth=".6" />
-            <path d="M156 147H392" stroke="#6b2f36" strokeWidth="2" opacity=".75" />
-            <path d="M144 126L166 133H394" stroke="#b7c9de" strokeOpacity=".55" strokeWidth=".7" />
-            <path d="M148 127H172V133H166Z" fill="#22344c" />
-            <path d="M162 127V107M158 111h8" stroke="#7d93ad" strokeWidth="1" />
+            <path d="M150 154H392" stroke="var(--wx-near, #05090f)" strokeWidth="3" opacity=".6" />
+            <path d="M144 126L166 133H394V146Q394 152 388 152H174Q158 152 152 141Z" fill="url(#ship-hull)" stroke={heroTone('#7c94b3')} strokeOpacity=".35" strokeWidth=".6" />
+            <path d="M156 147H392" stroke={heroTone('#6b2f36', '#a8443f')} strokeWidth="2" opacity=".75" />
+            <path d="M144 126L166 133H394" stroke={heroTone('#b7c9de')} strokeOpacity=".55" strokeWidth=".7" />
+            <path d="M148 127H172V133H166Z" fill={heroTone('#22344c')} />
+            <path d="M162 127V107M158 111h8" stroke={heroTone('#7d93ad')} strokeWidth="1" />
             <circle cx="162" cy="106" r="1.3" fill="#f4f7fb" />
             {/* Insulated cargo tanks with a highlight, and the midship manifold the hose connects to. */}
             {[205, 262, 319].map(x => <g key={x}>
-              <rect x={x - 26} y="118" width="52" height="15" rx="7.5" fill="url(#ship-tank)" stroke="#a9bfd8" strokeOpacity=".35" strokeWidth=".5" />
-              <path d={`M${x - 20} 120.5h40`} stroke="#dfe8f3" strokeOpacity=".35" strokeWidth=".7" />
+              <rect x={x - 26} y="118" width="52" height="15" rx="7.5" fill="url(#ship-tank)" stroke={heroTone('#a9bfd8')} strokeOpacity=".35" strokeWidth=".5" />
+              <path d={`M${x - 20} 120.5h40`} stroke={heroTone('#dfe8f3')} strokeOpacity=".35" strokeWidth=".7" />
             </g>)}
-            <path d="M233 133V111h6" stroke="#7d93ad" strokeWidth="1" />
+            <path d="M233 133V111h6" stroke={heroTone('#7d93ad')} strokeWidth="1" />
             {/* Accommodation and bridge aft, funnel, mast. The right face catches the moon. */}
-            <path d="M350 133V97H390V133Z" fill="#3a4f6b" stroke="#89a0bd" strokeOpacity=".4" strokeWidth=".6" />
-            <path d="M390 97V133" stroke="#b5c8de" strokeOpacity=".45" strokeWidth=".7" />
-            <path d="M346 97H394V92H346Z" fill="#2f4462" />
-            {[103, 110, 117, 124].map((y, i) => <path key={y} d={`M354 ${y}h32`} stroke="#f0cd8e" strokeWidth="2" strokeDasharray="3 2" opacity={i ? .45 : .95} />)}
-            <path d="M374 92V80h9v12Z" fill="#1b2a3d" /><path d="M374 84h9" stroke="#6b2f36" strokeWidth="1.4" />
-            <path d="M362 92V76M358 80h8" stroke="#7d93ad" strokeWidth="1" />
+            <path d="M350 133V97H390V133Z" fill={heroTone('#3a4f6b', '#d3dade')} stroke={heroTone('#89a0bd')} strokeOpacity=".4" strokeWidth=".6" />
+            <path d="M390 97V133" stroke={heroTone('#b5c8de')} strokeOpacity=".45" strokeWidth=".7" />
+            <path d="M346 97H394V92H346Z" fill={heroTone('#2f4462', '#e6eaec')} />
+            {[103, 110, 117, 124].map((y, i) => <path key={y} d={`M354 ${y}h32`} stroke={heroTone('#f0cd8e', '#33434f')} strokeWidth="2" strokeDasharray="3 2" opacity={i ? .45 : .95} />)}
+            <path d="M374 92V80h9v12Z" fill={heroTone('#1b2a3d')} /><path d="M374 84h9" stroke={heroTone('#6b2f36', '#a8443f')} strokeWidth="1.4" />
+            <path d="M362 92V76M358 80h8" stroke={heroTone('#7d93ad')} strokeWidth="1" />
             <circle cx="362" cy="75" r="1.3" fill="#f4f7fb" />
             <circle cx="347" cy="95" r="1.3" fill="#ff5a4f" /><circle cx="394" cy="136" r="1" fill="#f4f7fb" opacity=".8" />
             {/* Deck floodlights come on alongside, for the transfer. */}
-            <g style={{ opacity: 'var(--ship-lights)' }}>
+            <g style={{ opacity: 'calc(var(--ship-lights, 0) * var(--wx-lamps, 1))' }}>
               <ellipse cx="236" cy="124" rx="30" ry="10" fill="url(#site-flood)" />
               <ellipse cx="368" cy="126" rx="24" ry="9" fill="url(#site-flood)" />
             </g>
             {/* Exhaust thickens while the engines work. */}
-            {[[386, 73, 4], [396, 67, 5.5], [409, 62, 7]].map(([x, y, r]) => <circle key={x} cx={x} cy={y} r={r} fill="#8b9bb0" style={{ opacity: 'var(--ship-engine)' }} />)}
+            {[[386, 73, 4], [396, 67, 5.5], [409, 62, 7]].map(([x, y, r]) => <circle key={x} cx={x} cy={y} r={r} fill={heroTone('#8b9bb0')} style={{ opacity: 'var(--ship-engine)' }} />)}
             {/* Lamp reflections: short horizontal dashes that shimmer. Then the hull's dark reflection, broken up by the ripples. */}
-            {HERO_SHIP_LAMPS.map(([x, color], i) => <g key={x} className="refl" style={{ '--rd': `${(-i * .37).toFixed(2)}s` }}>
+            <g style={{ opacity: 'var(--wx-lamps, 1)' }}>{HERO_SHIP_LAMPS.map(([x, color], i) => <g key={x} className="refl" style={{ '--rd': `${(-i * .37).toFixed(2)}s` }}>
               <path d={`M${x - 2.4} 153.6h4.8M${x - 1.5} 156.4h3M${x - 2} 159.2h4`} stroke={color} strokeOpacity=".55" strokeWidth="1" strokeLinecap="round" />
-            </g>)}
-            <path d="M172 153.6H388M184 156H378M196 158.4H362" stroke="#02060c" strokeWidth="1.5" strokeDasharray="22 3 40 4 16 3" opacity=".6" />
+            </g>)}</g>
+            <path d="M172 153.6H388M184 156H378M196 158.4H362" stroke="var(--wx-near, #02060c)" strokeWidth="1.5" strokeDasharray="22 3 40 4 16 3" opacity=".6" />
           </g>
         </g>
 ));
@@ -1741,7 +1789,7 @@ const SurfaceSite = React.memo(({ geology, flow, hose = 1, dim = 0, ship }) => (
         </linearGradient>
       </defs>
       {/* A faint warm bloom in the night air around the platform. */}
-      <ellipse cx="54" cy="78" rx="120" ry="64" fill="url(#site-bloom)" />
+      <ellipse cx="54" cy="78" rx="120" ry="64" fill="url(#site-bloom)" style={{ opacity: 'var(--wx-lamps, 1)' }} />
       <HeroShip ship={ship} />
       <SitePlatformDeck />
       <circle data-site-status="true" cx="48" cy="95" r="1.5" fill={flow !== null && dim < 1 ? 'var(--sim-glow-free)' : '#647b79'} style={{ fill: flow !== null && dim < 1 ? 'var(--sim-glow-free)' : '#647b79' }} />
@@ -1769,13 +1817,13 @@ const SurfaceSite = React.memo(({ geology, flow, hose = 1, dim = 0, ship }) => (
 
 const SiteDefs = React.memo(() => (
   <defs>
-    <linearGradient id="site-steel" x1="0" y1="0" x2="1" y2="0"><stop stopColor="#16222f" /><stop offset=".65" stopColor="#2b3d53" /><stop offset="1" stopColor="#6d86a4" /></linearGradient>
-        <linearGradient id="site-module" x1="0" y1="0" x2="0" y2="1"><stop stopColor="#2c3f57" /><stop offset="1" stopColor="#172438" /></linearGradient>
-        <linearGradient id="site-accom" x1="0" y1="0" x2="1" y2="0"><stop stopColor="#223349" /><stop offset=".8" stopColor="#2c4058" /><stop offset="1" stopColor="#3b5372" /></linearGradient>
+    <linearGradient id="site-steel" x1="0" y1="0" x2="1" y2="0"><stop stopColor={heroTone('#16222f')} /><stop offset=".65" stopColor={heroTone('#2b3d53')} /><stop offset="1" stopColor={heroTone('#6d86a4')} /></linearGradient>
+        <linearGradient id="site-module" x1="0" y1="0" x2="0" y2="1"><stop stopColor={heroTone('#2c3f57', '#8c9aa3')} /><stop offset="1" stopColor={heroTone('#172438', '#67757f')} /></linearGradient>
+        <linearGradient id="site-accom" x1="0" y1="0" x2="1" y2="0"><stop stopColor={heroTone('#223349', '#a9b4bb')} /><stop offset=".8" stopColor={heroTone('#2c4058', '#c0c9ce')} /><stop offset="1" stopColor={heroTone('#3b5372', '#e3e8ea')} /></linearGradient>
         <radialGradient id="site-flood"><stop stopColor="#f6dca6" stopOpacity=".42" /><stop offset=".45" stopColor="#f0c987" stopOpacity=".12" /><stop offset="1" stopColor="#f0c987" stopOpacity="0" /></radialGradient>
         <radialGradient id="site-bloom"><stop stopColor="#efcf95" stopOpacity=".16" /><stop offset="1" stopColor="#efcf95" stopOpacity="0" /></radialGradient>
-        <linearGradient id="ship-hull" x1="0" y1="0" x2="0" y2="1"><stop stopColor="#27394f" /><stop offset=".55" stopColor="#162334" /><stop offset="1" stopColor="#0d1622" /></linearGradient>
-        <linearGradient id="ship-tank" x1="0" y1="0" x2="0" y2="1"><stop stopColor="#8ea4bd" /><stop offset=".3" stopColor="#4b6180" /><stop offset="1" stopColor="#1c2a3e" /></linearGradient>
+        <linearGradient id="ship-hull" x1="0" y1="0" x2="0" y2="1"><stop stopColor={heroTone('#27394f', '#4d6f8c')} /><stop offset=".55" stopColor={heroTone('#162334', '#395872')} /><stop offset="1" stopColor={heroTone('#0d1622', '#2a4357')} /></linearGradient>
+        <linearGradient id="ship-tank" x1="0" y1="0" x2="0" y2="1"><stop stopColor={heroTone('#8ea4bd', '#f4f6f7')} /><stop offset=".3" stopColor={heroTone('#4b6180', '#d5dcdf')} /><stop offset="1" stopColor={heroTone('#1c2a3e', '#8f9ca5')} /></linearGradient>
         <path id="site-feed-route" pathLength="1" d={HERO_SITE_HOSE} />
   </defs>
 ));
@@ -1784,65 +1832,65 @@ const SiteDefs = React.memo(() => (
 const SitePlatformDeck = React.memo(() => (
   <>
     {/* Back legs and bracing, thinner and hazier with distance. */}
-      <g opacity=".55" stroke="#2a3d56">
+      <g opacity=".55" stroke={heroTone('#2a3d56')}>
         <path d={`M32 101L24 ${HERO_SITE_WATERLINE + 14}M88 101L98 ${HERO_SITE_WATERLINE + 14}`} strokeWidth="3.6" />
         <path d={`M30 116H90M28 131H93M30 116L59 131L90 116M28 131L60 ${HERO_SITE_WATERLINE}L93 131`} strokeWidth="1.1" />
       </g>
       {/* Front legs: battered steel, a yellow splash zone above the waterline, moonlight on the right edge. */}
       <path d="M20 104L8 160M76 104L88 160" stroke="url(#site-steel)" strokeWidth="5.6" />
-      <path d="M76.8 104L88.8 160" stroke="#a9bfd8" strokeOpacity=".5" strokeWidth=".8" />
-      <path d={`M14.2 132L11.6 ${HERO_SITE_WATERLINE}M81.8 132L84.4 ${HERO_SITE_WATERLINE}`} stroke="#8c7433" strokeWidth="5.8" opacity=".85" />
-      <path d={`M16 118H80M14 132H82M16 118L48 132L80 118M14 132L48 ${HERO_SITE_WATERLINE}L82 132M16 118L48 104L80 118`} stroke="#35495f" strokeWidth="1.5" />
+      <path d="M76.8 104L88.8 160" stroke={heroTone('#a9bfd8')} strokeOpacity=".5" strokeWidth=".8" />
+      <path d={`M14.2 132L11.6 ${HERO_SITE_WATERLINE}M81.8 132L84.4 ${HERO_SITE_WATERLINE}`} stroke={heroTone('#8c7433', '#c9a53c')} strokeWidth="5.8" opacity=".85" />
+      <path d={`M16 118H80M14 132H82M16 118L48 132L80 118M14 132L48 ${HERO_SITE_WATERLINE}L82 132M16 118L48 104L80 118`} stroke={heroTone('#35495f')} strokeWidth="1.5" />
       {/* The well conductor is clamped to the jacket. */}
-      <path d="M48 104V160" stroke="#3a4f69" strokeWidth="2.4" />
-      {[118, 132].map(y => <path key={y} d={`M45 ${y}h6`} stroke="#6d86a4" strokeWidth="1.2" />)}
-      <path d={`M84 110L92 ${HERO_SITE_WATERLINE + 14}`} stroke="#4a6382" strokeWidth="1.4" />
+      <path d="M48 104V160" stroke={heroTone('#3a4f69')} strokeWidth="2.4" />
+      {[118, 132].map(y => <path key={y} d={`M45 ${y}h6`} stroke={heroTone('#6d86a4')} strokeWidth="1.2" />)}
+      <path d={`M84 110L92 ${HERO_SITE_WATERLINE + 14}`} stroke={heroTone('#4a6382')} strokeWidth="1.4" />
       {/* The sea darkens the legs below the waterline. Foam rings the legs at the waterline. */}
-      <path d={`M11.6 ${HERO_SITE_WATERLINE}L8 160M84.4 ${HERO_SITE_WATERLINE}L88 160M22.2 ${HERO_SITE_WATERLINE}L24 160M96.6 ${HERO_SITE_WATERLINE}L98 160M48 ${HERO_SITE_WATERLINE}V160`} stroke="#07101c" strokeOpacity=".72" strokeWidth="6" />
+      <path d={`M11.6 ${HERO_SITE_WATERLINE}L8 160M84.4 ${HERO_SITE_WATERLINE}L88 160M22.2 ${HERO_SITE_WATERLINE}L24 160M96.6 ${HERO_SITE_WATERLINE}L98 160M48 ${HERO_SITE_WATERLINE}V160`} stroke="var(--wx-near, #07101c)" strokeOpacity=".72" strokeWidth="6" />
       <g className="foam" stroke="#dfe9f5" strokeLinecap="round" fill="none">
         <path d={`M2 ${HERO_SITE_WATERLINE + .5}q6 -1.6 12 0M80 ${HERO_SITE_WATERLINE + .5}q6 -1.6 12 0M44 ${HERO_SITE_WATERLINE + .5}q4 -1.2 8 0`} strokeOpacity=".55" strokeWidth=".9" />
         <path d={`M0 ${HERO_SITE_WATERLINE + 2.2}q8 1 16 0M78 ${HERO_SITE_WATERLINE + 2.2}q8 1 16 0`} strokeOpacity=".25" strokeWidth=".7" />
       </g>
       {/* Lamp reflections on the water: short horizontal dashes that shimmer. */}
-      {HERO_PLATFORM_LAMPS.map(([x, color, strength], i) => <g key={x} className="refl" style={{ '--rd': `${(-i * .41).toFixed(2)}s` }}>
+      <g style={{ opacity: 'var(--wx-lamps, 1)' }}>{HERO_PLATFORM_LAMPS.map(([x, color, strength], i) => <g key={x} className="refl" style={{ '--rd': `${(-i * .41).toFixed(2)}s` }}>
         <path d={`M${x - 2.6} ${HERO_SITE_WATERLINE + 2}h5.2M${x - 1.6} ${HERO_SITE_WATERLINE + 5}h3.4M${x - 2.2} ${HERO_SITE_WATERLINE + 8}h4.2M${x - 1.2} ${HERO_SITE_WATERLINE + 11}h2.6`}
           stroke={color} strokeOpacity={heroSiteRound(strength * .65)} strokeWidth="1" strokeLinecap="round" />
-      </g>)}
+      </g>)}</g>
       {/* Cellar deck truss and main deck with handrail. */}
-      <path d="M-8 104H118V111H-8Z" fill="#111b28" />
-      <path d={HERO_PLATFORM_STEEL.truss} stroke="#2f425a" strokeWidth=".7" />
-      <path d="M-8 104H118" stroke="#4f6683" strokeWidth=".8" />
-      <path d="M-8 97H118V101H-8Z" fill="#1d2c40" stroke="#89a0bd" strokeOpacity=".35" strokeWidth=".5" />
-      <path d={`M-6 94H116${HERO_PLATFORM_STEEL.rail}`} stroke="#6d86a4" strokeOpacity=".5" strokeWidth=".5" />
+      <path d="M-8 104H118V111H-8Z" fill={heroTone('#111b28')} />
+      <path d={HERO_PLATFORM_STEEL.truss} stroke={heroTone('#2f425a')} strokeWidth=".7" />
+      <path d="M-8 104H118" stroke={heroTone('#4f6683')} strokeWidth=".8" />
+      <path d="M-8 97H118V101H-8Z" fill={heroTone('#1d2c40')} stroke={heroTone('#89a0bd')} strokeOpacity=".35" strokeWidth=".5" />
+      <path d={`M-6 94H116${HERO_PLATFORM_STEEL.rail}`} stroke={heroTone('#6d86a4')} strokeOpacity=".5" strokeWidth=".5" />
       {/* Process module with ribbed cladding and a stair tower. */}
-      <path d="M-2 97V66H58V97Z" fill="url(#site-module)" stroke="#89a0bd" strokeOpacity=".3" strokeWidth=".5" />
-      <path d={HERO_PLATFORM_STEEL.cladding} stroke="#0e1826" strokeOpacity=".55" strokeWidth=".6" />
-      <path d="M-8 97V70H-2V97ZM-8 78L-2 74M-8 86L-2 82M-8 94L-2 90" stroke="#4a6080" strokeWidth=".6" fill="#131f2f" />
-      {HERO_MODULE_WINDOWS.map(([x, y]) => <rect key={`${x}-${y}`} x={x} y={y} width="4" height="2.4" fill="#f0cd8e" opacity=".75" />)}
-      <path d="M4 66V62H54V66" stroke="#3d5170" strokeWidth=".8" />
+      <path d="M-2 97V66H58V97Z" fill="url(#site-module)" stroke={heroTone('#89a0bd')} strokeOpacity=".3" strokeWidth=".5" />
+      <path d={HERO_PLATFORM_STEEL.cladding} stroke={heroTone('#0e1826', '#4f5d68')} strokeOpacity=".55" strokeWidth=".6" />
+      <path d="M-8 97V70H-2V97ZM-8 78L-2 74M-8 86L-2 82M-8 94L-2 90" stroke={heroTone('#4a6080')} strokeWidth=".6" fill={heroTone('#131f2f')} />
+      {HERO_MODULE_WINDOWS.map(([x, y]) => <rect key={`${x}-${y}`} x={x} y={y} width="4" height="2.4" fill={heroTone('#f0cd8e', '#33434f')} opacity=".75" />)}
+      <path d="M4 66V62H54V66" stroke={heroTone('#3d5170')} strokeWidth=".8" />
       {/* Accommodation, lit, with moonlight on its right face. */}
-      <path d="M62 97V56H114V97Z" fill="url(#site-accom)" stroke="#89a0bd" strokeOpacity=".35" strokeWidth=".5" />
-      <path d="M114 56V97" stroke="#b5c8de" strokeOpacity=".45" strokeWidth=".8" />
-      {HERO_ACCOM_WINDOWS.map(([x, y, color, opacity]) => <rect key={`${x}-${y}`} x={heroSiteRound(x)} y={y} width="3.2" height="2.6" fill={color} opacity={opacity} />)}
+      <path d="M62 97V56H114V97Z" fill="url(#site-accom)" stroke={heroTone('#89a0bd')} strokeOpacity=".35" strokeWidth=".5" />
+      <path d="M114 56V97" stroke={heroTone('#b5c8de')} strokeOpacity=".45" strokeWidth=".8" />
+      {HERO_ACCOM_WINDOWS.map(([x, y, color, opacity]) => <rect key={`${x}-${y}`} x={heroSiteRound(x)} y={y} width="3.2" height="2.6" fill={heroTone(color, '#33434f')} opacity={opacity} />)}
       {/* Two orange lifeboats on davits, under the accommodation. */}
       {[94, 106].map(x => <g key={x}>
-        <path d={`M${x} 101v3`} stroke="#56708f" strokeWidth=".6" />
+        <path d={`M${x} 101v3`} stroke={heroTone('#56708f')} strokeWidth=".6" />
         <rect x={x - 5} y="103.5" width="10" height="4.2" rx="2.1" fill="#d9822b" />
         <rect x={x - 4} y="103.8" width="8" height="1.3" rx=".6" fill="#f3b46a" opacity=".7" />
       </g>)}
       {/* Helideck on struts: green perimeter lights, the circle and the H in perspective. */}
-      <path d="M66 56L74 51M112 56L104 51M120 52L110 56" stroke="#3b5070" strokeWidth="1" />
-      <path d="M58 51H128L133 47H63Z" fill="#26384f" stroke="#9fb3c8" strokeOpacity=".5" strokeWidth=".5" />
+      <path d="M66 56L74 51M112 56L104 51M120 52L110 56" stroke={heroTone('#3b5070')} strokeWidth="1" />
+      <path d="M58 51H128L133 47H63Z" fill={heroTone('#26384f')} stroke={heroTone('#9fb3c8')} strokeOpacity=".5" strokeWidth=".5" />
       <ellipse cx="96" cy="49" rx="17" ry="1.6" fill="none" stroke="#e7c25a" strokeOpacity=".55" strokeWidth=".5" />
       <path d="M92 49.6h8M93 48.4v2.4M99 48.4v2.4" stroke="#e8edf2" strokeOpacity=".5" strokeWidth=".5" />
       {[60, 72, 84, 96, 108, 120, 130].map(x => <circle key={x} cx={x} cy={x > 125 ? 49 : 51} r=".75" fill="#7dfca0" />)}
       {/* Radio mast with a red light. */}
-      <path d="M70 56V30M66 36h8M67 42h6" stroke="#5c7392" strokeWidth=".7" />
+      <path d="M70 56V30M66 36h8M67 42h6" stroke={heroTone('#5c7392')} strokeWidth=".7" />
       <circle className="beacon" cx="70" cy="29" r="1.3" fill="#ff5a4f" />
       {/* Workover derrick over the well bay: the injection well runs straight down beneath it. */}
-      <path d={HERO_PLATFORM_STEEL.derrick} stroke="#4a5f7a" strokeWidth=".85" />
-      <path d="M56 97L51 20" stroke="#a9bfd8" strokeOpacity=".4" strokeWidth=".6" />
-      <path d="M44 20H52V16H44Z" fill="#2c4060" />
+      <path d={HERO_PLATFORM_STEEL.derrick} stroke={heroTone('#4a5f7a', '#5d6c77')} strokeWidth=".85" />
+      <path d="M56 97L51 20" stroke={heroTone('#a9bfd8')} strokeOpacity=".4" strokeWidth=".6" />
+      <path d="M44 20H52V16H44Z" fill={heroTone('#2c4060')} />
       <circle className="beacon slow" cx="48" cy="14" r="1.8" fill="#ff5a4f" />
   </>
 ));
@@ -1851,16 +1899,16 @@ const SitePlatformDeck = React.memo(() => (
 const SitePlatformTop = React.memo(() => (
   <>
     {/* Pedestal crane: lattice boom resting over the water, a lit cab. */}
-      <path d="M6 66V58H14V66Z" fill="#22344b" />
-      <path d="M2 50H16V58H2Z" fill="#2b3e57" stroke="#89a0bd" strokeOpacity=".35" strokeWidth=".5" />
-      <rect x="4" y="52" width="5" height="3" fill="#f0cd8e" opacity=".85" />
-      <path d={HERO_PLATFORM_STEEL.boom} stroke="#53698a" strokeWidth=".7" fill="none" />
-      <path d="M-66 20V46" stroke="#7d93ad" strokeOpacity=".55" strokeWidth=".5" />
+      <path d="M6 66V58H14V66Z" fill={heroTone('#22344b')} />
+      <path d="M2 50H16V58H2Z" fill={heroTone('#2b3e57', '#c39c42')} stroke={heroTone('#89a0bd')} strokeOpacity=".35" strokeWidth=".5" />
+      <rect x="4" y="52" width="5" height="3" fill={heroTone('#f0cd8e', '#33434f')} opacity=".85" />
+      <path d={HERO_PLATFORM_STEEL.boom} stroke={heroTone('#53698a', '#b8923a')} strokeWidth=".7" fill="none" />
+      <path d="M-66 20V46" stroke={heroTone('#7d93ad', '#3f4f5b')} strokeOpacity=".55" strokeWidth=".5" />
       <circle className="beacon" cx="-66" cy="19" r="1.3" fill="#ff5a4f" />
       {/* Floodlights on the decks with their glow. White corner lights flash Morse U. */}
       {HERO_PLATFORM_FLOODS.map(([x, y]) => <g key={`${x}-${y}`}>
         <circle cx={x} cy={y} r="1" fill="#fff3d6" />
-        <ellipse cx={x} cy={y + 5} rx="16" ry="9" fill="url(#site-flood)" />
+        <ellipse cx={x} cy={y + 5} rx="16" ry="9" fill="url(#site-flood)" style={{ opacity: 'var(--wx-lamps, 1)' }} />
       </g>)}
       <circle className="morse" cx="-7" cy="100" r="1.2" fill="#ffffff" /><circle className="morse" cx="117" cy="100" r="1.2" fill="#ffffff" />
   </>

@@ -611,15 +611,63 @@ code, kbd, .mono {
   to { opacity: 1; }
 }
 
-.hero-moon {
+/* The sun and the moon move over the open sky, from the end of the text (east) to the right edge (west).
+   --moon-x and --sun-x are 0 in the east and 1 in the west. --moon-y and --sun-y are the height over the horizon. */
+.hero-moon,
+.hero-sun {
   --moon-size: clamp(28px, 2.5vw, 38px);
+  --sky-east: min(88%, 6% + 700px);
   position: absolute;
-  /* The moon centre is at 95.5 %, so its path falls on open water to the right of the carrier. */
-  left: calc(95.5% - var(--moon-size) / 2);
-  top: 28%;
+  left: calc(var(--sky-east) * (1 - var(--moon-x, 1)) + 95.5% * var(--moon-x, 1) - var(--moon-size) / 2);
+  top: calc((100% - var(--hero-sea-h)) * (1 - var(--moon-y, .64)) - var(--moon-size) / 2);
   width: var(--moon-size);
   aspect-ratio: 1;
 }
+.hero-sun {
+  left: calc(var(--sky-east) * (1 - var(--sun-x, 1)) + 95.5% * var(--sun-x, 1) - var(--moon-size) / 2);
+  top: calc((100% - var(--hero-sea-h)) * (1 - var(--sun-y, .64)) - var(--moon-size) / 2);
+  border-radius: 50%;
+  opacity: var(--wx-sun-op, 0);
+  background: radial-gradient(circle, #fffefa 0 38%, color-mix(in srgb, rgb(var(--wx-glow, 255 255 255)) 40%, #fff) 48%, rgb(var(--wx-glow, 255 255 255) / .38) 56%, transparent 70%);
+}
+.hero-sun::before {
+  content: '';
+  position: absolute;
+  inset: -260%;
+  background: radial-gradient(circle, rgb(var(--wx-glow, 255 255 255) / .42), rgb(var(--wx-glow, 255 255 255) / .16) 22%, rgb(var(--wx-glow, 255 255 255) / .05) 44%, transparent 68%);
+}
+/* On a phone the text covers the sky, so both discs keep one free place at the top right. */
+@media (max-width: 600px) {
+  .hero-moon,
+  .hero-sun { left: calc(91% - var(--moon-size) / 2); top: 28%; }
+  .hero-sun { z-index: 1; } /* over the veil, which covers the whole width here */
+  .hero-sun::before { opacity: .5; }
+  .hero-farm { opacity: calc(1 - .6 * var(--wx-light, 0)); } /* the links stand in front of the turbines here */
+  .hero-moon:not([data-light="on"]) { display: none; }
+}
+/* The light on the horizon around a low sun. It is wide, flat and weak. */
+.hero-sunglow {
+  --sky-east: min(88%, 6% + 700px);
+  position: absolute;
+  inset: 0 0 var(--hero-sea-h);
+  opacity: var(--wx-glow-op, 0);
+  background: radial-gradient(ellipse 62% 58% at calc(var(--sky-east) * (1 - var(--sun-x, 1)) + 95.5% * var(--sun-x, 1)) 100%, rgb(var(--wx-glow, 255 255 255) / .62), rgb(var(--wx-glow, 255 255 255) / .26) 42%, transparent);
+}
+/* The calm side behind the text. --wx-veil is the dark colour of the sky at this hour. */
+.hero-veil {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, rgb(var(--wx-veil, 8 14 28) / .94) 0%, rgb(var(--wx-veil, 8 14 28) / .72) 29%, rgb(var(--wx-veil, 8 14 28) / .15) 58%, transparent 78%);
+}
+.hero-veil::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  opacity: min(1, calc(var(--wx-light, 0) + .6 * var(--wx-glow-op, 0)));
+  /* By day the sky is light, so the veil covers the whole text column (about 620 px) and then opens. */
+  background: linear-gradient(90deg, rgb(var(--wx-veil, 8 14 28) / .88) 0, rgb(var(--wx-veil, 8 14 28) / .86) calc(6% + 560px), rgb(var(--wx-veil, 8 14 28) / .46) calc(6% + 700px), transparent calc(6% + 940px));
+}
+.hero-cirrus { position: absolute; left: 0; top: 0; width: 100%; height: 62%; opacity: var(--wx-cirrus, 0); }
 
 .hero-moon > svg { filter: blur(var(--moon-blur, 0px)); overflow: visible; }
 
@@ -661,7 +709,7 @@ code, kbd, .mono {
 .hero-deck {
   position: absolute;
   inset: 0 0 var(--hero-sea-h);
-  background: linear-gradient(180deg, #131f33 0%, #1a2a43 68%, rgba(26, 42, 67, 0) 100%);
+  background: linear-gradient(180deg, var(--wx-top, #131f33) 0%, var(--wx-mid, #1a2a43) 68%, transparent 100%);
 }
 .hero-fog {
   position: absolute;
@@ -669,7 +717,7 @@ code, kbd, .mono {
   right: 0;
   bottom: var(--hero-sea-h);
   height: 62%;
-  background: linear-gradient(0deg, rgba(122, 142, 167, .6), rgba(122, 142, 167, .28) 45%, rgba(122, 142, 167, 0));
+  background: linear-gradient(0deg, rgb(var(--wx-haze, 122 142 167) / .6), rgb(var(--wx-haze, 122 142 167) / .28) 45%, transparent);
 }
 
 .hero-rain {
@@ -704,7 +752,7 @@ body:has(#app-loader) .hero-rain-drop { animation-play-state: paused; }
   position: absolute;
   width: 1px;
   height: var(--rain-length);
-  background: linear-gradient(transparent, #abc9df 75%, transparent);
+  background: linear-gradient(transparent, color-mix(in srgb, #f2f7fa var(--wx-day, 0%), #abc9df) 75%, transparent);
 }
 
 .hero-rain::after {
@@ -714,6 +762,15 @@ body:has(#app-loader) .hero-rain-drop { animation-play-state: paused; }
   height: 70px;
   background: linear-gradient(0deg, rgba(157, 184, 204, .1), transparent);
 }
+
+/* Snow: three sheets of flakes. Each sheet has the slant of the wind and falls by one tile, so the loop has no seam. */
+.hero-snow { position: absolute; inset: 0; overflow: hidden; pointer-events: none; mask-image: linear-gradient(90deg, rgba(0, 0, 0, .3), #000 65%); }
+.hero-snow-sheet { position: absolute; inset: -70% -25%; rotate: var(--snow-slant, 30deg); animation: snowFall260 7s linear infinite; }
+.hero-snow-sheet--320 { animation: snowFall320 6s linear infinite; }
+.hero-snow-sheet--400 { animation: snowFall400 5s linear infinite; }
+@keyframes snowFall260 { to { transform: translateY(260px); } }
+@keyframes snowFall320 { to { transform: translateY(320px); } }
+@keyframes snowFall400 { to { transform: translateY(400px); } }
 
 @keyframes rainArrival {
   from { opacity: 0; }
@@ -750,7 +807,7 @@ body:has(#app-loader) .hero-rain-drop { animation-play-state: paused; }
   overflow: hidden;
 }
 /* The flat tones of the shader base (horizon, middle, near water). They show until the shader is ready. */
-.hero-sea { background: linear-gradient(180deg, #2b4263 0%, #12223b 42%, #040a15 100%); }
+.hero-sea { background: linear-gradient(180deg, var(--wx-far, #2b4263) 0%, var(--wx-sea, #12223b) 42%, var(--wx-near, #040a15) 100%); }
 .hero-sea__canvas,
 .hero-sea__svg { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
 /* The canvas fades in over the flat tones when the program is ready. */
@@ -793,7 +850,8 @@ body:has(#app-loader) .hero-rain-drop { animation-play-state: paused; }
 
 /* The label above the carrier's tanks: 11 px on screen at 1440 px wide (the site is 648 px for 540 units, so 9.17 units).
    Below 932 px the site is under 470 px wide and the label would render under 8 px, so it is hidden. */
-.hero-ship__label { fill: var(--sim-ink-muted, #9fb0c0); font: 9.17px var(--sim-font-ui); letter-spacing: .02em; pointer-events: none; }
+.hero-ship__label { fill: color-mix(in srgb, #eef3f6 var(--wx-day, 0%), var(--sim-ink-muted, #9fb0c0)); font: 9.17px var(--sim-font-ui); letter-spacing: .02em; pointer-events: none;
+  paint-order: stroke; stroke: rgb(var(--wx-veil, 8 14 28) / .6); stroke-width: 2.2px; stroke-linejoin: round; }
 @media (max-width: 931px) { .hero-ship__label { display: none; } }
 
 /* The carrier's position comes from the hero clock. The live water canvas lifts and pitches the hull on the same wave
@@ -1222,7 +1280,7 @@ body:has(#app-loader) .hero-rain-drop { animation-play-state: paused; }
 }
 .hero-water__back {
   z-index: 1;
-  background: linear-gradient(180deg, #15344f 0%, #0e263c 55%, #0a1a2c 100%);
+  background: linear-gradient(180deg, var(--wx-deep-0, #15344f) 0%, var(--wx-deep-1, #0a1a2c) 100%);
 }
 /* The depth haze: clear at the top, dark at the seabed. */
 .hero-water__back::after {
@@ -1359,6 +1417,8 @@ body:has(#app-loader) .hero-rain-drop { animation-play-state: paused; }
   left: max(24px, 6%);
   right: 24px;
   max-width: 620px;
+  /* The quiet text gets lighter by day, because the sky behind it is lighter. */
+  --sim-ink-muted: color-mix(in srgb, #dde7ee var(--wx-day, 0%), #9fb0c0);
 }
 .hero-role { margin: 0 0 8px; color: var(--sim-ink-muted); font: 600 15px/1.4 var(--sim-font-ui); }
 .hero-summary {

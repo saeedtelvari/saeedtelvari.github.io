@@ -41,7 +41,7 @@ test('the drawn surface has the same 6 times scale as the orbits, and stays in t
   for (let x = 0; x < 1440; x += 7) assert.ok(Math.abs(gale.y(x, 3)) <= 1.1 * gale.amplitude + 1e-9);
 });
 
-test('the waves run to the right for a west wind and to the left for an east wind', () => {
+test('the waves run to the right for side 1 (an east wind) and to the left for side -1 (a west wind)', () => {
   const wave = H.heroWaterWave(6.25, 1.8, 0.95);
   for (const side of [1, -1]) {
     const s = H.heroWaterSurface(wave, 1.8, 0.95, side), speed = wave.omega / s.k;
@@ -81,11 +81,12 @@ test('the specks are seeded and inside the stated ranges', () => {
 });
 
 test('the drift follows the east part of the current', () => {
-  near(H.heroWaterDrift(0.6, 90, false), 7, 1e-9, 'east at 0.6 km/h on desktop');
-  near(H.heroWaterDrift(0.6, 90, true), 3, 1e-9, 'east at 0.6 km/h on a phone');
-  near(H.heroWaterDrift(0.6, 270, false), -7, 1e-9, 'west');
+  // The scene looks south, so east is on the left.
+  near(H.heroWaterDrift(0.6, 90, false), -7, 1e-9, 'east at 0.6 km/h on desktop');
+  near(H.heroWaterDrift(0.6, 90, true), -3, 1e-9, 'east at 0.6 km/h on a phone');
+  near(H.heroWaterDrift(0.6, 270, false), 7, 1e-9, 'west');
   near(H.heroWaterDrift(0.6, 0, false), 0, 1e-9, 'north gives no sideways drift');
-  assert.ok(H.heroWaterDrift(0.6, 214, false) < 0, '214 degrees goes towards the west');
+  assert.ok(H.heroWaterDrift(0.6, 214, false) > 0, '214 degrees goes towards the west');
   assert.equal(H.heroWaterDrift(null, 214, false), 0);
   assert.match(source, /towards/);
 });
