@@ -663,7 +663,11 @@ const HeroSection = React.memo(({ sectionRef }) => {
       <path d={HERO_PATHS.caprock} className="hero-rock--cap" />
       <HeroBeds beds={heroStack.seals} />
       <path d={AQUIFER_PATH} className="hero-rock--base" />
-      <g clipPath="url(#hero-lower-rock)"><HeroBeds beds={heroStack.under} /></g>
+      <g clipPath="url(#hero-lower-rock)">
+        <HeroBeds beds={heroStack.under} />
+        {/* In the same group as the beds, so the photo blends with their colour. */}
+        <rect width="1000" height="580" fill="url(#descent-rock-shale)" mask="url(#hero-lower-texture-mask)" style={{ mixBlendMode: 'soft-light' }}/>
+      </g>
       {[HERO_PATHS.overlying, HERO_PATHS.storage].map((d, i) => (
         <g key={i} clipPath={`url(#hero-in-sand-${i})`}>
           <path d={d} className="hero-rock--sand" />
@@ -674,7 +678,6 @@ const HeroSection = React.memo(({ sectionRef }) => {
       {/* A light line on the outline of each aquifer. It shows where the seal starts. */}
       {[HERO_PATHS.overlying, HERO_PATHS.storage].map((d, i) => <path key={i} d={d} className="hero-sand-edge" fill="none" vectorEffect="non-scaling-stroke" />)}
       <g clipPath="url(#hero-lower-rock)">
-        <rect width="1000" height="580" fill="url(#descent-rock-shale)" mask="url(#hero-lower-texture-mask)" style={{ mixBlendMode: 'soft-light' }}/>
         <rect width="1000" height="580" fill="url(#hero-descent-bridge)"/>
       </g>
       {detail && <GeologyTexture faults={heroGeology.faults} geology={heroGeology} />}
