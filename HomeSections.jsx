@@ -26,35 +26,51 @@ const useCopyStatus = () => {
   return [status, copy];
 };
 
+// A thin cut through four rock layers at the top of each sheet. The section sets the colours.
+const SectionStrata = () => (
+  <svg className="sheet__strata" viewBox="0 0 1040 56" preserveAspectRatio="none" aria-hidden="true">
+    <path d="M0 0H1040V56H0Z" />
+    <path d="M0 15C150 4 268 25 430 17S716 5 850 16s146 5 190 0V56H0Z" />
+    <path d="M0 29C130 37 262 20 420 28s300 15 432 4 140-7 188-2V56H0Z" />
+    <path d="M0 43C180 33 300 52 470 45S760 33 890 43s110 4 150 0V56H0Z" />
+  </svg>
+);
+
 const SiteSection = ({ id, title, children }) => (
   <section id={id} className="section-panel" aria-labelledby={`${id}-title`}>
     <div className="sheet">
+      <SectionStrata />
       <h2 id={`${id}-title`} className="section-title">{title}</h2>
       {children}
     </div>
   </section>
 );
 
-const SITE_THEMES = ['CO₂ storage in depleted gas fields', 'Uncertainty at field scale', 'Machine learning for upscaling and digital rock'];
+const SITE_THEMES = [
+  ['VE models for depleted gas fields', 'Three-phase CO₂–methane–brine VE with a black-oil approximation, checked against compositional simulation and up to 100× faster (preprint, 2026).'],
+  ['Storage screening under uncertainty', 'Ensembles of fast VE runs that test many scenarios and uncertain reservoir properties at field scale.'],
+  ['Machine learning for upscaling and digital rock', 'CNNs that upscale permeability tensors and predict two-phase flow properties from micro-CT images.'],
+];
 
-const ActivityList = ({ items = SITE_ACTIVITY, initial = 4 }) => {
+const ActivityList = ({ items = SITE_ACTIVITY, initial = 5 }) => {
   const [expanded, setExpanded] = useState(false);
   const shown = expanded ? items : items.slice(0, initial);
   return (
     <div className="activity">
-      <h3 className="activity__title">Recent</h3>
+      <h3 className="activity__title">Recent activity</h3>
       <ol className="activity__list" id="activity-list">
         {shown.map(item => (
           <li key={`${item.month}-${item.title}`} className="activity__item">
             <time dateTime={item.month}>{item.date}</time>
             <h4>{item.title}</h4>
+            <p>{item.body}</p>
           </li>
         ))}
       </ol>
       {items.length > initial && (
         <button type="button" className="btn btn--quiet btn--small" aria-expanded={expanded} aria-controls="activity-list"
           onClick={() => setExpanded(!expanded)}>
-          {expanded ? 'Show less' : 'Show more'}
+          {expanded ? 'Show recent activity only' : 'Show earlier activity'}
         </button>
       )}
     </div>
@@ -66,14 +82,31 @@ const ResearchSection = () => (
     <div className="research">
       <div className="research__main">
         <p className="lead">
-          I study how injected CO₂ moves through depleted gas reservoirs, and how to simulate it quickly at field scale.
+          I’m a PhD candidate in Petroleum Engineering at Heriot-Watt University. I study how injected CO₂ migrates through
+          depleted gas reservoirs, and how to simulate it quickly at field scale.
         </p>
         <p>
-          My main tool is the <a href="./ve-story.html">vertical-equilibrium (VE) model</a>. It turns a 3D reservoir into a fast 2D problem.
+          My main tool is the vertical-equilibrium (VE) model, which assumes that CO₂, methane and brine separate vertically
+          under buoyancy. That reduces a 3D reservoir model to 2D and makes it fast enough for screening, uncertainty
+          quantification and optimisation studies. I build these models in MRST, apply them to depleted gas fields in
+          a field-scale case study, and teach MRST’s rapid-prototyping framework at Heriot-Watt.
         </p>
-        <ul className="themes">
-          {SITE_THEMES.map(theme => <li key={theme}>{theme}</li>)}
-        </ul>
+        <h3>Themes</h3>
+        <dl className="themes">
+          {SITE_THEMES.map(([term, detail]) => (
+            <div key={term}><dt>{term}</dt><dd>{detail}</dd></div>
+          ))}
+        </dl>
+        <h3>Methods and tools</h3>
+        <p className="methods">
+          VE modelling, multiphase and compositional simulation, permeability upscaling and scientific machine learning,
+          in MATLAB and MRST, Python, and Julia with JutulDarcy.
+        </p>
+        <h3>Background</h3>
+        <p>
+          BSc and MSc in Petroleum Engineering from Amirkabir University of Technology, Tehran, focused on reservoir
+          simulation and machine learning for upscaling and digital rock.
+        </p>
       </div>
       <div className="research__aside"><ActivityList /></div>
     </div>
@@ -140,25 +173,42 @@ const SiteAuthors = ({ authors }) => (
   </p>
 );
 
+// The latest papers are open. The older papers are behind a button.
+const SITE_PUBS_SHOWN = 2;
+
 const PublicationsSection = () => {
   const [status, copy] = useCopyStatus();
+  const [expanded, setExpanded] = useState(false);
+  // A link to one of the older papers opens the full list first.
+  useEffect(() => {
+    const open = () => {
+      const older = SITE_PUBLICATIONS.slice(SITE_PUBS_SHOWN).find(pub => window.location.hash === `#pub-${pub.id}`);
+      if (!older) return;
+      setExpanded(true);
+      requestAnimationFrame(() => siteScrollTo(`pub-${older.id}`));
+    };
+    open();
+    window.addEventListener('hashchange', open);
+    return () => window.removeEventListener('hashchange', open);
+  }, []);
   return (
     <SiteSection id="publications" title="Publications">
-      <ol className="pubs">
-        {SITE_PUBLICATIONS.map(pub => (
+      <ol className="pubs" id="pubs-list">
+        {(expanded ? SITE_PUBLICATIONS : SITE_PUBLICATIONS.slice(0, SITE_PUBS_SHOWN)).map(pub => (
           <li key={pub.id} id={`pub-${pub.id}`} className="pub">
             <span className="pub__year">{pub.year}</span>
             <div className="pub__body">
               <h3 className="pub__title"><a href={pub.url} target="_blank" rel="noreferrer">{pub.title}</a></h3>
               <SiteAuthors authors={pub.authors} />
               <p className="pub__venue"><span className="pub__status">{pub.status}</span>{pub.venue}</p>
+              <p className="pub__summary">{pub.summary}</p>
               <div className="pub__actions">
-                <a className="btn btn--quiet btn--small" href={pub.url} target="_blank" rel="noreferrer" aria-label={`DOI ${pub.doi}`} title={pub.doi}>
-                  <Icon name="external" size={15} />DOI
+                <a className="btn btn--quiet btn--small" href={pub.url} target="_blank" rel="noreferrer">
+                  <Icon name="external" size={15} />DOI {pub.doi}
                 </a>
                 <button type="button" className="btn btn--quiet btn--small" onClick={() => copy(pub.id, pub.bibtex)}
-                  aria-label={`BibTeX: copy for ${pub.title}`}>
-                  <Icon name={status[pub.id] === 'Copied' ? 'check' : 'copy'} size={15} />{status[pub.id] || 'BibTeX'}
+                  aria-label={`Copy BibTeX for ${pub.title}`}>
+                  <Icon name={status[pub.id] === 'Copied' ? 'check' : 'copy'} size={15} />{status[pub.id] || 'Copy BibTeX'}
                 </button>
                 <span className="visually-hidden" aria-live="polite">{status[pub.id] ? `${status[pub.id]}: BibTeX for ${pub.title}` : ''}</span>
               </div>
@@ -166,8 +216,14 @@ const PublicationsSection = () => {
           </li>
         ))}
       </ol>
+      {SITE_PUBLICATIONS.length > SITE_PUBS_SHOWN && (
+        <button type="button" className="btn btn--quiet btn--small pubs__toggle" aria-expanded={expanded} aria-controls="pubs-list"
+          onClick={() => setExpanded(!expanded)}>
+          {expanded ? 'Show the latest papers only' : `Show all ${SITE_PUBLICATIONS.length} papers`}
+        </button>
+      )}
       <p className="pubs__more">
-        All papers: <a href={SITE_LINKS.scholar} target="_blank" rel="noreferrer">Google Scholar</a> and{' '}
+        Citations and new work: <a href={SITE_LINKS.scholar} target="_blank" rel="noreferrer">Google Scholar</a> and{' '}
         <a href={SITE_LINKS.orcid} target="_blank" rel="noreferrer">ORCID</a>.
       </p>
     </SiteSection>
@@ -175,10 +231,10 @@ const PublicationsSection = () => {
 };
 
 const SITE_CONTACT_PROFILES = [
-  ['scholar', 'Google Scholar', SITE_LINKS.scholar],
-  ['orcid', 'ORCID', SITE_LINKS.orcid],
-  ['github', 'GitHub', SITE_LINKS.github],
-  ['linkedin', 'LinkedIn', SITE_LINKS.linkedin],
+  ['scholar', 'Google Scholar', 'Publications and citations', SITE_LINKS.scholar],
+  ['orcid', 'ORCID', SITE_LINKS.orcidId, SITE_LINKS.orcid],
+  ['github', 'GitHub', SITE_LINKS.githubUser, SITE_LINKS.github],
+  ['linkedin', 'LinkedIn', SITE_LINKS.linkedinUser, SITE_LINKS.linkedin],
 ];
 
 const ContactSection = () => {
@@ -187,7 +243,7 @@ const ContactSection = () => {
     <SiteSection id="contact" title="Contact">
       <div className="contact">
         <div className="contact__main">
-          <p className="lead">Questions or ideas? Email me.</p>
+          <p className="lead">For collaborations, preprints or questions about VE models and the VE simulator, email me.</p>
           <div className="contact__email">
             <a href={`mailto:${SITE_LINKS.email}`}><Icon name="mail" size={18} />{SITE_LINKS.email}</a>
             <button type="button" className="btn btn--quiet btn--small" onClick={() => copy('email', SITE_LINKS.email)} aria-label="Copy email address">
@@ -196,13 +252,14 @@ const ContactSection = () => {
             <span className="visually-hidden" aria-live="polite">{status.email ? `${status.email}: email address` : ''}</span>
           </div>
           <p className="contact__cv"><a href="./cv.html">CV</a></p>
+          <p className="contact__address"><Icon name="pin" size={16} />Institute of GeoEnergy Engineering, Heriot-Watt University, Edinburgh, UK</p>
         </div>
         <ul className="contact__profiles">
-          {SITE_CONTACT_PROFILES.map(([icon, label, href]) => (
+          {SITE_CONTACT_PROFILES.map(([icon, label, detail, href]) => (
             <li key={icon}>
               <a href={href} target="_blank" rel="noreferrer">
                 <Icon name={icon} size={18} />
-                <span><strong>{label}</strong></span>
+                <span><strong>{label}</strong><small>{detail}</small></span>
               </a>
             </li>
           ))}

@@ -1,5 +1,89 @@
 // A continuous material cutaway, from the hero's aquifer to crystalline basement. The rock is
 // drawn below the hero, behind every section sheet and the footer (the last measured height).
+// ---- rock colours (pure): sea blue, green slate, plum shale and red sandstone, from the top to the basement
+const DESCENT_ZONES = [[34, 78, 116], [28, 92, 92], [88, 58, 104], [128, 68, 56]];
+const DESCENT_LIGHTS = [[164, 208, 236], [156, 214, 204], [214, 180, 224], [240, 190, 164]];
+const DESCENT_SHADE = { shale: .5, siltstone: .78, sandstone: 1.02, limestone: 1.24, dolomite: 1.12, basement: .56 };
+const descentMix = (table, y, centres) => {
+  let i = 0;
+  while (i < centres.length - 2 && y > centres[i + 1]) i++;
+  const t = Math.max(0, Math.min(1, (y - centres[i]) / (centres[i + 1] - centres[i])));
+  const from = table[Math.min(i, table.length - 1)], to = table[Math.min(i + 1, table.length - 1)];
+  return from.map((value, n) => value + (to[n] - value) * t);
+};
+const descentColor = (y, centres, material) => `rgb(${descentMix(DESCENT_ZONES, y, centres).map(value => Math.round(value * DESCENT_SHADE[material])).join(' ')})`;
+const descentLight = (y, centres) => descentMix(DESCENT_LIGHTS, y, centres).map(Math.round).join(' ');
+// ---- end rock colours
+
+// Slow streaks of brine follow each sandstone bed and small CO₂ bubbles rise to its seal. Each position is a function
+// of time. The canvas moves with the page, so a scroll does not shift the streaks against the rock.
+const descentFlow = (canvas, flowRef) => {
+  const box = canvas.parentElement, ctx = canvas.getContext('2d');
+  const still = siteReducedMotion();
+  const noise = seed => { const n = Math.sin(seed * 91.7 + 47.3) * 24634.6345; return n - Math.floor(n); };
+  let frame = 0, last = 0, width = 0, height = 0, offset = -1;
+  const sample = (line, x) => { const at = Math.max(0, Math.min(59.999, x / 24)), i = Math.floor(at); return line[i] + (line[i + 1] - line[i]) * (at - i); };
+  const draw = now => {
+    const flow = flowRef.current, area = box.getBoundingClientRect(), view = window.innerHeight;
+    if (!flow || !area.height || area.top > view || area.bottom < 0) return;
+    // The canvas is 1.6 windows tall. It moves only when the window comes near one of its ends.
+    const tall = Math.min(area.height, Math.round(view * 1.6)), scroll = -area.top;
+    if (offset < 0 || tall !== height || area.width !== width || (scroll < offset && offset > 0) || (scroll + view > offset + tall && offset + tall < area.height - 1)) {
+      const ratio = Math.min(window.devicePixelRatio || 1, area.width < 700 ? 2 : 1.25);
+      offset = Math.round(Math.max(0, Math.min(area.height - tall, scroll - view * .3)));
+      if (tall !== height || area.width !== width) {
+        width = area.width; height = tall;
+        canvas.width = Math.round(width * ratio); canvas.height = Math.round(height * ratio);
+        canvas.style.height = `${height}px`;
+      }
+      canvas.style.transform = `translateY(${offset}px)`;
+    }
+    const sx = width / 1440, sy = area.height / flow.total, k = canvas.width / width, time = now / 1000;
+    ctx.setTransform(k, 0, 0, k, 0, -offset * k);
+    ctx.clearRect(0, offset, width, height);
+    ctx.lineCap = 'round';
+    const count = Math.max(7, Math.round(width / 80));
+    for (const bed of flow.beds) {
+      const low = Math.min(bed.top[0], bed.top[30], bed.top[60]) * sy - 60, high = Math.max(bed.bottom[0], bed.bottom[30], bed.bottom[60]) * sy + 60;
+      if (high < offset || low > offset + height) continue;
+      const at = (x, lane) => { const top = sample(bed.top, x / sx); return (top + (sample(bed.bottom, x / sx) - top) * lane) * sy; };
+      const room = x => Math.min(1, Math.max(0, (sample(bed.bottom, x / sx) - sample(bed.top, x / sx)) * sy - 10) / 16);
+      const way = bed.seed % 2 ? 1 : -1;
+      for (let i = 0; i < count; i++) {
+        const seed = bed.seed * 53 + i, length = 16 + noise(seed) * 34, speed = 7 + noise(seed + .3) * 11, lane = .16 + noise(seed + .6) * .68;
+        const travel = (noise(seed + .9) * (width + 120) + time * speed) % (width + 120) - 60, x = way > 0 ? travel : width - travel;
+        ctx.strokeStyle = `rgb(${bed.light} / ${(.16 + noise(seed + .2) * .26) * room(x)})`;
+        ctx.lineWidth = .8 + noise(seed + .4) * .8;
+        ctx.beginPath();
+        ctx.moveTo(x - length / 2, at(x - length / 2, lane)); ctx.lineTo(x, at(x, lane)); ctx.lineTo(x + length / 2, at(x + length / 2, lane));
+        ctx.stroke();
+      }
+      for (let i = 0; i < count / 2; i++) {
+        const seed = bed.seed * 71 + i + .5, period = 16 + noise(seed) * 16, age = (noise(seed + .2) + time / period) % 1;
+        const x = noise(seed + .7) * width + Math.sin(time * .5 + i * 2) * 2.5 + way * age * 14;
+        ctx.fillStyle = `rgb(150 214 196 / ${.55 * Math.sin(Math.PI * age) * room(x)})`;
+        ctx.beginPath(); ctx.arc(x, at(x, .92 - .84 * age), 1.1 + noise(seed + .4) * 1.5, 0, 6.2832); ctx.fill();
+      }
+    }
+  };
+  const tick = now => {
+    frame = requestAnimationFrame(tick);
+    if (now - last < 32 || canvas.dataset.visible !== 'true') return;
+    last = now;
+    draw(now);
+  };
+  // Under reduced motion one still picture follows the scroll.
+  if (still) {
+    const paint = () => draw(0);
+    paint();
+    window.addEventListener('scroll', paint, { passive: true });
+    window.addEventListener('resize', paint);
+    return () => { window.removeEventListener('scroll', paint); window.removeEventListener('resize', paint); };
+  }
+  frame = requestAnimationFrame(tick);
+  return () => cancelAnimationFrame(frame);
+};
+
 const GeologicalDescent = ({ children }) => {
   const rootRef = React.useRef(null);
   const [heights, setHeights] = React.useState([1100, 900, 1500, 850, 240]);
@@ -8,6 +92,14 @@ const GeologicalDescent = ({ children }) => {
   // The rock lies below the fold: build it after the hero has painted.
   const [artReady, setArtReady] = React.useState(false);
   const liveRef = React.useRef(null);
+  // The live layer: water and CO₂ move through the sandstone. The art below fills flowRef with the beds.
+  const flowRef = React.useRef(null);
+  const canvasRef = React.useRef(null);
+
+  React.useEffect(() => {
+    if (!artReady || !canvasRef.current) return undefined;
+    return descentFlow(canvasRef.current, flowRef);
+  }, [artReady]);
 
   React.useEffect(() => {
     const ready = () => setArtReady(() => true);
@@ -69,8 +161,6 @@ const GeologicalDescent = ({ children }) => {
     'shale', 'sandstone', 'siltstone', 'dolomite', 'shale', 'limestone', 'shale', 'sandstone',
     'sandstone', 'siltstone', 'limestone', 'shale', 'dolomite', 'sandstone', 'shale', 'sandstone', 'basement',
   ];
-  // North Sea night: cool blue-grey flat colours. They fill the whole bed before its texture loads, and they tint it after.
-  const colors = { shale: '#1c2632', sandstone: '#52657a', siltstone: '#3c495a', limestone: '#5b6b7b', dolomite: '#566676', basement: '#445160' };
   const random = seed => { const n = Math.sin(seed * 127.1 + 311.7) * 43758.5453; return n - Math.floor(n); };
   const weights = materials.slice(0, -1).map((_, i) => .45 + random(i + 8) * 1.4);
   const basementLevel = total - footer - lastSection * .58;
@@ -78,6 +168,9 @@ const GeologicalDescent = ({ children }) => {
   const levels = [0];
   weights.forEach(weight => levels.push(levels[levels.length - 1] + weight / weightTotal * basementLevel));
   levels.push(total);
+  // The colour changes with depth, one zone behind each section. The material makes the bed lighter or darker.
+  const centres = heights.slice(0, -1).map((height, i) => heights.slice(0, i).reduce((sum, h) => sum + h, 0) + height / 2);
+  const colors = materials.map((material, i) => descentColor((levels[i] + levels[i + 1]) / 2 + (random(i + 90) - .5) * 420, centres, material));
   const smooth = value => { const t = Math.max(0, Math.min(1, value)); return t * t * t * (10 + t * (6 * t - 15)); };
   // Three sandstone deposits taper out; the remaining succession stays continuous.
   const pinch = (bed, x) => bed === 6 ? smooth((x - 180) / 640)
@@ -134,11 +227,10 @@ const GeologicalDescent = ({ children }) => {
   const trace = points => 'M' + points.map(([x, y]) => `${x.toFixed(1)} ${y.toFixed(1)}`).join('L');
   const beds = profiles.slice(0, -1).map((points, i) => trace(points) + 'L' +
     [...profiles[i + 1]].reverse().map(([x, y]) => `${x.toFixed(1)} ${y.toFixed(1)}`).join('L') + 'Z');
-  const middle = (i, x) => (boundaryY(i, x) + boundaryY(i + 1, x)) / 2;
-  const bedAt = (material, y) => materials.reduce((best, rock, i) =>
-    rock === material && Math.abs(levels[i] - y) < Math.abs(levels[best] - y) ? i : best, materials.indexOf(material));
-  const sandstoneBed = bedAt('sandstone', heights[0] * .22);
-  const lowerSandstone = bedAt('sandstone', heights[0] + heights[1] * .68);
+  // The porous beds for the live layer, sampled at 61 points from left to right.
+  const sampled = i => Float32Array.from({ length: 61 }, (_, n) => boundaryY(i, n * 24));
+  flowRef.current = { total, beds: materials.flatMap((material, i) => material !== 'sandstone' ? [] : [{ seed: i,
+    top: sampled(i), bottom: sampled(i + 1), light: descentLight((levels[i] + levels[i + 1]) / 2, centres) }]) };
   // Brittle carbonate intervals and granite host the fault/joint clusters.
   const fracturedBeds = [4, 12, 27, materials.length - 1];
   const fractureCounts = { shale: 0, siltstone: 1, sandstone: 2, limestone: 5, dolomite: 7, basement: 180 };
@@ -152,12 +244,11 @@ const GeologicalDescent = ({ children }) => {
   }));
 
   return (
+    <React.Fragment>
       <svg className="geological-descent-art" viewBox={`0 0 1440 ${total}`} preserveAspectRatio="none" aria-hidden="true">
         <defs>
-          {/* The photos of rock are warm. This filter drops their colour and gives them a cool blue-grey cast. */}
-          <filter id="descent-cool" colorInterpolationFilters="sRGB">
-            <feColorMatrix type="matrix" values=".17 .572 .058 0 0  .196 .658 .066 0 0  .225 .758 .077 0 0  0 0 0 1 0" />
-          </filter>
+          {/* The photos give the grain only. The colour comes from the flat bed below them. */}
+          <filter id="descent-grey" colorInterpolationFilters="sRGB"><feColorMatrix type="saturate" values="0" /></filter>
           <linearGradient id="descent-wrap-x">
             {[0, .15, .5, .85, 1].map((offset, i) => <stop key={i} offset={offset} stopColor="#fff" stopOpacity={[0, .2, 1, .2, 0][i]} />)}
           </linearGradient>
@@ -168,7 +259,7 @@ const GeologicalDescent = ({ children }) => {
           {[...new Set(materials)].map(material => (
             <React.Fragment key={material}>
               <pattern id={`descent-raw-${material}`} width="840" height="840" patternUnits="userSpaceOnUse">
-                <image filter="url(#descent-cool)" href={texturesOn ? `./assets/geology-${material}.webp?v=3` : undefined} width="840" height="840" preserveAspectRatio="none" />
+                <image filter="url(#descent-grey)" href={texturesOn ? `./assets/geology-${material}.webp?v=3` : undefined} width="840" height="840" preserveAspectRatio="none" />
               </pattern>
               <pattern id={`descent-raw-${material}-x`} href={`#descent-raw-${material}`} patternTransform="translate(420 0)" />
               <pattern id={`descent-raw-${material}-y`} href={`#descent-raw-${material}`} patternTransform="translate(0 420)" />
@@ -195,19 +286,19 @@ const GeologicalDescent = ({ children }) => {
             <rect width="160" height="160" filter="url(#descent-mineral-grain)" />
           </pattern>
           <linearGradient id="descent-bridge" x1="0" y1="0" x2="0" y2="1">
-            <stop stopColor="#141c27" /><stop offset="1" stopColor="#141c27" stopOpacity="0" />
+            <stop stopColor="#15293d" /><stop offset="1" stopColor="#15293d" stopOpacity="0" />
           </linearGradient>
           <linearGradient id="descent-reading-veil">
-            <stop stopColor="#0f1722" stopOpacity=".45" /><stop offset=".2" stopColor="#0f1722" stopOpacity=".6" />
-            <stop offset=".8" stopColor="#0f1722" stopOpacity=".6" /><stop offset="1" stopColor="#0f1722" stopOpacity=".45" />
+            <stop stopColor="#0f1722" stopOpacity=".08" /><stop offset=".2" stopColor="#0f1722" stopOpacity=".3" />
+            <stop offset=".8" stopColor="#0f1722" stopOpacity=".3" /><stop offset="1" stopColor="#0f1722" stopOpacity=".08" />
           </linearGradient>
         </defs>
         <rect width="1440" height={total} fill="#0f1722" />
         {materials.map((material, i) => (
           <g key={i}>
-            <path data-bed={i} data-pinch-out={[6, 18, 37].includes(i) ? true : undefined} d={beds[i]} fill={colors[material]} />
+            <path data-bed={i} data-pinch-out={[6, 18, 37].includes(i) ? true : undefined} d={beds[i]} fill={colors[i]} />
             <path className="descent-rock" data-material={material} d={beds[i]} fill={`url(#descent-rock-${material})`} />
-            <path d={beds[i]} fill={colors[material]} opacity={.08 + random(i + 210) * .08} />
+            <path d={beds[i]} fill={colors[i]} opacity={.08 + random(i + 210) * .08} />
             <path d={beds[i]} fill="url(#descent-grain)" opacity={material === 'sandstone' || material === 'siltstone' ? '.09' : '.04'} />
             <g clipPath={`url(#descent-bed-${i})`} fill="none">
               {material !== 'basement' && (material === 'shale' ? [.12, .28, .43, .61, .76, .9] : [.24, .52, .78]).map(fraction => (
@@ -258,18 +349,11 @@ const GeologicalDescent = ({ children }) => {
         {structuralFaults.map((fault, i) => <path key={i} data-structural-fault={i}
           d={`M${faultX(fault, fault.y)} ${fault.y}l${fault.slope * fault.length} ${fault.length}`}
           fill="none" stroke="#aebccb" strokeOpacity=".28" strokeWidth=".8" />)}
-        {[sandstoneBed, lowerSandstone].map((bed, n) => (
-          <g key={bed} className="descent-motion" data-visible="false" clipPath={`url(#descent-bed-${bed})`}>
-            {[38, 1240].map(x => <React.Fragment key={x}>
-              <path d={`M${x} ${middle(bed, x)}l108 -4`} fill="none" stroke="#cfdae6" strokeOpacity=".12" strokeWidth="1" />
-              {[0, 1, 2].map(i => <ellipse key={i} className="descent-flow" cx={x} cy={middle(bed, x)} rx="3" ry="1.1"
-                fill="#d9e5f0" style={{ animationDelay: `${-i * 1.1 - n * 9}s` }} />)}
-            </React.Fragment>)}
-          </g>
-        ))}
         <rect width="1440" height={total} fill="url(#descent-reading-veil)" />
         <rect width="1440" height="240" fill="url(#descent-bridge)" />
       </svg>
+      <div className="descent-live" aria-hidden="true"><canvas ref={canvasRef} className="descent-motion" data-visible="false" /></div>
+    </React.Fragment>
   );
   }, [artReady, heights, texturesOn]);
 

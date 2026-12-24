@@ -73,19 +73,32 @@ test('no warm or brown literal applies to the homepage or the CV outside the sim
   }
 });
 
-test('the rock behind the sections has a blue cast: b is at least r for every colour, and the photos are cooled', () => {
+test('the rock and the sheets have one colour for each section, and the text on each sheet passes AA', () => {
   const source = read('GeologicalDescent.jsx');
-  const colours = [...source.matchAll(/#[0-9a-f]{6}\b|#[0-9a-f]{3}\b/gi)].map(match => match[0]);
-  assert.ok(colours.length >= 20, 'the descent colours were found');
-  for (const colour of colours) {
-    const [r, , b] = channels(colour);
-    assert.ok(b >= r, `${colour} has a warm cast`);
+  const block = source.slice(source.indexOf('// ---- rock colours'), source.indexOf('// ---- end rock colours'));
+  const { zones, color } = new Function(`${block}\nreturn { zones: DESCENT_ZONES, color: descentColor };`)();
+  assert.equal(zones.length, 4, 'research, projects, publications and contact');
+  for (const zone of zones) assert.ok(Math.max(...zone) - Math.min(...zone) >= 40, `${zone} is not grey`);
+  const centres = [500, 1500, 2500, 3500];
+  zones.forEach((zone, i) => assert.equal(color(centres[i], centres, 'sandstone'), `rgb(${zone.map(v => Math.round(v * 1.02)).join(' ')})`));
+  assert.match(source, /<image filter="url\(#descent-grey\)"/, 'the photos give the grain only');
+  const sections = rules.filter(rule => /--sec:/.test(rule.body));
+  assert.equal(sections.length, 4);
+  for (const { selector, body } of sections) {
+    const value = name => body.match(new RegExp(`${name}: (#[0-9a-f]{6})`))[1];
+    for (const ink of [value('--sec'), NORTH_SEA['--sim-ink'], NORTH_SEA['--sim-ink-muted']]) {
+      assert.ok(contrast(ink, value('--sec-sheet')) >= 4.5, `${selector}: ${ink}`);
+    }
   }
-  assert.match(source, /<filter id="descent-cool"[\s\S]*?feColorMatrix/, 'a filter cools the photos');
-  assert.match(source, /<image filter="url\(#descent-cool\)"/, 'every rock photo goes through the filter');
   // The hero and the descent meet in one cool colour.
   const hero = read('SubsurfaceHero.jsx').match(/id="hero-descent-bridge"[\s\S]*?<stop stopColor="(#[0-9a-f]{6})"/)[1];
   assert.equal(hero, source.match(/id="descent-bridge"[\s\S]*?<stop stopColor="(#[0-9a-f]{6})"/)[1]);
   const [r, , b] = channels(hero);
   assert.ok(b > r, 'the joint colour is cool');
+});
+
+test('the live layer in the rock stops off-screen and is still under reduced motion', () => {
+  const source = read('GeologicalDescent.jsx');
+  assert.match(source, /canvas\.dataset\.visible !== 'true'\) return;/);
+  assert.match(source, /const still = siteReducedMotion\(\);/);
 });

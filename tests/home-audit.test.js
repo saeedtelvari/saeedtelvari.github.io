@@ -21,16 +21,19 @@ test('the hero summary links to the id of the preprint card', () => {
   assert.match(read('index.html'), /up to 100× \(preprint, 2026\)/);
 });
 
-test('the homepage text stays short', () => {
+test('the top section stays short, and the publications show the two latest papers first', () => {
   const words = text => text.split(/\s+/).filter(Boolean).length;
-  const content = new Function(`${read('site-content.js')}\nreturn { SITE_PROJECTS, SITE_ACTIVITY, SITE_PUBLICATIONS };`)();
-  for (const project of content.SITE_PROJECTS) assert.ok(words(project.body) <= 22, `${project.id}: ${words(project.body)} words`);
-  for (const item of content.SITE_ACTIVITY) assert.equal(item.body, undefined, `${item.title} is one line`);
-  for (const pub of content.SITE_PUBLICATIONS) assert.equal(pub.summary, undefined, `${pub.id} has no summary`);
+  const content = new Function(`${read('site-content.js')}\nreturn { SITE_PUBLICATIONS };`)();
+  const years = content.SITE_PUBLICATIONS.map(pub => Number(pub.year));
+  assert.deepEqual(years, [...years].sort((a, b) => b - a), 'the latest papers come first');
+  const sections = read('HomeSections.jsx');
+  assert.match(sections, /const SITE_PUBS_SHOWN = 2;/);
+  assert.match(sections, /aria-expanded=\{expanded\} aria-controls="pubs-list"/, 'a button opens the older papers');
   const plain = html => html.replace(/<[^>]*>/g, ' ').replace(/\{' '\}/g, ' ').replace(/\s+/g, ' ').trim();
   const hero = read('SubsurfaceHero.jsx').match(/<p className="hero-summary[^>]*>([\s\S]*?)<\/p>/)[1];
   const loader = read('index.html').match(/<p class="hero-summary">([\s\S]*?)<\/p>/)[1];
   assert.match(plain(hero), /^I build fast models of CO 2 storage in depleted gas fields, up to 100× faster than full 3D/);
+  assert.ok(words(plain(hero)) <= 28, 'the hero has one sentence');
   assert.match(plain(loader), /^I build fast models of CO 2 storage in depleted gas fields, up to 100× faster than full 3D/, 'the loader shows the same text');
   assert.doesNotMatch(read('SubsurfaceHero.jsx') + read('colors_and_type.css'), /hero-doors/);
 });
@@ -77,7 +80,7 @@ test('the demos say which model they show, and the receipt does not claim a spee
   assert.doesNotMatch(receipt, /100×/);
   assert.match(read('hero-simulation-worker.js'), /performance\.now\(\)/);
   assert.match(hero, /hero-simulation-worker\.js\?v=11/);
-  assert.match(read('site-content.js'), /A teaching model of a saline aquifer\./);
+  assert.match(read('site-content.js'), /It is a teaching model of a saline aquifer\. The depleted-gas model is in the 2026 preprint\./);
 });
 
 test('the loader shows the hero text, and the font sheets do not block the first paint', () => {
