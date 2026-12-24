@@ -288,7 +288,7 @@ test('the player names the source with a link to open-meteo.com', () => {
   const scene = W.heroWeatherScene(W.heroWeatherMap(forecast({}), marine()), { phase: 0.5, lit: 1 }, NOON);
   assert.match(W.heroWeatherNote(scene).text, /^North Sea now \(day\), /);
   assert.equal(note.short, 'North Sea now: 9 m/s wind, light rain, 9 °C.', 'the player shows the short note');
-  assert.match(read('colors_and_type.css'), /@media \(max-width: 600px\)[\s\S]*\.hero-player__weather,\s*\n\s*\.hero-player__receipt \{ display: none; \}/, 'phones hide the note');
+  assert.match(heroSource, /id="hero-player-info" className="hero-player__info" hidden=\{!info\}/, 'the note opens with the info button');
 });
 
 test('the debug override reads the page address once', () => {

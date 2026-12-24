@@ -171,9 +171,9 @@ test('depth axis is linear below its break and exaggeration follows the rendered
 });
 
 test('playback is slow during injection and fast during migration', () => {
-  assert.equal(G.yearsPerSecond(0), 8);
-  assert.equal(G.yearsPerSecond(29), 8);
-  assert.equal(G.yearsPerSecond(100), 60);
+  assert.equal(G.yearsPerSecond(0), 3);
+  assert.equal(G.yearsPerSecond(29), 3);
+  assert.equal(G.yearsPerSecond(100), 100);
   for (let y = 0; y < 60; y++) assert.ok(G.yearsPerSecond(y + 1) >= G.yearsPerSecond(y));
 });
 
@@ -247,5 +247,5 @@ test('the well is completed through the storage aquifer and its flow follows the
   for (let i = 1; i < perforations.length; i++) assert.ok(Math.abs(perforations[i] - perforations[i - 1] - 8) < 1e-9, 'evenly spaced');
   assert.equal(h.heroFlowPhase(0), 0);
   assert.ok(h.heroFlowPhase(10) > h.heroFlowPhase(9), 'the flow markers advance with the injection years');
-  assert.equal(h.heroFlowPhase(12.345), 74.1, 'rounded to a tenth, so attributes stay stable');
+  assert.equal(h.heroFlowPhase(12.345), 197.5, 'rounded to a tenth, so attributes stay stable');
 });

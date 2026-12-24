@@ -10,13 +10,13 @@ const MARK = '// ---- hero leak helpers';
 const block = source.slice(source.indexOf(MARK), source.indexOf('// ---- end hero leak helpers'));
 const H = new Function(`${block}
 return { HERO_LEAK_PEAK_RATE, HERO_LEAK_MAX_DROPS, heroLeakRandom, heroLeakRate, heroLeakRiseEnd, heroLeakSpreadLength, heroLeakLook,
-  heroLeakBuoyText, heroLeakLine, heroLeakScaleBar, heroLeakGauge, heroLeakFirstYears, heroLeakBandStops };`)();
+  heroLeakBuoyText, heroLeakLine, heroLeakScaleBar, heroLeakGauge, heroLeakFirstYears };`)();
 const rng = H.heroLeakRandom;
 
 test('the emission rate is 0 without flow and scales with flow, speed and migration speed', () => {
   assert.equal(H.heroLeakRate(0, 2, 60, 1), 0);
   assert.equal(H.heroLeakRate(1, 0, 60, 1), 0, 'no peak, no flow scale');
-  assert.equal(H.heroLeakRate(2, 2, 60, 1), H.HERO_LEAK_PEAK_RATE, 'the peak flow at 60 years per second gives the peak rate');
+  assert.equal(H.heroLeakRate(2, 2, 100, 1), H.HERO_LEAK_PEAK_RATE, 'the peak flow at 100 years per second gives the peak rate');
   const base = H.heroLeakRate(1, 4, 30, 1);
   assert.ok(Math.abs(H.heroLeakRate(2, 4, 30, 1) - 2 * base) < 1e-12, 'twice the flow, twice the rate');
   assert.ok(Math.abs(H.heroLeakRate(1, 4, 30, 4) - 4 * base) < 1e-12, 'four times the speed, four times the rate');
@@ -81,23 +81,11 @@ test('the push bar rounds its full scale up to a whole bar and places the parts 
   assert.deepEqual(gauge, { buoyancy: 0.25, push: 0.5, entry: 0.75 });
 });
 
-test('the band under the scrubber follows the leak rate over the run', () => {
-  const faults = 2, years = 100, peak = 4;
-  const flow = new Float32Array((years + 1) * faults);
-  for (let y = 45; y <= 80; y++) flow[y * faults + 1] = peak;
+test('the first leak year of each fault', () => {
+  const faults = 2, years = 100, flow = new Float32Array((years + 1) * faults);
+  for (let y = 45; y <= 80; y++) flow[y * faults + 1] = 4;
   for (let y = 60; y <= 80; y++) flow[y * faults] = 1;
-  const first = H.heroLeakFirstYears(flow, faults, years);
-  assert.deepEqual(first, [60, 45]);
-  const stops = H.heroLeakBandStops(flow, faults, years, peak, 45);
-  assert.equal(stops[0].at, 0);
-  assert.equal(stops[0].alpha, 95, 'the peak flow is 95 %');
-  assert.equal(stops[stops.length - 1].at, 100);
-  assert.equal(stops[stops.length - 1].alpha, 0, 'transparent where nothing leaks');
-  assert.ok(stops.every(s => s.alpha === 0 || (s.alpha >= 25 && s.alpha <= 95)));
-  assert.ok(stops.every((s, i) => i === 0 || s.at > stops[i - 1].at), 'the stops rise in order');
-  assert.deepEqual(H.heroLeakBandStops(new Float32Array(202), faults, years, peak, -1), [], 'no leak, no band');
-  const weak = H.heroLeakBandStops(Float32Array.from({ length: 202 }, (v, i) => (i >= 100 && i < 140 ? 0.01 : 0)), faults, years, peak, 50);
-  assert.ok(weak.some(s => s.alpha >= 25 && s.alpha < 50), 'a weak leak is a faint band');
+  assert.deepEqual(H.heroLeakFirstYears(flow, faults, years), [60, 45]);
 });
 
 test('the engine caps the live droplets per fault', () => {
@@ -138,9 +126,6 @@ test('the old leak marks are gone', () => {
 test('the player names the leaking fault and shows the band', () => {
   assert.match(source, /, F\$\{leak\.fault \+ 1\} leaking/);
   assert.match(source, /hero-player__leak">  ?· F\{leak\.fault \+ 1\} leaking/);
-  assert.match(source, /hero-player__leakband/);
-  assert.match(css, /\.hero-player__leakband \{[^}]*height: 3px/);
-  assert.match(css, /\.hero-player__leaktick \{[^}]*width: 2px/);
   assert.match(css, /\.hero-leak-readout \{ display: none; \}/, 'the card stays hidden on phones');
 });
 

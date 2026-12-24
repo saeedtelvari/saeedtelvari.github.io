@@ -368,7 +368,7 @@ const HeroGeology = (() => {
   // Playback speed in simulated years per second: slow while injecting, eased up to fast migration.
   const yearsPerSecond = (year, injectionYears = 30) => {
     const t = Math.max(0, Math.min(1, (year - injectionYears) / 10));
-    return 8 + 52 * t * t * (3 - 2 * t);
+    return 3 + 97 * t * t * (3 - 2 * t);
   };
 
   return { randomGeology, capRockBaseProfile, stratumBaseProfile, getStratumFaultIntersection,

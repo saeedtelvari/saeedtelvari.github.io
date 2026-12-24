@@ -74,12 +74,12 @@ test('playback that crosses a survey year starts a pass, and the step ends at th
 
 test('a jump never starts a pass', () => {
   assert.equal(S.heroSurveyCrossing(0, 200), null);
-  assert.equal(S.heroSurveyCrossing(0, 31, THREE), null);
+  assert.equal(S.heroSurveyCrossing(0, 51, THREE), null);
   assert.equal(S.heroSurveyCrossing(0, 30, THREE), 10);
   assert.equal(S.heroSurveyCrossing(300, 100), null, 'a scrub back');
   assert.equal(S.heroSurveyCrossing(3, 3), null);
-  assert.equal(S.HERO_SURVEY_JUMP, 30);
-  assert.match(hero, /const HERO_LEAK_JUMP = 30;/);
+  assert.equal(S.HERO_SURVEY_JUMP, 50);
+  assert.match(hero, /const HERO_LEAK_JUMP = 50;/);
 });
 
 test('the automatic pass starts once for each pass of the clock through year 25', () => {

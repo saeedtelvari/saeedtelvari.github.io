@@ -53,9 +53,9 @@ const heroWellLayout = (roofY, td) => {
   for (let y = roofY + 5; y <= td - 5; y += 8) perforations.push(Math.round(y * 10) / 10);
   return { packer: roofY - 7, perforations, td };
 };
-// Where the CO2 in the pipes has got to: 6 section units per injection year, so the pulses move at
+// Where the CO2 in the pipes has got to: 16 section units per injection year, so the pulses move at
 // about 35 px/s at normal speed, stand still when the hero is paused and stop with injection.
-const heroFlowPhase = year => Math.round(year * 60) / 10;
+const heroFlowPhase = year => Math.round(year * 160) / 10;
 // Shut-in at the end of injection. The pulses slow down and stop, and the hose empties, over 0.8 s of real time.
 // The tubing then stays filled with CO2 for the rest of the run: a dim green core, no pulses and no glow.
 // seconds is the real time since shut-in. Leave it out for the end state (a scrub, a restart or a pause).
@@ -92,7 +92,7 @@ const heroLeakRandom = seed => () => {
 };
 // Droplets per real second for one fault. The flow is relative to the peak flow of the run.
 const heroLeakRate = (flow, peak, yearsPerSecond, speed) =>
-  flow > 0 && peak > 0 ? HERO_LEAK_PEAK_RATE * Math.min(1, flow / peak) * yearsPerSecond * speed / 60 : 0;
+  flow > 0 && peak > 0 ? HERO_LEAK_PEAK_RATE * Math.min(1, flow / peak) * yearsPerSecond * speed / 100 : 0;
 // End of the rise: the fault line from -> to, continued up to the height riseY.
 const heroLeakRiseEnd = (from, to, riseY) => {
   const length = Math.hypot(to[0] - from[0], to[1] - from[1]);
@@ -194,23 +194,6 @@ const heroLeakFirstYears = (faultFlow, faults, years) => {
   for (let y = 0; y <= years; y++) for (let i = 0; i < faults; i++) if (first[i] < 0 && faultFlow[y * faults + i] > 0) first[i] = y;
   return first;
 };
-// Stops of the band under the scrubber: the strongest leak of any fault, about every 20 years.
-// toPos maps a year to a position, for a scrubber that is not linear. at is the share of the band (0 to 100). alpha is the amber share (25 to 95), or 0 where nothing leaks.
-const heroLeakBandStops = (faultFlow, faults, years, peak, first, step = 20, toPos = y => y) => {
-  if (first < 0 || !(peak > 0)) return [];
-  const stops = [];
-  const from = toPos(first), span = Math.max(1e-9, toPos(years) - from);
-  const add = y => {
-    let flow = 0;
-    for (let i = 0; i < faults; i++) flow = Math.max(flow, faultFlow[y * faults + i]);
-    stops.push({ at: Math.round(1000 * (toPos(y) - from) / span) / 10,
-      alpha: flow > 0 ? Math.round(25 + 70 * Math.sqrt(Math.min(1, flow / peak))) : 0 });
-  };
-  add(first);
-  for (let y = Math.ceil((first + 1) / step) * step; y < years; y += step) add(y);
-  if (years > first) add(years);
-  return stops;
-};
 // ---- end hero leak helpers
 
 // Percent of injected CO2 for display: a trace that rounds to nothing still reads as "<0.1".
@@ -230,9 +213,9 @@ const heroSimulateTimed = options => {
 };
 
 // ---- hero player helpers (pure; tests/hero-player.test.js evaluates this block)
-// The scrubber runs 0 to 1000. The injection years take the first fifth, so the short injection is easy to hit.
+// The scrubber runs 0 to 1000. The injection years take the first 30 %, because the replay shows them slowly.
 const HERO_SCRUB_MAX = 1000;
-const HERO_SCRUB_BREAK = 200;
+const HERO_SCRUB_BREAK = 300;
 const heroYearToScrub = (year, injectionYears, years) => {
   const y = Math.max(0, Math.min(years, year));
   if (!(injectionYears > 0) || !(injectionYears < years)) return HERO_SCRUB_MAX * y / years;
@@ -254,8 +237,6 @@ const heroReceiptTime = milliseconds => {
 const heroReceiptText = (years, milliseconds) => {
   return `This model ran ${years.toLocaleString('en-US')} years in ${heroReceiptTime(milliseconds)} in your browser.`;
 };
-// The small badge in the title row of the player.
-const heroReceiptBadge = (years, milliseconds) => `${years.toLocaleString('en-US')} yr · ${heroReceiptTime(milliseconds)}`;
 // ---- end hero player helpers
 const HERO_UNIT = 15; // SVG units per solver unit of height
 // One random section per page load; the worker simulates it.
@@ -302,6 +283,44 @@ const HERO_PATHS = {
   caprock: heroRibbon(heroFloor(heroOverlying), heroOverlying.faultBottom, heroRoof(heroStorage), heroStorage.faultTop),
   underburden: heroRibbon(heroFloor(heroStorage), heroStorage.faultBottom, () => 580, HERO_NO_STEPS),
 };
+
+// The rock is a stack of beds. Each bed is painted from its top contact down to the base of the picture, so the beds have
+// no gaps. The contacts come from the model geometry, so they follow the folds and step at the faults.
+// A list gives the position of each top contact and the tone of the bed below it.
+const HERO_BEDS = {
+  seals: [[0, '#2a2a42'], [0.1, '#232338'], [0.19, '#2d2c47'], [0.3, '#25233a'], [0.52, '#34294b'], [0.61, '#2a213d'], [0.7, '#392d52'], [0.78, '#2d2442'], [0.87, '#352a4d'], [0.94, '#2b223f']],
+  overlying: [[0, '#2b6a94'], [0.34, '#215781'], [0.7, '#28628b']],
+  storage: [[0, '#2b6a94'], [0.13, '#235b84'], [0.27, '#2a658e'], [0.42, '#1f527a'], [0.57, '#265c84'], [0.72, '#1c4a6e'], [0.87, '#215378']],
+  under: [[0, '#33405a'], [38, '#2a364e'], [82, '#314059'], [132, '#26334a'], [188, '#2c3b53'], [250, '#223047']],
+};
+const heroStack = (() => {
+  const g = heroGeology, faults = g.faults;
+  // Contacts with a small swell, so that the beds change their thickness.
+  const swell = (f, x) => f + 0.03 * Math.sin(Math.PI * f) * Math.sin(x / 86 + f * 11);
+  const path = elevation => {
+    const side = (k, s) => elevation(k * 5, Math.max(0, Math.min(199, s === 'L' ? k - 1 : k)));
+    const steps = Uint8Array.from({ length: 201 }, (_, k) => (Math.abs(side(k, 'L') - side(k, 'R')) > 0.1 ? 1 : 0));
+    return heroRibbon(side, steps, () => 580, HERO_NO_STEPS);
+  };
+  // A contact inside an aquifer steps where the fault crosses that contact, so the step sits on the fault line.
+  const inside = depth => f => {
+    const level = x => capRockY(x, [], null, depth, g) + swell(f, x) * layerThicknessAt(x, depth, [], null, g);
+    const cuts = faults.map(fault => {
+      let x = fault.xPercent * 10;
+      for (let i = 0; i < 3; i++) x = fault.xPercent * 10 + fault.dipSlope * level(x);
+      return x;
+    });
+    const shift = g.faultThrow * (depth < 0.5 ? depth : 1);
+    return (x, cell) => cuts.reduce((y, cut, i) => (cell * 5 + 2.5 > cut ? y + (i % 2 ? -shift : shift) : y), level(x));
+  };
+  const list = (beds, contact) => beds.map(([at, fill]) => ({ fill, d: path(contact(at)) }));
+  return {
+    seals: list(HERO_BEDS.seals, f => (x, cell) => capRockY(x, faults, cell, swell(f, x), g)),
+    overlying: list(HERO_BEDS.overlying, inside(0.4)),
+    storage: list(HERO_BEDS.storage, inside(1)),
+    under: list(HERO_BEDS.under, y => (x, cell) => stratumY(x, faults, cell, 1, g.reservoirThickness + y * (1 + 0.12 * Math.sin(x / 120 + y)), g)),
+  };
+})();
 
 // Fault traces and the segment each one leaks through: storage roof up to the overlying aquifer's base,
 // then the buoyant rise through the overlying aquifer to its roof, where leaked CO2 pools.
@@ -559,7 +578,7 @@ const SubsurfaceHero = ({ onNavigate }) => {
   // CO2 is in the pipes while the carrier is connected during the injection years; its flow follows the clock.
   // After shut-in the tubing stays filled: the pulses ease to a stop, then the core goes dim.
   const shut = heroShutIn(year, injectionYears, shutSeconds);
-  const shutRate = 6 * HeroGeology.yearsPerSecond(injectionYears - 0.001, injectionYears) * speed;
+  const shutRate = 16 * HeroGeology.yearsPerSecond(injectionYears - 0.001, injectionYears) * speed;
   // Before the first year the CO2 fills the line at the speed of the pulses, so nothing jumps when the injection starts.
   const fill = year < injectionYears && ship.phase === 'filling' ? ship.p : 1;
   const flow = !run ? null : year < injectionYears ? (ship.phase === 'moored' ? heroFlowPhase(year)
@@ -601,7 +620,7 @@ const SubsurfaceHero = ({ onNavigate }) => {
       <HeroLabels />
       <HeroLeakReadout frame={frame} card={leak || hold} breachFault={breachFault} pushScale={pushScale} />
       <Identity onNavigate={onNavigate} />
-      <HeroPlayer year={year} playing={playing} speed={speed} frame={frame} run={run} injectionYears={injectionYears} leak={leak} peak={leakScale.peak}
+      <HeroPlayer year={year} playing={playing} speed={speed} frame={frame} run={run} injectionYears={injectionYears} leak={leak}
         ship={ship.phase} exaggeration={exaggeration} controls={controls} weather={scene} surveyOn={!!survey} />
     </section>
   );
@@ -623,10 +642,12 @@ const HeroSection = React.memo(({ sectionRef }) => {
   return (
     <svg ref={sectionRef} className="hero-svg hero-svg--rock" viewBox="0 0 1000 580" preserveAspectRatio="none" aria-hidden="true">
       <defs>
-        <pattern id="hero-shale" width="18" height="6" patternUnits="userSpaceOnUse">
-          <rect width="18" height="6" className="hero-rock--cap" />
-          <path d="M1 3h9M12 1h5" stroke="#9fb3c8" strokeOpacity=".3" strokeWidth=".8" />
-        </pattern>
+        <clipPath id="hero-in-sand-0"><path d={HERO_PATHS.overlying} /></clipPath>
+        <clipPath id="hero-in-sand-1"><path d={HERO_PATHS.storage} /></clipPath>
+        {/* The rock gets darker with depth. */}
+        <linearGradient id="hero-depth-shade" x1="0" y1="0" x2="0" y2="1">
+          <stop stopColor="#060b16" stopOpacity="0" /><stop offset="1" stopColor="#060b16" stopOpacity=".3" />
+        </linearGradient>
         <clipPath id="hero-lower-rock"><path d={AQUIFER_PATH}/></clipPath>
         <linearGradient id="hero-lower-texture" x1="0" y1="280" x2="0" y2="580" gradientUnits="userSpaceOnUse">
           <stop stopColor="white" stopOpacity="0"/><stop offset="1" stopColor="white" stopOpacity=".65"/>
@@ -639,10 +660,19 @@ const HeroSection = React.memo(({ sectionRef }) => {
         </linearGradient>
       </defs>
       <rect width="1000" height="580" className="hero-rock--over" />
-      <path d={HERO_PATHS.caprock} fill="url(#hero-shale)" />
-      <path d={HERO_PATHS.overlying} className="hero-rock--sand" />
-      <path d={HERO_PATHS.storage} className="hero-rock--sand" />
+      <path d={HERO_PATHS.caprock} className="hero-rock--cap" />
+      <HeroBeds beds={heroStack.seals} />
       <path d={AQUIFER_PATH} className="hero-rock--base" />
+      <g clipPath="url(#hero-lower-rock)"><HeroBeds beds={heroStack.under} /></g>
+      {[HERO_PATHS.overlying, HERO_PATHS.storage].map((d, i) => (
+        <g key={i} clipPath={`url(#hero-in-sand-${i})`}>
+          <path d={d} className="hero-rock--sand" />
+          <HeroBeds beds={i ? heroStack.storage : heroStack.overlying} />
+        </g>
+      ))}
+      <rect width="1000" height="580" fill="url(#hero-depth-shade)" />
+      {/* A light line on the outline of each aquifer. It shows where the seal starts. */}
+      {[HERO_PATHS.overlying, HERO_PATHS.storage].map((d, i) => <path key={i} d={d} className="hero-sand-edge" fill="none" vectorEffect="non-scaling-stroke" />)}
       <g clipPath="url(#hero-lower-rock)">
         <rect width="1000" height="580" fill="url(#descent-rock-shale)" mask="url(#hero-lower-texture-mask)"/>
         <rect width="1000" height="580" fill="url(#hero-descent-bridge)"/>
@@ -654,6 +684,8 @@ const HeroSection = React.memo(({ sectionRef }) => {
     </svg>
   );
 });
+
+const HeroBeds = ({ beds }) => beds.map(({ d, fill }, i) => <path key={i} d={d} fill={fill} className="hero-bed" vectorEffect="non-scaling-stroke" />);
 
 // Static rock detail is built once per geology, independent of simulation frames.
 const GeologyTexture = ({ faults, geology: g }) => useMemo(() => {
@@ -673,14 +705,8 @@ const GeologyTexture = ({ faults, geology: g }) => useMemo(() => {
     trace((x, cell) => capRockY(x, faults, cell, (i + 1) / 24, g)));
   const lowerLines = Array.from({ length: 25 }, (_, i) =>
     trace((x, cell) => stratumY(x, faults, cell, 1, g.reservoirThickness + (i + 1) * 320 / 26, g)));
-  const reservoirLines = [0.4, 1].flatMap(depth => Array.from({ length: depth === 1 ? 8 : 3 }, (_, i) => {
-    const fraction = (i + 1) / (depth === 1 ? 9 : 4);
-    return trace((x, cell) => capRockY(x, faults, cell, depth, g)
-      + fraction * layerThicknessAt(x, depth, faults, cell, g));
-  }));
   return <g data-layer="geology-texture">
     <defs>
-      <clipPath id="rock-reservoirs">{reservoirPaths.map((d, i) => <path key={i} d={d}/>)}</clipPath>
       <mask id="rock-seals" maskUnits="userSpaceOnUse" x="0" y="0" width="1000" height="580">
         <rect width="1000" height="580" fill="white"/>
         {reservoirPaths.map((d, i) => <path key={i} d={d} fill="black"/>) }
@@ -695,12 +721,7 @@ const GeologyTexture = ({ faults, geology: g }) => useMemo(() => {
     <rect width="1000" height="580" fill="url(#rock-grain)" opacity="0.5"/>
     <g mask="url(#rock-seals)" fill="none" stroke="#c5b8b1" strokeWidth="0.65">
       {[...sealLines, ...lowerLines].map((d, i) => <path key={i} d={d}
-        opacity={i % 4 === 0 ? 0.12 : 0.05}
-        strokeDasharray={i % 3 === 0 ? '31 5 9 3 57 7' : undefined}/>) }
-    </g>
-    <g clipPath="url(#rock-reservoirs)">
-      {reservoirLines.map((d, i) => <path key={i} d={d} fill="none"
-        stroke="#93b7c2" strokeWidth="0.7" opacity="0.12" strokeDasharray="47 6 18 4 83 9"/>) }
+        opacity={i % 4 === 0 ? 0.08 : 0.04}/>) }
     </g>
   </g>;
 }, [faults, g]);
@@ -747,7 +768,7 @@ const HeroPlume = ({ frame }) => {
 /* =====================================================
    Leak flow — CO2 droplets along each leaking fault, on one canvas at true pixel scale
    ===================================================== */
-const HERO_LEAK_JUMP = 30;        // a step of more than this many years is a jump (scrub, restart)
+const HERO_LEAK_JUMP = 50;        // a step of more than this many years is a jump (scrub, restart)
 const HERO_LEAK_FRAME_MS = 30;    // the loop skips a frame that comes sooner than this (about 30 fps at 60 Hz)
 const HERO_LEAK_WARM_STEP = 1 / 30;
 const HERO_LEAK_WARM_STEPS = 120; // 4 s of updates, so that a stream shows at once
@@ -1252,27 +1273,18 @@ const HeroLeakReadout = ({ frame, card, breachFault, pushScale }) => {
 /* =====================================================
    Player — controls, the CO2 inventory and the scale note
    ===================================================== */
-const HeroPlayer = ({ year, playing, speed, frame, run, injectionYears, leak, peak, ship, exaggeration, controls, weather, surveyOn }) => {
-  // The run time is known once per run. toLocaleString is slow, so the badge text is not built on every frame.
-  const receipt = useMemo(() => (run && run.computeMs > 0
-    ? { badge: heroReceiptBadge(run.years, run.computeMs), text: heroReceiptText(run.years, run.computeMs) } : null), [run]);
+const HeroPlayer = ({ year, playing, speed, frame, run, injectionYears, leak, ship, exaggeration, controls, weather, surveyOn }) => {
+  // The run time is known once per run. toLocaleString is slow, so the text is not built on every frame.
+  const receipt = useMemo(() => (run && run.computeMs > 0 ? heroReceiptText(run.years, run.computeMs) : null), [run]);
   const done = year >= HERO_YEARS;
   const phase = done ? 'complete' : heroPhase(year, injectionYears, ship);
-  // The band under the scrubber shows how strong the leak is over the run. It is built once per run.
-  const band = useMemo(() => {
-    if (!run || !(peak > 0)) return null;
-    const first = heroLeakFirstYears(run.faultFlow, run.faults, run.years).reduce((min, y) => (y >= 0 && (min < 0 || y < min) ? y : min), -1);
-    const toScrub = y => heroYearToScrub(y, injectionYears, run.years);
-    const stops = heroLeakBandStops(run.faultFlow, run.faults, run.years, peak, first, 20, toScrub);
-    if (!stops.length) return null;
-    const colors = stops.map(({ at, alpha }) => `color-mix(in srgb, var(--sim-glow-leaked) ${alpha}%, transparent) ${at}%`);
-    return { left: `${heroFixed(100 * toScrub(first) / HERO_SCRUB_MAX)}%`, background: `linear-gradient(90deg, ${colors.join(', ')})` };
-  }, [run, peak, injectionYears]);
   const inventory = frame ? frame.inventory : { mobile: 0, residual: 0, leaked: 0, injected: 0 };
   const share = value => heroPercentText(value, inventory.injected);
   const classes = [['mobile', 'Mobile', inventory.mobile], ['residual', 'Residual', inventory.residual], ['leaked', 'Leaked', inventory.leaked]];
   const shownYear = Math.round(year);
   const weatherNote = weather ? heroWeatherNote(weather) : null;
+  // The notes on the model and the weather open above the player, so the buttons do not move.
+  const [info, setInfo] = useState(false);
   return (
     <div className="hero-player" role="group" aria-label="Live model controls">
       <div className="hero-player__controls">
@@ -1284,36 +1296,32 @@ const HeroPlayer = ({ year, playing, speed, frame, run, injectionYears, leak, pe
             aria-label="Simulation year" aria-valuetext={`Year ${shownYear}, ${phase}${leak ? `, F${leak.fault + 1} leaking` : ''}`}
             onChange={event => controls.scrub(heroScrubToYear(parseFloat(event.target.value), injectionYears, HERO_YEARS))} />
           <i className="hero-player__injtick" aria-hidden="true" />
-          <span className="hero-player__injlabel" aria-hidden="true">{Math.round(injectionYears)} yr</span>
-          {band && <i className="hero-player__leakband" aria-hidden="true" style={band} />}
-          {band && <i className="hero-player__leaktick" aria-hidden="true" style={{ left: band.left }} />}
         </span>
         <button type="button" className="hero-player__small" onClick={controls.restart} aria-label="Restart simulation">
           <Icon name="restart" size={15} />
         </button>
-        <button type="button" className="hero-player__small hero-player__speed" onClick={controls.speed} aria-label={`${speed}× playback speed`}>{speed}×</button>
-        <button type="button" className="hero-player__small hero-player__survey" onClick={controls.survey} disabled={!run}
-          aria-pressed={surveyOn ? 'true' : 'false'} aria-label="Run a 4D seismic survey" title="Run a 4D seismic survey">4D</button>
       </div>
       <div className="hero-player__head">
         <p className="hero-player__title">Year <span className="hero-player__year">{shownYear}</span> <span className="hero-player__phase">{phase}</span>{leak && <span className="hero-player__leak"> · F{leak.fault + 1} leaking</span>}</p>
-        {receipt && (
-          <span className="hero-player__badge">
-            <span aria-hidden="true">{receipt.badge}</span>
-            <span className="visually-hidden">{receipt.text}</span>
-          </span>
-        )}
+        <button type="button" className="hero-player__small hero-player__speed" onClick={controls.speed} aria-label={`${speed}× playback speed`}>{speed}×</button>
+        <button type="button" className="hero-player__small hero-player__survey" onClick={controls.survey} disabled={!run}
+          aria-pressed={surveyOn ? 'true' : 'false'} aria-label="Run a 4D seismic survey" title="Run a 4D seismic survey">4D</button>
+        <button type="button" className="hero-player__small hero-player__about" onClick={() => setInfo(!info)} aria-expanded={info} aria-controls="hero-player-info"
+          aria-label="About this model" title="About this model">i</button>
       </div>
       <div className="hero-player__bar" role="img"
         aria-label={`Of the CO₂ injected so far: ${share(inventory.mobile)}% mobile, ${share(inventory.residual)}% residually trapped, ${share(inventory.leaked)}% leaked into the overlying aquifer.`}>
         {classes.map(([key, , value]) => <span key={key} className={`is-${key}`} style={{ width: `${inventory.injected > 0 ? 100 * value / inventory.injected : 0}%` }} />)}
       </div>
       <ul className="hero-player__legend" aria-hidden="true">
-        {classes.map(([key, label, value]) => <li key={key}><i className={`is-${key}`} />{label} {share(value)}%</li>)}
+        {classes.filter(([key, , value]) => key === 'mobile' || value > 0).map(([key, label, value]) => <li key={key}><i className={`is-${key}`} />{label} {share(value)}%</li>)}
       </ul>
-      <p className="hero-player__note" title={`A schematic saline aquifer, 10 km wide, vertical exaggeration ×${exaggeration}. The depleted-gas model is in the 2026 preprint.`}>Teaching model of a saline aquifer.</p>
       {done && <div className="hero-player__end"><a className="hero-player__cta" href="./simulator.html">Run your own case in the VE simulator →</a></div>}
-      {weatherNote && <p className="hero-player__weather" title={weatherNote.text}>{weatherNote.short}{weatherNote.credit && <> Data: <a href={HERO_WEATHER_SOURCE_URL} target="_blank" rel="noopener noreferrer">Open-Meteo</a>.</>}</p>}
+      <div id="hero-player-info" className="hero-player__info" hidden={!info}>
+        <p>Teaching model of a saline aquifer, 10 km wide, vertical exaggeration ×{exaggeration}. The depleted-gas model is in the 2026 preprint.</p>
+        {receipt && <p>{receipt}</p>}
+        {weatherNote && <p>{weatherNote.text}{weatherNote.credit && <> Data: <a href={HERO_WEATHER_SOURCE_URL} target="_blank" rel="noopener noreferrer">Open-Meteo</a>.</>}</p>}
+      </div>
     </div>
   );
 };

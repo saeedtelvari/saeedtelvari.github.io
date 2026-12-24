@@ -372,7 +372,7 @@ code, kbd, .mono {
 .section-panel { --sec: #8cc4ea; --sec-rock: #2f6c9e; --sec-sheet: #11263a; }
 #projects { --sec: #86cdbd; --sec-rock: #2b7f7a; --sec-sheet: #0f2a2c; }
 #publications { --sec: #d3a9de; --sec-rock: #74508c; --sec-sheet: #251c33; }
-#contact { --sec: #eda98c; --sec-rock: #9c5545; --sec-sheet: #301f22; }
+#contact { --sec: #b3c0f5; --sec-rock: #4f5ba3; --sec-sheet: #1b2142; }
 .section-panel .sheet {
   padding-top: 92px;
   overflow: hidden;
@@ -1113,8 +1113,8 @@ body:has(#app-loader) .hero-rain-drop { animation-play-state: paused; }
 
 /* =====================================================
    HERO — layout, section layers, labels, depth axis and player.
-   The section keeps the original night palette: navy aquifers, plum seals,
-   slate underburden and muted sea-green CO₂. Leaked CO₂ is amber so a leak reads apart.
+   The rock is a stack of beds (HERO_BEDS): blue sandstone, plum seals and a
+   slate underburden, with muted sea-green CO₂. Leaked CO₂ is amber so a leak reads apart.
    ===================================================== */
 .hero-scene {
   position: relative;
@@ -1123,10 +1123,10 @@ body:has(#app-loader) .hero-rain-drop { animation-play-state: paused; }
   overflow: hidden;
   color: var(--sim-ink);
   background: #070d1a;
-  --hero-over: #1c1726;
-  --hero-cap: #2b2336;
-  --hero-sand: #0f3460;
-  --hero-base: #22364a;
+  --hero-over: #2a2a42;
+  --hero-cap: #2f2546;
+  --hero-sand: #235b84;
+  --hero-base: #2c3a52;
   --hero-accent: #93cfc4;
   --sim-glow-free: #62bfa9;
   --sim-c-free: #23707a;
@@ -1156,6 +1156,8 @@ body:has(#app-loader) .hero-rain-drop { animation-play-state: paused; }
 .hero-rock--cap { fill: var(--hero-cap); }
 .hero-rock--sand { fill: var(--hero-sand); }
 .hero-rock--base { fill: var(--hero-base); }
+.hero-bed { stroke: #cfe0f0; stroke-opacity: .07; stroke-width: 1; }
+.hero-sand-edge { stroke: #a9d2ee; stroke-opacity: .34; stroke-width: 1; }
 .hero-fill--residual { fill: var(--sim-glow-residual); fill-opacity: 0.85; }
 .hero-fill--residual-soft { fill: var(--sim-c-residual); fill-opacity: 0.35; }
 .hero-fill--leaked { fill: var(--sim-glow-leaked); fill-opacity: 0.85; }
@@ -1483,8 +1485,8 @@ body:has(#app-loader) .hero-rain-drop { animation-play-state: paused; }
   z-index: 9;
   left: 104px;
   bottom: 24px;
-  width: 340px;
-  padding: 12px 14px 10px;
+  width: 316px;
+  padding: 12px 14px;
   border: 1px solid color-mix(in srgb, var(--hero-accent) 28%, transparent);
   border-radius: 14px;
   background: rgba(8, 14, 28, 0.82);
@@ -1509,22 +1511,18 @@ body:has(#app-loader) .hero-rain-drop { animation-play-state: paused; }
 }
 .hero-player__play:active { transform: scale(0.95); }
 .hero-player__track { position: relative; display: block; flex: 1; min-width: 0; }
-/* The tick and the label mark the end of injection at 20 % of the track. */
-.hero-player__injtick { position: absolute; left: 20%; top: 5px; bottom: 5px; width: 2px; border-radius: 1px; background: var(--sim-ink-faint); transform: translateX(-1px); pointer-events: none; }
-.hero-player__injlabel { position: absolute; left: 20%; top: -9px; transform: translateX(-50%); color: var(--sim-ink-muted); font: 500 9px/1 var(--sim-font-mono); pointer-events: none; }
+/* The tick marks the end of injection at 30 % of the track. */
+.hero-player__injtick { position: absolute; left: 30%; top: 5px; bottom: 5px; width: 2px; border-radius: 1px; background: var(--sim-ink-faint); transform: translateX(-1px); pointer-events: none; }
 .hero-player__scrub { display: block; width: 100%; height: 20px; margin: 0; accent-color: var(--hero-accent); cursor: pointer; }
-/* The leak over the run: a thin band at the foot of the track, and a tick at the first leak year. */
-.hero-player__leakband { position: absolute; right: 0; bottom: 0; height: 3px; border-radius: 2px; pointer-events: none; }
-.hero-player__leaktick { position: absolute; bottom: -1px; width: 2px; height: 7px; border-radius: 1px; background: var(--sim-glow-leaked); transform: translateX(-1px); pointer-events: none; }
 .hero-player__small {
   display: inline-flex;
   flex: none;
   align-items: center;
   justify-content: center;
-  min-width: 34px;
-  height: 32px;
+  min-width: 30px;
+  height: 28px;
   padding: 0 6px;
-  border: 1px solid var(--sim-rule-strong);
+  border: 1px solid transparent;
   border-radius: 8px;
   background: transparent;
   color: var(--sim-ink-muted);
@@ -1532,23 +1530,22 @@ body:has(#app-loader) .hero-rain-drop { animation-play-state: paused; }
   cursor: pointer;
   transition: color 160ms var(--sim-ease), border-color 160ms var(--sim-ease), transform 160ms var(--sim-ease);
 }
-.hero-player__small:hover { color: var(--sim-ink); border-color: var(--sim-ink-faint); }
+.hero-player__small:hover { color: var(--sim-ink); background: rgba(232, 237, 242, 0.08); }
 .hero-player__small:active { transform: scale(0.96); }
 .hero-player__small:disabled { opacity: 0.45; cursor: default; }
 /* The 4D button looks active while a pass runs. */
 .hero-player__survey[aria-pressed="true"] { color: var(--hero-accent); border-color: color-mix(in srgb, var(--hero-accent) 55%, transparent); background: color-mix(in srgb, var(--hero-accent) 10%, transparent); cursor: default; }
-.hero-player__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 8px; margin-top: 10px; }
-.hero-player__title { margin: 0; font: 600 13.5px/1.4 var(--sim-font-ui); }
-/* The run time of the model, as a small badge at the right of the title row. */
-.hero-player__badge { flex: none; padding: 3px 7px; border: 1px solid color-mix(in srgb, var(--hero-accent) 32%, transparent); border-radius: 5px; background: color-mix(in srgb, var(--hero-accent) 8%, transparent); color: var(--hero-accent); font: 600 10.5px/1 var(--sim-font-mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.hero-player__head { display: flex; align-items: center; gap: 2px; margin-top: 8px; }
+.hero-player__title { flex: 1; min-width: 0; margin: 0; font: 600 13.5px/1.4 var(--sim-font-ui); }
 .hero-player__year { font-family: var(--sim-font-mono); font-weight: 500; font-variant-numeric: tabular-nums; }
 .hero-player__phase { margin-left: 4px; color: var(--sim-ink-muted); font-weight: 400; }
-.hero-player__leak { color: var(--sim-glow-leaked); font-weight: 600; }
-.hero-player__bar { display: flex; height: 8px; margin: 8px 0 6px; overflow: hidden; border-radius: 4px; background: var(--sim-rule); }
+/* The fault card shows the leak. A phone has no room for the card, so the title shows it there. */
+.hero-player__leak { display: none; color: var(--sim-glow-leaked); font-weight: 600; }
+.hero-player__bar { display: flex; height: 6px; margin: 8px 0 7px; overflow: hidden; border-radius: 4px; background: var(--sim-rule); }
 .hero-player__legend {
   display: flex;
   flex-wrap: wrap;
-  gap: 2px 14px;
+  gap: 2px 12px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -1559,10 +1556,22 @@ body:has(#app-loader) .hero-rain-drop { animation-play-state: paused; }
 .hero-player .is-mobile { background: linear-gradient(90deg, var(--sim-glow-free), var(--sim-c-free)); }
 .hero-player .is-residual { background: repeating-linear-gradient(135deg, var(--sim-glow-residual) 0 2px, var(--sim-c-residual) 2px 5px); }
 .hero-player .is-leaked { background: var(--sim-glow-leaked); }
-.hero-player__note { margin: 6px 0 0; color: var(--sim-ink-faint); font: 12px/1.45 var(--sim-font-ui); }
-.hero-player__weather { margin: 4px 0 0; color: var(--sim-ink-faint); font: 11.5px/1.4 var(--sim-font-ui); }
-.hero-player__weather a { color: var(--sim-ink-muted); text-underline-offset: 2px; }
-.hero-player__weather a:hover { color: var(--sim-ink); }
+.hero-player__info {
+  position: absolute;
+  left: -1px;
+  right: -1px;
+  bottom: calc(100% + 8px);
+  padding: 12px 14px;
+  border: 1px solid color-mix(in srgb, var(--hero-accent) 28%, transparent);
+  border-radius: 14px;
+  background: rgba(8, 14, 28, 0.92);
+}
+.hero-player__info[hidden] { display: none; }
+.hero-player__info p { margin: 0; color: var(--sim-ink-muted); font: 12.5px/1.5 var(--sim-font-ui); }
+.hero-player__info p + p { margin-top: 6px; }
+.hero-player__info a { color: var(--sim-ink); text-underline-offset: 2px; }
+.hero-player__about { font: italic 600 14px/1 Georgia, serif; }
+.hero-player__about[aria-expanded="true"] { color: var(--hero-accent); }
 /* The end state: the line keeps its height, so the player does not resize when the link appears. */
 .hero-player__end { margin-top: 4px; }
 .hero-player__cta { color: var(--hero-accent); font: 600 12px/1.45 var(--sim-font-ui); text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--hero-accent) 40%, transparent); text-underline-offset: 3px; }
@@ -1610,15 +1619,10 @@ body:has(#app-loader) .hero-rain-drop { animation-play-state: paused; }
   .hero-player__controls { width: 100%; gap: 8px; }
   .hero-player__play { width: 32px; height: 32px; }
   .hero-player__scrub { height: 16px; }
-  .hero-player__small { height: 28px; min-width: 30px; }
-  .hero-player__bar,
-  .hero-player__note,
-  .hero-player__weather,
-  .hero-player__receipt { display: none; }
+  .hero-player__small { height: 32px; min-width: 34px; }
+  .hero-player__leak { display: inline; }
+  .hero-player__bar { display: none; }
   .hero-player__head { margin: 0; }
-  /* The visible badge needs a line of its own on phones. The sentence stays for screen readers. */
-  .hero-player__badge { padding: 0; border: 0; background: none; }
-  .hero-player__badge > [aria-hidden="true"] { display: none; }
   .hero-player__end { margin: 0; }
   .hero-player__title { margin: 0; font-size: 12.5px; }
   .hero-player__legend { gap: 4px 12px; font-size: 11.5px; }

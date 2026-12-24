@@ -1,28 +1,30 @@
 // A continuous material cutaway, from the hero's aquifer to crystalline basement. The rock is
 // drawn below the hero, behind every section sheet and the footer (the last measured height).
-// ---- rock colours (pure): sea blue, green slate, plum shale and red sandstone, from the top to the basement
-const DESCENT_ZONES = [[34, 78, 116], [28, 92, 92], [88, 58, 104], [128, 68, 56]];
-const DESCENT_LIGHTS = [[164, 208, 236], [156, 214, 204], [214, 180, 224], [240, 190, 164]];
+// ---- rock colours (pure): sea blue, green slate, plum shale and indigo, from the top to the basement
+const DESCENT_ZONES = [[34, 78, 116], [28, 92, 92], [88, 58, 104], [68, 78, 142]];
+const DESCENT_LIGHTS = [[164, 208, 236], [156, 214, 204], [214, 180, 224], [178, 190, 246]];
 const DESCENT_SHADE = { shale: .5, siltstone: .78, sandstone: 1.02, limestone: 1.24, dolomite: 1.12, basement: .56 };
 const descentMix = (table, y, centres) => {
   let i = 0;
   while (i < centres.length - 2 && y > centres[i + 1]) i++;
   const t = Math.max(0, Math.min(1, (y - centres[i]) / (centres[i + 1] - centres[i])));
   const from = table[Math.min(i, table.length - 1)], to = table[Math.min(i + 1, table.length - 1)];
-  return from.map((value, n) => value + (to[n] - value) * t);
+  // Halfway from green to plum the mix is grey, so the path goes through blue.
+  const blue = i === 1 ? 4 * t * (1 - t) : 0;
+  return from.map((value, n) => value + (to[n] - value) * t + blue * [-10, 0, 34][n]);
 };
 const descentColor = (y, centres, material) => `rgb(${descentMix(DESCENT_ZONES, y, centres).map(value => Math.round(value * DESCENT_SHADE[material])).join(' ')})`;
 const descentLight = (y, centres) => descentMix(DESCENT_LIGHTS, y, centres).map(Math.round).join(' ');
 // ---- end rock colours
 
-// Slow streaks of brine follow each sandstone bed and small CO₂ bubbles rise to its seal. Each position is a function
-// of time. The canvas moves with the page, so a scroll does not shift the streaks against the rock.
+// Soft light moves slowly through the rock. Each bed has two wide lights in its own tone. They have their own speed, and
+// they go left in one bed and right in the next, so the layers glow and fade at different times. Each light is a function
+// of time. The canvas moves with the page, so a scroll does not shift the light against the rock.
 const descentFlow = (canvas, flowRef) => {
   const box = canvas.parentElement, ctx = canvas.getContext('2d');
   const still = siteReducedMotion();
   const noise = seed => { const n = Math.sin(seed * 91.7 + 47.3) * 24634.6345; return n - Math.floor(n); };
   let frame = 0, last = 0, width = 0, height = 0, offset = -1;
-  const sample = (line, x) => { const at = Math.max(0, Math.min(59.999, x / 24)), i = Math.floor(at); return line[i] + (line[i + 1] - line[i]) * (at - i); };
   const draw = now => {
     const flow = flowRef.current, area = box.getBoundingClientRect(), view = window.innerHeight;
     if (!flow || !area.height || area.top > view || area.bottom < 0) return;
@@ -41,34 +43,26 @@ const descentFlow = (canvas, flowRef) => {
     const sx = width / 1440, sy = area.height / flow.total, k = canvas.width / width, time = now / 1000;
     ctx.setTransform(k, 0, 0, k, 0, -offset * k);
     ctx.clearRect(0, offset, width, height);
-    ctx.lineCap = 'round';
-    const count = Math.max(7, Math.round(width / 80));
     for (const bed of flow.beds) {
-      const low = Math.min(bed.top[0], bed.top[30], bed.top[60]) * sy - 60, high = Math.max(bed.bottom[0], bed.bottom[30], bed.bottom[60]) * sy + 60;
+      const low = Math.min(...bed.top) * sy, high = Math.max(...bed.bottom) * sy;
       if (high < offset || low > offset + height) continue;
-      const at = (x, lane) => { const top = sample(bed.top, x / sx); return (top + (sample(bed.bottom, x / sx) - top) * lane) * sy; };
-      const room = x => Math.min(1, Math.max(0, (sample(bed.bottom, x / sx) - sample(bed.top, x / sx)) * sy - 10) / 16);
-      const way = bed.seed % 2 ? 1 : -1;
-      for (let i = 0; i < count; i++) {
-        const seed = bed.seed * 53 + i, length = 16 + noise(seed) * 34, speed = 7 + noise(seed + .3) * 11, lane = .16 + noise(seed + .6) * .68;
-        const travel = (noise(seed + .9) * (width + 120) + time * speed) % (width + 120) - 60, x = way > 0 ? travel : width - travel;
-        ctx.strokeStyle = `rgb(${bed.light} / ${(.16 + noise(seed + .2) * .26) * room(x)})`;
-        ctx.lineWidth = .8 + noise(seed + .4) * .8;
-        ctx.beginPath();
-        ctx.moveTo(x - length / 2, at(x - length / 2, lane)); ctx.lineTo(x, at(x, lane)); ctx.lineTo(x + length / 2, at(x + length / 2, lane));
-        ctx.stroke();
-      }
-      for (let i = 0; i < count / 2; i++) {
-        const seed = bed.seed * 71 + i + .5, period = 16 + noise(seed) * 16, age = (noise(seed + .2) + time / period) % 1;
-        const x = noise(seed + .7) * width + Math.sin(time * .5 + i * 2) * 2.5 + way * age * 14;
-        ctx.fillStyle = `rgb(150 214 196 / ${.55 * Math.sin(Math.PI * age) * room(x)})`;
-        ctx.beginPath(); ctx.arc(x, at(x, .92 - .84 * age), 1.1 + noise(seed + .4) * 1.5, 0, 6.2832); ctx.fill();
+      const shape = new Path2D();
+      for (let n = 0; n <= 60; n++) shape.lineTo(n * 24 * sx, bed.top[n] * sy);
+      for (let n = 60; n >= 0; n--) shape.lineTo(n * 24 * sx, bed.bottom[n] * sy);
+      const reach = Math.max(240, width * .3), span = width + 2 * reach;
+      for (let i = 0; i < 2; i++) {
+        const travel = ((noise(bed.seed) + i / 2) * span + time * (30 + noise(bed.seed + .4) * 26)) % span - reach;
+        const middle = bed.seed % 2 ? travel : width - travel;
+        const light = ctx.createLinearGradient(middle - reach, 0, middle + reach, 0);
+        [[0, 0], [.25, .3], [.5, 1], [.75, .3], [1, 0]].forEach(([at, share]) => light.addColorStop(at, `rgb(${bed.light} / ${share * bed.glow})`));
+        ctx.fillStyle = light;
+        ctx.fill(shape);
       }
     }
   };
   const tick = now => {
     frame = requestAnimationFrame(tick);
-    if (now - last < 32 || canvas.dataset.visible !== 'true') return;
+    if (now - last < 32 || box.dataset.visible !== 'true') return;
     last = now;
     draw(now);
   };
@@ -92,7 +86,7 @@ const GeologicalDescent = ({ children }) => {
   // The rock lies below the fold: build it after the hero has painted.
   const [artReady, setArtReady] = React.useState(false);
   const liveRef = React.useRef(null);
-  // The live layer: water and CO₂ move through the sandstone. The art below fills flowRef with the beds.
+  // The live layer: a slow light in each bed. The art below fills flowRef with the beds.
   const flowRef = React.useRef(null);
   const canvasRef = React.useRef(null);
 
@@ -227,10 +221,10 @@ const GeologicalDescent = ({ children }) => {
   const trace = points => 'M' + points.map(([x, y]) => `${x.toFixed(1)} ${y.toFixed(1)}`).join('L');
   const beds = profiles.slice(0, -1).map((points, i) => trace(points) + 'L' +
     [...profiles[i + 1]].reverse().map(([x, y]) => `${x.toFixed(1)} ${y.toFixed(1)}`).join('L') + 'Z');
-  // The porous beds for the live layer, sampled at 61 points from left to right.
+  // The beds for the live layer, sampled at 61 points from left to right.
   const sampled = i => Float32Array.from({ length: 61 }, (_, n) => boundaryY(i, n * 24));
-  flowRef.current = { total, beds: materials.flatMap((material, i) => material !== 'sandstone' ? [] : [{ seed: i,
-    top: sampled(i), bottom: sampled(i + 1), light: descentLight((levels[i] + levels[i + 1]) / 2, centres) }]) };
+  flowRef.current = { total, beds: materials.slice(0, -1).map((material, i) => ({ seed: i, glow: material === 'shale' ? .08 : .16,
+    top: sampled(i), bottom: sampled(i + 1), light: descentLight((levels[i] + levels[i + 1]) / 2, centres) })) };
   // Brittle carbonate intervals and granite host the fault/joint clusters.
   const fracturedBeds = [4, 12, 27, materials.length - 1];
   const fractureCounts = { shale: 0, siltstone: 1, sandstone: 2, limestone: 5, dolomite: 7, basement: 180 };
@@ -352,7 +346,7 @@ const GeologicalDescent = ({ children }) => {
         <rect width="1440" height={total} fill="url(#descent-reading-veil)" />
         <rect width="1440" height="240" fill="url(#descent-bridge)" />
       </svg>
-      <div className="descent-live" aria-hidden="true"><canvas ref={canvasRef} className="descent-motion" data-visible="false" /></div>
+      <div className="descent-live descent-motion" data-visible="false" aria-hidden="true"><canvas ref={canvasRef} /></div>
     </React.Fragment>
   );
   }, [artReady, heights, texturesOn]);

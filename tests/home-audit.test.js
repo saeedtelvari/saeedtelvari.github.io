@@ -74,7 +74,7 @@ test('the JSON-LD email is a plain address', () => {
 
 test('the demos say which model they show, and the receipt does not claim a speed-up', () => {
   const hero = read('SubsurfaceHero.jsx');
-  assert.match(hero, />Teaching model of a saline aquifer\.</);
+  assert.match(hero, /<p>Teaching model of a saline aquifer, 10 km wide/);
   assert.match(hero, /The depleted-gas model is in the 2026 preprint\./);
   const receipt = hero.match(/const heroReceiptText = [\s\S]*?\n};/)[0];
   assert.doesNotMatch(receipt, /100×/);

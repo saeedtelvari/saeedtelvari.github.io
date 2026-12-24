@@ -99,6 +99,8 @@ test('the rock and the sheets have one colour for each section, and the text on 
 
 test('the live layer in the rock stops off-screen and is still under reduced motion', () => {
   const source = read('GeologicalDescent.jsx');
-  assert.match(source, /canvas\.dataset\.visible !== 'true'\) return;/);
+  assert.match(source, /box\.dataset\.visible !== 'true'\) return;/);
+  // The full rock area is watched, not the canvas: a fast jump can leave the canvas off-screen.
+  assert.match(source, /<div className="descent-live descent-motion" data-visible="false"/);
   assert.match(source, /const still = siteReducedMotion\(\);/);
 });
