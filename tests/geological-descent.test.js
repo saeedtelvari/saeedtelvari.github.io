@@ -7,7 +7,8 @@ const path = require('node:path');
 const root = path.join(__dirname, '..');
 const source = fs.readFileSync(path.join(root, 'GeologicalDescent.jsx'), 'utf8');
 const block = source.slice(source.indexOf('// ---- rock section'), source.indexOf('// ---- end rock section'));
-const { descentRock, descentFossils } = new Function(`${block}\nreturn { descentRock, descentFossils };`)();
+const { descentRock, descentFossils, descentTraps, descentSkeletons } = new Function(`${block}\nreturn { descentRock, descentFossils, descentTraps, descentSkeletons };`)();
+const skeletons = new Function(`${fs.readFileSync(path.join(root, 'GeologicalBones.js'), 'utf8')}\nreturn DESCENT_SKELETONS;`)();
 const cases = [];
 for (const width of [360, 760, 1280, 1920]) for (const heights of [[1100, 1500, 850, 240], [2600, 1900, 1200, 350], [1000, 600, 800, 200], [1100, 900, 1500, 850, 240]]) cases.push([width, heights]);
 
@@ -72,13 +73,53 @@ test('the erosion surface cuts the tilted beds, and the salt lifts the beds over
 test('a fossil lies inside one bed, away from the faults, and never in salt or basement', () => {
   for (const [width, heights] of cases) {
     const rock = descentRock(width, heights), fossils = descentFossils(rock);
-    assert.ok(fossils.length <= 10);
+    assert.ok(fossils.length <= 13);
     for (const { bed, x, y, size } of fossils) {
       assert.ok(y - size * .8 >= rock.depth(bed, x) && y + size * .8 <= rock.depth(bed + 1, x));
       assert.ok(!['salt', 'basement', 'coal'].includes(rock.rocks[bed]));
     }
   }
   assert.ok(descentFossils(descentRock(1440, [1100, 900, 1500, 850, 240])).length >= 6);
+});
+
+test('oil and gas lie at the top of a sand, with flat contacts, and water below', () => {
+  for (const [width, heights] of cases) {
+    const rock = descentRock(width, heights), traps = descentTraps(rock);
+    if (heights.length === 5) assert.ok(traps.some(trap => trap.main), `${width}/${heights}: the large field`);
+    for (const trap of traps) {
+      assert.equal(rock.rocks[trap.bed], 'sandstone');
+      assert.ok(trap.top < trap.goc && trap.goc < trap.owc);
+      for (const [x, y] of trap.gas) assert.ok(y <= trap.goc + .01 && x >= 0 && x <= width);
+      for (const [x, y] of trap.oil) assert.ok(y <= trap.owc + .01 && x >= 0 && x <= width);
+      assert.ok(trap.owc < rock.depth(trap.bed + 1, trap.crest), 'water below the oil');
+    }
+  }
+});
+
+test('a large skeleton lies in one bed with room, and no two are at the same place', () => {
+  const page = [1332, 1111, 944, 612, 184];
+  for (const [width, heights] of [...cases, [1440, page], [1920, page], [1280, page]]) {
+    const rock = descentRock(width, heights), traps = descentTraps(rock), list = descentSkeletons(rock, skeletons, traps);
+    list.forEach((it, i) => {
+      assert.ok(it.y > rock.depth(it.bed, it.x) && it.y < rock.depth(it.bed + 1, it.x));
+      assert.ok(!['salt', 'basement', 'coal'].includes(rock.rocks[it.bed]) && !traps.some(trap => trap.bed === it.bed));
+      assert.ok(it.x - it.size * .9 > 0 && it.x + it.size * .9 < width);
+      for (const other of list.slice(i + 1)) assert.ok(Math.hypot(it.x - other.x, it.y - other.y) > Math.max(it.size, other.size));
+      for (const fossil of descentFossils(rock, list)) assert.ok(Math.hypot(it.x - fossil.x, it.y - fossil.y) >= it.size);
+    });
+  }
+  const list = descentSkeletons(descentRock(1440, page), skeletons, descentTraps(descentRock(1440, page)));
+  assert.equal(list.length, 6);
+  assert.equal(list.filter(it => it.hidden).length, 4, 'four skeletons show only in the light');
+});
+
+test('each skeleton is one closed path with a clean box', () => {
+  assert.deepEqual(Object.keys(skeletons).sort(), ['ichthyosaur', 'megalosaur', 'plesiosaur', 'pterosaur', 'sauropod', 'stegosaur']);
+  for (const [name, { d, w, h }] of Object.entries(skeletons)) {
+    assert.doesNotMatch(d, /NaN|Infinity|undefined/, name);
+    assert.ok(w === 1 || Math.abs(w - 1) < 1e-9);
+    assert.ok(h > .3 && h < .7);
+  }
 });
 
 test('the art, the photos and the join with the hero', () => {

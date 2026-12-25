@@ -44,6 +44,8 @@ const DESCENT_LOWER = [['sandstone', .7], ['shale', .3], ['coal', .1], ['sandsto
 const DESCENT_DEEP = [['salt', 1], ['dolomite', .16], ['sandstone', .34], ['shale', .2], ['basement', 1]];
 const descentRandom = seed => { const n = Math.sin(seed * 127.1 + 311.7) * 43758.5453; return n - Math.floor(n); };
 const DESCENT_STEP = 10; // px between two columns
+const DESCENT_FIELD = 15; // the sand of the large oil field, in DESCENT_UPPER
+const DESCENT_SHEET = 1040; // the widest sheet in px; the rock at its two sides stays open
 
 const descentRock = (width, heights) => {
   const total = heights.reduce((sum, height) => sum + height, 0), footer = heights[heights.length - 1];
@@ -62,7 +64,9 @@ const descentRock = (width, heights) => {
   };
   const tilt = 150 * small;
   // The level of the top of each bed before folds. The tilted beds start above the erosion surface, which cuts them.
-  const levels = [...spread(DESCENT_UPPER, 0, erosion), ...spread(DESCENT_LOWER, erosion - tilt, salt), salt,
+  // The sand of the oil field (DESCENT_FIELD) has its top at the open gap between the first two sheets.
+  const field = Math.min(tops[1] + 12 * small, erosion * .62);
+  const levels = [...spread(DESCENT_UPPER.slice(0, DESCENT_FIELD), 0, field), ...spread(DESCENT_UPPER.slice(DESCENT_FIELD), field, erosion), ...spread(DESCENT_LOWER, erosion - tilt, salt), salt,
     ...spread(DESCENT_DEEP.slice(1, 4), saltBase, floor), floor, total];
   const smooth = value => { const t = Math.max(0, Math.min(1, value)); return t * t * (3 - 2 * t); };
   const fold = (level, x) => {
@@ -71,6 +75,11 @@ const descentRock = (width, heights) => {
   };
   const bump = x => Math.exp(-(((x / width) - .76) ** 2) / (2 * .125 ** 2));
   const rough = (x, seed) => (Math.sin(x / 37 / small + seed) + .6 * Math.sin(x / 17 / small + seed * 2.3)) * 2.4 * small;
+  // Three soft domes that hold oil and gas: a wide one between the first two sheets, and one in each side margin.
+  const margin = Math.max(0, (width - DESCENT_SHEET) / 2);
+  const domes = [{ x: width * .5, y: tops[1], wide: width * .15, high: 46 * small, reach: 260 }, ...(margin >= 100 ? [
+    { x: margin * .5, y: heights[0] * .8, wide: margin * .34, high: 58, reach: 150 }, { x: width - margin * .5, y: heights[0] * .17, wide: margin * .34, high: 52, reach: 120 }] : [])];
+  const dome = (level, x) => domes.reduce((sum, d) => sum + d.high * Math.exp(-(((x - d.x) / d.wide) ** 2) - ((level - d.y) / d.reach) ** 2), 0);
   const count = Math.ceil(width / DESCENT_STEP) + 1;
   // Each column gives every contact in order. A contact never goes above the one before it: that makes the pinch-outs and the cut beds.
   const columns = Array.from({ length: count }, (_, k) => {
@@ -82,6 +91,7 @@ const descentRock = (width, heights) => {
       if (i === levels.length - 1) return total;
       let at = level + fold(level, x);
       if (i < nU) {
+        at -= dome(level, x);
         if (rocks[i - 1] === 'sandstone') at += rough(x, i); // a river cut the bed below the sand
         if (i === 4) at -= 60 * small * smooth((x / width - .55) / .4);  // the sand below thickens to the right
         if (i === 16) at -= 70 * small * smooth((.45 - x / width) / .4); // and here to the left
@@ -107,12 +117,12 @@ const descentRock = (width, heights) => {
   const faults = [
     { x: edge, y: h0 * .36, slope: .3, length: 780, throw: 74 },
     { x: width - edge, y: h0 * .6, slope: -.32, length: 760, throw: 66 },
-    { x: width * .3, y: y1 - 14, slope: .42, length: 560, throw: 58 },
-    { x: width * .7, y: y1 + 8, slope: -.42, length: 520, throw: 46 },
-    { x: width - edge, y: y1 + h1 * .5, slope: .28, length: 640, throw: 70 },
-    { x: edge, y: y1 + h1 * .56, slope: -.28, length: 640, throw: 64 },
+    { x: width * .3, y: y1 - 14, slope: -.42, length: 560, throw: 58 },
+    { x: width * .7, y: y1 + 8, slope: .42, length: 520, throw: 46 },
+    { x: width - edge, y: y1 + h1 * .7, slope: .28, length: 640, throw: 70 },
+    { x: edge, y: y1 + h1 * .3, slope: -.28, length: 640, throw: 64 },
     { x: width * .27, y: y2 + 4, slope: -.42, length: 520, throw: 56 },
-    { x: edge, y: y2 + h2 * .55, slope: .26, length: 460, throw: 48 },
+    { x: edge, y: y2 + h2 * .7, slope: .26, length: 460, throw: 48 },
     { x: width * .3, y: tops[last] + 30, slope: .4, length: 420, throw: 40 },
   ].map(fault => ({ ...fault, length: fault.length * Math.max(.6, small), throw: fault.throw * small }));
   const faultX = (fault, y) => fault.x + (y - fault.y) * fault.slope;
@@ -170,7 +180,87 @@ const descentRock = (width, heights) => {
     const y = faults[n].y + (k / 40 - .5) * faults[n].length, x = faultX(faults[n], y);
     return [x, carry(x, y, n + 1)];
   });
-  return { width, total, tops, small, rocks, levels, faults, faultX, plane, depth, contact, contacts: levels.map((_, i) => contact(i)), erosion: nU, salt: nS };
+  return { width, total, tops, small, margin, domes, rocks, levels, faults, faultX, plane, depth, contact, contacts: levels.map((_, i) => contact(i)), erosion: nU, salt: nS };
+};
+
+// Oil and gas in the sands at the top of the domes. Gas is the lightest, so it lies above the oil, and water fills the sand below.
+// The two contacts are flat. A fault closes the field at its side. Each part is a closed line of points.
+const descentTraps = rock => rock.domes.flatMap((dome, n) => {
+  const { width, small, rocks, faults, depth } = rock, step = 4;
+  let bed = 0, best = Infinity;
+  rocks.forEach((name, i) => {
+    const off = Math.abs(depth(i, dome.x) - dome.y) + (n === 0 && i !== DESCENT_FIELD ? 1e4 : 0);
+    if (name === 'sandstone' && i < rock.erosion && off < best) { best = off; bed = i; }
+  });
+  let crest = dome.x;
+  for (let x = Math.max(0, dome.x - dome.wide); x <= Math.min(width, dome.x + dome.wide); x += step) if (depth(bed, x) < depth(bed, crest)) crest = x;
+  const top = depth(bed, crest), tall = Math.min(n ? 74 : 86 * Math.max(.62, small), (depth(bed + 1, crest) - top) * .86);
+  const goc = top + tall * .42, owc = top + tall;
+  // The rock block of the crest: the same side of each fault.
+  const plane = (fault, x) => fault.y + (x - fault.x) / fault.slope;
+  const near = faults.filter(fault => Math.abs(fault.y - (top + owc) / 2) < fault.length / 2);
+  const limits = x => near.reduce(([low, high], fault) => (top + 2 < plane(fault, crest) ? [low, Math.min(high, plane(fault, x))] : [Math.max(low, plane(fault, x)), high]), [depth(bed, x), depth(bed + 1, x)]);
+  const [start, end] = n === 0 ? [0, width] : crest < width / 2 ? [0, width / 2] : [width / 2, width]; // a side field ends behind the sheet
+  const part = (from, to) => {
+    const cut = x => { const [low, high] = limits(x); return [x, Math.max(low, from), Math.min(high, to)]; };
+    const list = [cut(crest)];
+    for (let x = crest - step; x > start - step; x -= step) { const c = cut(Math.max(start, x)); if (c[2] <= c[1]) break; list.unshift(c); }
+    for (let x = crest + step; x < end + step; x += step) { const c = cut(Math.min(end, x)); if (c[2] <= c[1]) break; list.push(c); }
+    return [...list.map(([x, low]) => [x, low]), ...list.map(([x, , high]) => [x, high]).reverse()];
+  };
+  return tall < 14 ? [] : [{ bed, crest, top, goc, owc, main: n === 0, gas: part(top - 1, goc), oil: part(goc, owc) }];
+});
+
+// Where a large skeleton lies: in the open rock beside the sheets, or in the gap between two sheets. Each skeleton lies in one bed, turned
+// with the bed, and no fault cuts it. sizes has the half width and the half height of each skeleton for a size of 1.
+const descentSkeletons = (rock, sizes, traps = []) => {
+  const { width, tops, margin, rocks, depth, faults, faultX } = rock, last = tops.length - 2, y2 = tops[Math.max(1, last - 1)], open = margin >= 100;
+  const sea = ['shale', 'siltstone', 'limestone', 'chalk'], land = ['sandstone', 'siltstone', 'shale'];
+  const [above, below] = width > 760 ? [73, 47] : [40, 24]; // the open gap above and below the join of two sections
+  const side = Math.min(175, margin / 2 - 9);
+  const wants = [
+    ...(open ? [
+      { kind: 'pterosaur', hidden: true, x: width - margin / 2, y: tops[1] + (y2 - tops[1]) * .2, room: side, hosts: ['limestone', ...land], age: 'Late Jurassic' },
+      { kind: 'ichthyosaur', x: margin / 2, y: tops[1] + (y2 - tops[1]) * .74, room: side, hosts: sea, age: 'Jurassic' },
+      { kind: 'plesiosaur', hidden: true, x: width - margin / 2, y: tops[1] - 210, room: side, hosts: sea, age: 'Jurassic' },
+      { kind: 'megalosaur', x: width - margin / 2, y: y2 + (tops[last] - y2) * .4, room: side, hosts: land, age: 'Middle Jurassic' },
+      { kind: 'stegosaur', hidden: true, x: margin / 2, y: y2 + (tops[last] - y2) * .3, room: side, hosts: land, age: 'Middle Jurassic' },
+    ] : [{ kind: 'stegosaur', x: width * .5, y: y2, gap: true, room: 150, hosts: land, age: 'Middle Jurassic' }]),
+    { kind: 'sauropod', hidden: open, x: width * .46, y: tops[last], gap: true, room: 170, hosts: land, age: 'Middle Jurassic' },
+  ];
+  const placed = [];
+  wants.forEach(want => {
+    const { w, h } = sizes[want.kind];
+    let best = null;
+    const consider = (i, x, y, size) => {
+      const lean = Math.atan2(depth(i + .5, x + size * .6) - depth(i + .5, x - size * .6), size * 1.2), c = Math.cos(lean), s = Math.sin(lean);
+      const score = size / want.room - Math.abs(y - want.y) / 700 - Math.abs(x - want.x) / width;
+      if ((best && score <= best.score) || placed.some(it => Math.hypot(x - it.x, y - it.y) < it.size + size + 40)) return;
+      let first = 0;
+      for (let k = 0; k <= 8; k++) for (const v of [-.86, .86]) {
+        const a = (k / 4 - 1) * w * size * .94, b = v * h * size, px = x + a * c - b * s, py = y + a * s + b * c;
+        if (px < 4 || px > width - 4 || py < depth(i, px) || py > depth(i + 1, px)) return;
+        if (want.gap && (py < want.y - above + 3 || py > want.y + below - 3)) return;
+        const block = faults.reduce((sum, fault, n) => sum + (Math.abs(py - fault.y) < fault.length / 2 && px > faultX(fault, py) ? 2 ** n : 0), 0);
+        if (k === 0 && v < 0) first = block;
+        else if (block !== first) return;
+      }
+      best = { kind: want.kind, hidden: Boolean(want.hidden), gap: Boolean(want.gap), age: want.age, bed: i, x, y, size, turn: lean * 180 / Math.PI, score };
+    };
+    rocks.forEach((name, i) => {
+      if (!want.hosts.includes(name) || traps.some(trap => trap.bed === i)) return;
+      for (const share of want.gap ? [-.28, -.2, -.12, -.06, 0, .06, .12, .2, .28] : [-.12, 0, .12]) {
+        const x = want.x + share * (want.gap ? width : margin), top = depth(i, x), bottom = depth(i + 1, x);
+        for (const at of [.42, .5, .58]) {
+          const y = want.gap ? want.y + (below - above) / 2 + (at - .5) * 60 : top + (bottom - top) * at;
+          if (y < top || y > bottom || Math.abs(y - want.y) > 420) continue;
+          for (const part of [1, .9, .8, .7, .6, .5, .42, .36, .31]) if (want.room * part >= 44) consider(i, x, y, want.room * part);
+        }
+      }
+    });
+    if (best) placed.push(best);
+  });
+  return placed;
 };
 
 // Fossils: one path each, about 2 units wide, with the middle at 0 0.
@@ -183,26 +273,29 @@ const DESCENT_FOSSILS = (() => {
   const belemnite = 'M-1 0C-.6-.2 .5-.22 1-.2L1 .2C.5 .22-.6 .2-1 0ZM.45-.2L.9 0L.45 .2';
   const fern = `M-1 .15Q0-.1 1-.2${Array.from({ length: 13 }, (_, n) => { const x = -.85 + n * .14, y = .12 - (x + 1) * .16, l = .16 + .3 * Math.sin((n + 1.5) / 15 * Math.PI); return `M${f(x)} ${f(y)}q${f(l * .45)} ${f(-l * .5)} ${f(l * .35)} ${f(-l * 1.25)}M${f(x)} ${f(y)}q${f(l * .6)} ${f(l * .4)} ${f(l * .6)} ${f(l * 1.1)}`; }).join('')}`;
   const fish = `M-1 0C-.7-.35 0-.42 .62-.05L1-.32L.92 0L1 .32L.62 .05C0 .4-.7 .32-1 0ZM-.7-.02L.62 0${Array.from({ length: 9 }, (_, n) => { const x = -.4 + n * .11, l = .26 - n * .022; return `M${f(x)} ${f(-l)}L${f(x + .06)} 0L${f(x)} ${f(l)}`; }).join('')}M-.78-.08h.03`;
-  return { ammonite, shell, belemnite, fern, fish };
+  // A trilobite from above: head, ribs and tail.
+  const trilobite = `M-.62 -.3C-.6 -1 .6 -1 .62 -.3C.2 -.44-.2 -.44-.62 -.3ZM-.2 -.42C-.24 -.86 .24 -.86 .2 -.42M-.2 -.4L-.09 .86M.2 -.4L.09 .86${Array.from({ length: 9 }, (_, n) => { const y = -.24 + n * .115, w = .58 - n * n * .0035, v = .19 - n * .012; return `M${f(-v)} ${f(y)}Q${f(-w * .8)} ${f(y - .03)} ${f(-w)} ${f(y + .13)}M${f(v)} ${f(y)}Q${f(w * .8)} ${f(y - .03)} ${f(w)} ${f(y + .13)}M${f(-v)} ${f(y)}H${f(v)}`; }).join('')}M-.36 .8C-.3 1.05 .3 1.05 .36 .8`;
+  return { ammonite, shell, belemnite, fern, fish, trilobite };
 })();
 // Where a fossil lies: a target place, the size in px and the rocks that can hold it. The nearest bed with room takes it.
-const descentFossils = rock => {
+const descentFossils = (rock, large = []) => {
   const { width, tops, small, rocks, depth, faults, faultX } = rock, last = tops.length - 2;
   const y2 = tops[Math.max(1, last - 1)], side = Math.min(100, width * .1), wide = width > 1240;
-  const marine = ['shale', 'chalk', 'limestone', 'siltstone'], land = ['shale', 'siltstone', 'sandstone'];
+  const marine = ['shale', 'chalk', 'limestone', 'siltstone'], land = ['shale', 'siltstone', 'sandstone'], old = ['shale', 'sandstone'];
   return [
     ...(wide ? [['ammonite', side, tops[1] * .52, 25, marine], ['shell', width - side * .9, tops[1] * .3, 15, marine], ['belemnite', width - side, tops[1] * .82, 21, marine],
       ['fish', side * 1.05, tops[1] + (y2 - tops[1]) * .3, 30, marine], ['ammonite', width - side, tops[1] + (y2 - tops[1]) * .76, 20, marine],
-      ['fern', side, y2 + (tops[last] - y2) * .3, 30, land], ['fern', width - side * .9, y2 + (tops[last] - y2) * .45, 26, land]] : []),
+      ['fern', side, y2 + (tops[last] - y2) * .6, 30, land], ['fern', width - side * .9, y2 + (tops[last] - y2) * .75, 26, land],
+      ['trilobite', side * .7, rock.levels[rock.salt + 2], 17, old], ['trilobite', side * 1.45, rock.levels[rock.salt + 2] + 20, 12, old], ['trilobite', width - side * .8, rock.levels[rock.salt + 2], 19, old]] : []),
     ['shell', width * .52, tops[1] - 12, 15, marine], ['ammonite', width * .87, tops[1] - 8, 20, marine], ['fern', width * .5, y2 + 26, 24, land],
   ].flatMap(([kind, x, target, room, hosts]) => {
     const size = room * Math.max(.62, small);
     let best = null;
     rocks.forEach((name, i) => {
-      if (!hosts.includes(name)) return;
+      if (!hosts.includes(name) || (kind === 'trilobite') !== (i > rock.salt)) return;
       const top = depth(i, x), bottom = depth(i + 1, x), y = (top + bottom) / 2;
       const near = faults.some(fault => Math.abs(y - fault.y) < fault.length / 2 + size && Math.abs(x - faultX(fault, y)) < size * 1.5);
-      if (bottom - top < size * 1.7 || near || Math.abs(y - target) > 330) return;
+      if (bottom - top < size * 1.7 || near || large.some(it => Math.hypot(x - it.x, y - it.y) < it.size + size + 6) || Math.abs(y - target) > 330) return;
       if (!best || Math.abs(y - target) < Math.abs(best.y - target)) best = { kind, x, y, size, bed: i, turn: Math.atan2(depth(i + .5, x + 20) - depth(i + .5, x - 20), 40) * 180 / Math.PI };
     });
     return best ? [best] : [];
@@ -219,6 +312,40 @@ const descentFlow = (canvas, flowRef) => {
   const noise = seed => { const n = Math.sin(seed * 91.7 + 47.3) * 24634.6345; return n - Math.floor(n); };
   let frame = 0, last = 0, width = 0, height = 0, offset = -1;
   const lamp = { x: 0, y: 0, tx: 0, ty: 0, power: 0, on: false };
+  const touch = window.matchMedia('(hover: none)').matches; // no mouse: a hidden skeleton shows when it is in the middle of the window
+  const found = new Map(); // how clear each hidden thing is now, from 0 to 1
+  // Things that the light finds: the bones and the oil fields. They are in the px of the drawing.
+  const finds = (flow, area, view) => {
+    const fx = width / flow.width, fy = area.height / flow.total, at = lamp.y - area.top;
+    const glow = (x, y, color, reach, power) => {
+      const light = ctx.createRadialGradient(x, y, 0, x, y, reach);
+      [[0, 1], [.45, .8], [.8, .22], [1, 0]].forEach(([stop, share]) => light.addColorStop(stop, `rgb(${color} / ${share * power})`));
+      return light;
+    };
+    ctx.textAlign = 'center';
+    ctx.font = '500 12px "JetBrains Mono", ui-monospace, monospace';
+    for (const it of flow.finds) {
+      const x = it.x * fx, y = it.y * fy;
+      if (y + it.reach < offset || y - it.reach > offset + height) continue;
+      const near = touch ? Math.abs(y + area.top - view / 2) < view * .27 : lamp.on && Math.hypot((lamp.x - x) / (it.wide * fx + 70), (at - y) / (it.tall * fy + 70)) < 1;
+      const was = found.get(it.key) || 0, share = was + ((near ? 1 : 0) - was) * (near ? .07 : .018);
+      found.set(it.key, share);
+      ctx.save();
+      ctx.scale(fx, fy);
+      const lit = !touch && lamp.power > .01 && Math.hypot(lamp.x - x, at - y) < it.reach + 190;
+      if (it.hidden) { // a faint trace, and a clear picture for some seconds after the light
+        const seen = still ? .5 : .055 + .4 * share;
+        ctx.fillStyle = `rgb(${it.color} / ${seen * .22})`; ctx.fill(it.skin);
+        ctx.fillStyle = `rgb(${it.color} / ${seen})`; ctx.fill(it.path);
+      }
+      if (lit) { ctx.fillStyle = glow(lamp.x / fx, at / fy, it.color, 190, it.light * lamp.power); ctx.fill(it.path); }
+      ctx.restore();
+      if (width > 700 && share > .03 && !still) for (const [text, dx, dy] of it.words) {
+        ctx.fillStyle = `rgb(8 14 26 / ${.7 * share})`; ctx.fillText(text, (it.x + dx) * fx + .8, (it.y + dy) * fy + 1);
+        ctx.fillStyle = `rgb(240 234 220 / ${.92 * share})`; ctx.fillText(text, (it.x + dx) * fx, (it.y + dy) * fy);
+      }
+    }
+  };
   const draw = now => {
     const flow = flowRef.current, area = box.getBoundingClientRect(), view = window.innerHeight;
     if (!flow || !area.height || area.top > view || area.bottom < 0) return;
@@ -261,6 +388,7 @@ const descentFlow = (canvas, flowRef) => {
       ctx.fillStyle = light;
       ctx.fillRect(lamp.x - reach, at - reach, 2 * reach, 2 * reach);
     }
+    finds(flow, area, view);
   };
   const tick = now => {
     frame = requestAnimationFrame(tick);
@@ -367,7 +495,23 @@ const GeologicalDescent = ({ children }) => {
   const beds = rocks.map((_, i) => `${trace(contacts[i])}L${trace([...contacts[i + 1]].reverse()).slice(1)}Z`);
   // The beds for the live layer, sampled at 61 points from left to right.
   const sampled = i => Float32Array.from({ length: 61 }, (_, n) => depth(i, n * width / 60));
-  flowRef.current = { total, beds: rocks.slice(0, -1).map((name, i) => ({ seed: i, glow: i === 0 ? 0 : name === 'shale' || name === 'coal' ? .06 : .12,
+  const traps = descentTraps(rock), skeletons = descentSkeletons(rock, DESCENT_SKELETONS, traps);
+  const outline = points => `${trace(points)}Z`;
+  const finds = [
+    ...traps.map((trap, i) => {
+      const xs = trap.oil.map(([x]) => x), low = Math.min(...xs), high = Math.max(...xs), y = (trap.top + trap.owc) / 2, middleX = trap.main ? trap.crest : (Math.max(0, low) + high) / 2;
+      const x = trap.main ? trap.crest : Math.max(rock.margin * .5, 0) + (trap.crest > width / 2 ? width - rock.margin : 0);
+      return { key: `oil${i}`, x, y, wide: trap.main ? (high - low) / 2 : rock.margin / 2, tall: 40, reach: Math.max(high - middleX, middleX - low), color: '255 196 112', light: .3,
+        path: new Path2D(outline(trap.oil)), words: [['gas', 0, (trap.top + trap.goc) / 2 - y + 5], ['oil', 0, (trap.goc + trap.owc) / 2 - y + 5]] };
+    }),
+    ...skeletons.map(({ kind, hidden, gap, age, x, y, size, turn }) => {
+      const place = new DOMMatrix().translate(x, y).rotate(turn).scale(size), put = d => { const path = new Path2D(); path.addPath(new Path2D(d), place); return path; };
+      const { w, h, d, skin } = DESCENT_SKELETONS[kind], lean = Math.abs(turn) * Math.PI / 180, low = size * (h * Math.cos(lean) + w * Math.sin(lean) * .5);
+      return { key: kind, hidden, x, y, wide: size * w, tall: size * h, reach: size, color: '240 231 208', light: hidden ? .62 : .5, path: put(d), skin: put(skin),
+        words: size < 60 ? [] : [[kind[0].toUpperCase() + kind.slice(1), gap ? size + 62 : 0, gap ? 2 : low + 18], [age, gap ? size + 62 : 0, gap ? 18 : low + 34]] };
+    }),
+  ];
+  flowRef.current = { total, width, finds, beds: rocks.slice(0, -1).map((name, i) => ({ seed: i, glow: i === 0 ? 0 : name === 'shale' || name === 'coal' ? .06 : .12,
     top: sampled(i), bottom: sampled(i + 1), light: descentLight(middle(i), tops) })) };
   const across = (gap, make) => Array.from({ length: Math.ceil(width / gap) + 1 }, (_, n) => make(n * gap, n)).join('');
   // The pattern inside a bed shows how the rock formed.
@@ -425,7 +569,9 @@ const rise = depth(i + share, at + a) - depth(i + share, at - a);
       <path d={across(38, (x, k) => { const y = levels[i] + random(k + 5) * deep, l = 26 + random(k + 9) * 60, lean = k % 3 ? .6 : -.5; return `M${fix(x)} ${fix(y)}l${fix(l * lean)} ${fix(l)}m${fix(-l * lean * .5)} ${fix(-l * .5)}l${fix(-l * lean * .7)} ${fix(l * .3)}`; })} stroke="#0a1426" strokeOpacity=".32" strokeWidth=".9" />
     </React.Fragment>;
   };
-  const fossils = descentFossils(rock);
+  const fossils = descentFossils(rock, skeletons);
+  // Oil that went up along a fault from the dark shale below into the large field.
+  const field = traps.find(trap => trap.main), path = field ? plane(2).filter(([, y]) => y > field.owc - 16) : [];
 
   return (
     <React.Fragment>
@@ -476,6 +622,20 @@ const rise = depth(i + share, at + a) - depth(i + share, at - a);
           <linearGradient id="descent-bed-light" x1="0" y1="0" x2="0" y2="1">
             <stop stopColor="#e6f0fa" stopOpacity=".1" /><stop offset=".45" stopColor="#e6f0fa" stopOpacity="0" /><stop offset="1" stopColor="#050a14" stopOpacity=".2" />
           </linearGradient>
+          {traps.map((trap, i) => (
+            <linearGradient key={i} id={`descent-oil-${i}`} gradientUnits="userSpaceOnUse" x1="0" x2="0" y1={trap.goc} y2={trap.owc}>
+              <stop stopColor="#b57a38" stopOpacity=".84" /><stop offset="1" stopColor="#4c2d18" stopOpacity=".88" />
+            </linearGradient>
+          ))}
+          <linearGradient id="descent-oil-path" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1={path.length ? path[0][1] : 0} y2={path.length ? path[path.length - 1][1] : 1}>
+            <stop stopColor="#c98a42" stopOpacity=".55" /><stop offset="1" stopColor="#c98a42" stopOpacity="0" />
+          </linearGradient>
+          <pattern id="descent-pores" width="38" height="26" patternUnits="userSpaceOnUse" patternTransform="scale(.62)">
+            <path d={[[5, 5, 4], [16, 4, 3.4], [27, 7, 4.4], [35, 17, 3.2], [9, 15, 4.2], [20, 14, 3.6], [28, 20, 3.8], [15, 22, 3.2], [3, 23, 2.6]].map(([x, y, a]) => `M${x - a} ${y}a${a} ${(a * .62).toFixed(2)} 0 1 0 ${2 * a} 0a${a} ${(a * .62).toFixed(2)} 0 1 0 ${-2 * a} 0Z`).join('')} fill="#17120f" fillOpacity=".3" />
+          </pattern>
+          <pattern id="descent-gas" width="30" height="22" patternUnits="userSpaceOnUse">
+            <path d={[[6, 6, 2.2], [18, 4, 1.4], [25, 13, 2.4], [12, 15, 1.6], [3, 18, 1.2]].map(([x, y, a]) => `M${x - a} ${y}a${a} ${a} 0 1 0 ${2 * a} 0a${a} ${a} 0 1 0 ${-2 * a} 0Z`).join('')} fill="none" stroke="#fff3d6" strokeOpacity=".5" strokeWidth=".8" />
+          </pattern>
           <linearGradient id="descent-reading-veil">
             <stop stopColor="#0f1722" stopOpacity=".08" /><stop offset=".2" stopColor="#0f1722" stopOpacity=".3" />
             <stop offset=".8" stopColor="#0f1722" stopOpacity=".3" /><stop offset="1" stopColor="#0f1722" stopOpacity=".08" />
@@ -505,6 +665,27 @@ const rise = depth(i + share, at + a) - depth(i + share, at - a);
             <path d={trace(plane(i))} stroke={`url(#descent-fault-${i})`} strokeWidth="1.2" />
           </g>;
         })}
+        {/* Oil and gas in the sand: the grains stay dark and the oil fills the space between them. */}
+        {path.length > 1 && <path data-oil="path" d={trace(path)} fill="none" stroke="url(#descent-oil-path)" strokeWidth="4" />}
+        {traps.map((trap, i) => (
+          <g key={i} data-trap={trap.main ? 'field' : 'side'} clipPath={`url(#descent-bed-${trap.bed})`}>
+            <path d={outline(trap.gas)} fill="#f2dcae" fillOpacity=".34" />
+            <path d={outline(trap.gas)} fill="url(#descent-gas)" />
+            <path className="descent-oil" d={outline(trap.oil)} fill={`url(#descent-oil-${i})`} />
+            <path d={outline(trap.oil)} fill="url(#descent-pores)" />
+            {[[trap.goc, trap.oil], [trap.owc, trap.oil]].map(([y, points], n) => {
+              const flat = points.filter(point => Math.abs(point[1] - y) < .5).map(([x]) => x);
+              return flat.length > 1 && <path key={n} d={`M${fix(Math.min(...flat))} ${fix(y)}H${fix(Math.max(...flat))}`} stroke="#ffe2b0" strokeOpacity={n ? '.5' : '.75'} strokeWidth="1.1" />;
+            })}
+          </g>
+        ))}
+        {skeletons.filter(it => !it.hidden).map(it => (
+          <g key={it.kind} data-skeleton={it.kind} transform={`translate(${fix(it.x)} ${fix(it.y)}) rotate(${fix(it.turn)}) scale(${fix(it.size)})`} fill="#ece4d0">
+            <path d={DESCENT_SKELETONS[it.kind].skin} fillOpacity=".09" />
+            <path d={DESCENT_SKELETONS[it.kind].d} fill="#050a14" fillOpacity=".4" transform="translate(.008 .014)" />
+            <path d={DESCENT_SKELETONS[it.kind].d} fillOpacity=".62" />
+          </g>
+        ))}
         {fossils.map((fossil, i) => (
           <g key={i} data-fossil={fossil.kind} transform={`translate(${fix(fossil.x)} ${fix(fossil.y)}) rotate(${fix(fossil.turn)}) scale(${fix(fossil.size)})`}>
             <path className="descent-fossil" style={{ '--wait': `${-(i * 3.7).toFixed(1)}s` }} d={DESCENT_FOSSILS[fossil.kind]} vectorEffect="non-scaling-stroke" />
