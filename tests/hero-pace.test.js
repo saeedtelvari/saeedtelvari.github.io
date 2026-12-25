@@ -37,6 +37,17 @@ test('the start of the page, one slow moment and a hidden tab do not count', () 
   assert.equal(play(judge, clock, 16, 6), 0);
 });
 
+test('a scroll and a covered window do not count', () => {
+  const judge = make().heroPaceJudge();
+  let now = 0;
+  for (; now < 5000; now += 10) judge(now);
+  for (let i = 0; i < 100; i++, now += 80) assert.equal(judge(now, 50 * i), 0, 'the scroll draws new rock');
+  for (; now < 60000; now += 1010) assert.equal(judge(now, 4950), 0, 'a covered window draws one frame per second');
+  let level = 0;
+  for (const end = now + 8000; now < end; now += 40) level = judge(now, 4950);
+  assert.equal(level, 1, 'a slow computer at rest still gets the light mode');
+});
+
 test('a level sets the frame time, the mark on the page and the listeners', () => {
   const { root, heroPace, heroPaceSet, HERO_PACE_FRAME_MS } = make(), heard = [];
   assert.equal(heroPace.ms, 0);

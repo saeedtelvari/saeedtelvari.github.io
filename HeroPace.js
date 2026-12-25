@@ -5,7 +5,8 @@ const HERO_PACE_FRAME_MS = [0, 48, 98];
 const HERO_PACE_LIMIT_MS = [25, 40];  // a mean frame time above this limit is too slow for the level
 const HERO_PACE_WARM_MS = 2500;       // the page builds in this time, so it does not count
 const HERO_PACE_WINDOW_MS = 1500;     // the mean of one window
-const HERO_PACE_GAP_MS = 1500;        // a longer gap is a hidden tab or a computer that slept
+const HERO_PACE_GAP_MS = 700;         // a longer gap is a covered window, a hidden tab or a computer that slept, not a slow computer
+const HERO_PACE_SCROLL_MS = 1000;     // a scroll draws new parts of the page for the first time, so it does not count
 const heroPace = { level: 0, ms: 0, listeners: new Set() };
 const heroPaceSet = level => {
   heroPace.level = level;
@@ -16,12 +17,13 @@ const heroPaceSet = level => {
 // The judge reads the time of each frame. It gives the next level after two slow windows in a row. It never goes back up,
 // so the art does not change again and again.
 const heroPaceJudge = (level = 0) => {
-  let start = -1, last = 0, count = 0, slow = 0;
+  let start = -1, last = 0, count = 0, slow = 0, place = 0;
   const restart = now => { start = now; count = 0; };
-  return now => {
+  return (now, scroll = 0) => {
     if (start < 0) { restart(now + HERO_PACE_WARM_MS); last = now; return level; }
     if (now - last > HERO_PACE_GAP_MS) { restart(now + 500); slow = 0; }
     last = now;
+    if (scroll !== place) { place = scroll; restart(Math.max(start, now + HERO_PACE_SCROLL_MS)); }
     if (now < start) return level;
     count++;
     if (now - start < HERO_PACE_WINDOW_MS) return level;
@@ -36,7 +38,7 @@ const heroPaceWatch = () => {
   const judge = heroPaceJudge(heroPace.level);
   let frame = 0;
   const tick = now => {
-    const level = document.hidden ? heroPace.level : judge(now);
+    const level = document.hidden ? heroPace.level : judge(now, window.scrollY);
     if (level !== heroPace.level) heroPaceSet(level);
     if (level < 2) frame = requestAnimationFrame(tick);
   };
