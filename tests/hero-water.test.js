@@ -12,7 +12,7 @@ const build = read('build.js');
 
 const block = water.slice(water.indexOf('// ---- hero water helpers'), water.indexOf('// ---- end hero water helpers'));
 const H = new Function(`${block}
-return { HERO_SEA_DEPTH, heroWaterLegX };`)();
+return { HERO_SEA_DEPTH, heroWaterLegX, heroWaterBed };`)();
 
 const rule = (selector, source = css) => {
   const at = source.indexOf(`${selector} {`);
@@ -64,12 +64,23 @@ test('the seabed has boulders, a wreck, a wellhead frame, a pipeline and starfis
   assert.equal((water.match(/<span className="hero-water__depth">/g) || []).length, 1, 'the depth is the only text');
 });
 
+test('the seabed has dunes, two reefs and a hollow around the feet of the jacket', () => {
+  for (const well of [66, 72, 76]) {
+    const line = Array.from({ length: 1001 }, (_, i) => H.heroWaterBed(i / 10, well));
+    assert.ok(Math.min(...line) >= 2.5 && Math.max(...line) <= 28, `${Math.min(...line)} to ${Math.max(...line)}`);
+    assert.ok(Math.max(...line) - Math.min(...line) > 12, 'the seabed is not flat');
+    assert.ok(H.heroWaterBed(well + .8, well) < 6, 'the hollow at the feet');
+  }
+  assert.match(water, /<HeroWaterReef /);
+  assert.match(css, /prefers-reduced-motion: reduce\) \{ \.hero-bed-sway, \.hero-bed-crab \{ animation: none; \}/);
+});
+
 test('no boulder and no starfish hides a sensor at a fault', () => {
   const clear = new Function(`${water.match(/const heroWaterClear = [^\n]*/)[0]} return heroWaterClear;`)();
   assert.equal(clear(30, 29.9, 50), false);
   assert.equal(clear(51.5, 24, 50), false);
   assert.equal(clear(43.5, 29.9, 50), true);
-  assert.equal((water.match(/=> heroWaterClear\(x, f1, f2\) && </g) || []).length, 2);
+  assert.equal((water.match(/=> heroWaterClear\(x, f1, f2\) && </g) || []).length, 3);
 });
 
 test('the legs match the platform at the sea level and spread to the seabed', () => {

@@ -12,7 +12,7 @@ const block = source.slice(source.indexOf('// ---- hero water helpers'), source.
 const H = new Function(`${read('HeroWaves.js')}
 ${block}
 return { HERO_WATER_FRAME_MS, HERO_WATER_MAX_SNOW, HERO_LIVE_LAMPS, heroLiveRandom, heroWaveNumber, heroWaveSpectrum, heroWaveMood, heroWaterOrbit, heroWaterSnowCount,
-  heroWaterSnow, heroWaterDrift, heroWaterIsSummer, heroWaterSiteScale, heroWaterFish, heroWaterSchool, heroWaterSurface, heroWaterHullPose };`)();
+  heroWaterSnow, heroWaterDrift, heroWaterIsSummer, heroWaterSiteScale, heroWaterFish, heroWaterSchool, heroWaterSurface, heroWaterHullPose, heroWaterPush, heroWaterAround, HERO_WATER_SPRAY };`)();
 const near = (a, b, tolerance, msg) => assert.ok(Math.abs(a - b) <= tolerance, `${msg}: ${a} vs ${b}`);
 
 const surfaceOf = (height, period, side = 1) => H.heroWaterSurface(height, period, 0.95, side);
@@ -136,14 +136,31 @@ test('the loop runs at 30 fps at most, only while the hero is in view and the ta
   assert.match(source, /return \(\) => cancelAnimationFrame\(frameId\)/);
   assert.match(source, /Math\.min\(2, window\.devicePixelRatio \|\| 1\)/);
   assert.match(source, /new ResizeObserver\(fit\)/);
-  assert.match(source, /ctx\.clearRect\(0, 0, width, height\)/);
+  assert.match(source, /ctx\.clearRect\(0, -HERO_WATER_SPRAY, width, height \+ HERO_WATER_SPRAY\)/);
+});
+
+test('the water piles up in front of a leg, drops behind it and is free far away', () => {
+  assert.equal(H.heroWaterPush(-3, 6), 0, 'a trough does not push');
+  assert.equal(H.heroWaterPush(9, 6), 1);
+  for (const side of [1, -1]) {
+    const mean = d => { let sum = 0; for (let i = 0; i < 60; i++) sum += H.heroWaterAround([{ x: 500, push: 1 }], 500 + side * d, i * 2 * Math.PI / 4.6 / 60, side, 1); return sum / 60; };
+    assert.ok(mean(-4) > 5 && mean(9) < -2, `${mean(-4)} and ${mean(9)}`);
+    assert.equal(H.heroWaterAround([{ x: 500, push: 1 }], 640, 1, side, 1), 0);
+  }
+});
+
+test('the canvas has room for the spray above the sea level, and the spray has a limit', () => {
+  assert.equal(H.HERO_WATER_SPRAY, 48);
+  assert.match(css, /\.hero-water__live \{[^}]*- 48px\); height: calc\(var\(--hero-water, 72px\) \+ 48px\)/);
+  assert.match(source, /drops\.length < 180/);
+  assert.match(source, /if \(dt && leg\.push/, 'a still frame has no spray');
 });
 
 test('reduced motion has no loop and draws one still frame, again on resize', () => {
   assert.match(source, /const running = !reduced && heroShouldTick/);
   assert.match(source, /HERO_WATER_STILL_TIME/);
   // The resize handler paints at once, so a resize redraws the still frame.
-  assert.match(source, /engine\.resize\(width, height, [^;]*;\s*engine\.paint\(/);
+  assert.match(source, /engine\.resize\(width, height - HERO_WATER_SPRAY, [^;]*;\s*engine\.paint\(/);
   // The still frame also draws when the loop is off.
   assert.match(source, /if \(!running && engineRef\.current\) engineRef\.current\.paint/);
 });
@@ -156,8 +173,8 @@ test('the canvas draws no text and uses no will-change', () => {
 
 test('the canvas has the layer contract in the CSS', () => {
   const rule = css.match(/\.hero-water__live \{[^}]*\}/)[0];
-  assert.match(rule, /top: var\(--hero-waterline, var\(--hero-surface\)\)/);
-  assert.match(rule, /height: var\(--hero-water, 72px\)/);
+  assert.match(rule, /top: calc\(var\(--hero-waterline, var\(--hero-surface\)\) - 48px\)/);
+  assert.match(rule, /height: calc\(var\(--hero-water, 72px\) \+ 48px\)/);
   assert.match(rule, /z-index: 2/);
   assert.match(rule, /pointer-events: none/);
 });

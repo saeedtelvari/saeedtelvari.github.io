@@ -18,6 +18,7 @@ const HERO_WATER_WAVE_SCALE = [0.95, 0.58]; // px for 1 m of wave, on desktop an
 const HERO_WATER_LIFT = 1.5;          // The surface is drawn 1.5 times steeper than true, so that a normal sea is easy to see.
 const HERO_WATER_CREST = 20;          // px. The highest crest on desktop.
 const HERO_WATER_STILL_TIME = 2;      // s. The time of the still frame for reduced motion.
+const HERO_WATER_SPRAY = 48;         // px. The canvas starts this far above the sea level, so that the spray has room. The CSS has the same number.
 const HERO_WATER_GALE_HEIGHT = 3.5;   // m. A haze of sediment shows from this wave height.
 
 // A small seeded random generator, so that the scene looks the same at each visit.
@@ -48,6 +49,22 @@ const heroWaterSurface = (height, period, pxPerM, side = 1) => {
       return -limit * Math.tanh(mood * up / limit);
     },
   };
+};
+
+// How hard the sea pushes on each leg now: 0 in a trough and 1 on a high crest.
+const heroWaterPush = (up, high) => Math.pow(Math.max(0, Math.min(1, up / high)), 1.2);
+// What the legs do to the surface, in px up. The water piles up on the side that the waves come from and drops behind the leg.
+// Small rings leave each leg and die out. legs: [{ x, push }], side: the way of the waves, size: the scale of the site.
+const heroWaterAround = (legs, x, t, side, size) => {
+  let up = 0;
+  for (const { x: at, push } of legs) {
+    const d = (x - at) / size, far = Math.abs(d);
+    if (far > 110) continue;
+    const pile = d * side + 4, hole = d * side - 7;
+    up += push * (7 * Math.exp(-pile * pile / 34) - 4 * Math.exp(-hole * hole / 60));
+    up += (0.5 + 1.5 * push) * Math.sin(far / 3.4 - 4.6 * t) * Math.exp(-far / 34) * Math.min(1, far / 5);
+  }
+  return up * size;
 };
 
 // The place of a speck at depth z (m) relative to its rest: the sum of the orbits of the six largest waves.
@@ -151,8 +168,9 @@ const heroWaterEngine = canvas => {
     if (next !== phone || !fish.length) { phone = next; fish = heroWaterFish(phone); }
     snow = heroWaterSnow(heroWaterSnowCount(width), phone);
     canvas.width = Math.round(width * ratio);
-    canvas.height = Math.round(height * ratio);
-    ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+    canvas.height = Math.round((height + HERO_WATER_SPRAY) * ratio);
+    ctx.setTransform(ratio, 0, 0, ratio, 0, HERO_WATER_SPRAY * ratio);
+    drops = []; foam = [];
     const mpx = height / HERO_WATER_DEPTH;
     // Two gradients that depend only on the height of the band.
     warm = ctx.createLinearGradient(0, 0, 0, 34 * mpx);
@@ -176,10 +194,21 @@ const heroWaterEngine = canvas => {
     haze.addColorStop(1, 'rgba(126,108,78,0.28)');
   };
 
-  let surface = null, key = '';
+  let surface = null, key = '', before = null;
+  // The spray and the foam that the legs make. pushed holds the last push on each leg.
+  let drops = [], foam = [], pushed = [];
+  const random = heroLiveRandom(71);
+  const splash = (leg, energy, side, sz) => {
+    const count = Math.round((8 + 26 * energy) * sz);
+    for (let i = 0; i < count && drops.length < 180; i++) {
+      drops.push({ x: leg.x - side * (2 + 3 * random()) * sz, y: leg.y - 2 * random(), r: (0.4 + 0.7 * random() * (0.5 + energy)) * Math.max(0.75, sz),
+        vx: (side * (4 + 26 * random()) - side * 22 * (random() < 0.45 ? 1 : 0)) * (0.5 + energy) * sz, vy: -(22 + (30 + 62 * energy) * Math.sqrt(random())) * Math.sqrt(sz) });
+    }
+    if (foam.length < 24) foam.push({ x: leg.x, age: 0, reach: (12 + 24 * energy) * sz, seed: random() });
+  };
   const paint = (p, t, wellXPct, mood = 1, steer = null) => {
     if (!ctx || !width) return;
-    ctx.clearRect(0, 0, width, height);
+    ctx.clearRect(0, -HERO_WATER_SPRAY, width, height + HERO_WATER_SPRAY);
     const mpx = height / HERO_WATER_DEPTH;
     const sz = phone ? 0.62 : 1;
     // The band is taller than its waves need. The waves keep their own scale, so they stay calm in a tall band.
@@ -188,8 +217,18 @@ const heroWaterEngine = canvas => {
     if (nextKey !== key) { key = nextKey; surface = heroWaterSurface(p.height, p.period, wavePx, p.waveSide); }
     const yAt = x => surface.y(x, t, mood), high = 2 * surface.rms;
     const base = surface.amplitude + 0.6;
-    const line = [];
-    for (let x = 0; x <= width + 6; x += 6) line.push(base + yAt(x));
+    const dt = before === null ? 0 : Math.max(0, Math.min(0.1, t - before)), side = p.waveSide;
+    before = t;
+    const siteX = wellXPct / 100 * width, scale = heroWaterSiteScale(width, phone);
+    const legs = HERO_WATER_LEG_TOPS.map(u => { const x = siteX + (u - 48) * scale, y = yAt(x); return { x, y: base + y, push: heroWaterPush(-y, high) }; });
+    const energy = Math.min(1, 0.22 + surface.rms * mood / (6 * sz)), around = 0.6 + 0.5 * energy;
+    const lineAt = x => base + yAt(x) - around * heroWaterAround(legs, x, t, side, sz);
+    // The waves need one point every 6 px. The small shapes at the legs need one every 3 px.
+    const line = [], smooth = [];
+    for (let x = 0; x <= width + 6; x += 6) smooth.push(base + yAt(x));
+    for (let i = 0; i < 2 * smooth.length - 1; i++) {
+      line.push((i % 2 ? (smooth[(i - 1) / 2] + smooth[(i + 1) / 2]) / 2 : smooth[i / 2]) - around * heroWaterAround(legs, 3 * i, t, side, sz));
+    }
 
     // The light under the surface, and shafts that lean and fade as the waves above them pass.
     if (p.day > 0) {
@@ -273,7 +312,7 @@ const heroWaterEngine = canvas => {
     heroLifePaint(ctx, { t, width, height, mpx, size: sz, wellX, scale: su, phone, porpoises, beam, rov });
 
     // The sea surface on the top edge. The strip above the line takes the colour of the near water.
-    const trace = offset => { for (let i = 0; i < line.length; i++) if (i) ctx.lineTo(i * 6, line[i] + offset); else ctx.moveTo(0, line[0] + offset); };
+    const trace = offset => { for (let i = 0; i < line.length; i++) if (i) ctx.lineTo(i * 3, line[i] + offset); else ctx.moveTo(0, line[0] + offset); };
     ctx.beginPath();
     trace(0);
     ctx.lineTo(width + 6, 0);
@@ -307,25 +346,48 @@ const heroWaterEngine = canvas => {
       ctx.beginPath();
       for (let i = 0; i < line.length; i++) {
         if (line[i] >= limit) { open = false; continue; }
-        if (open) ctx.lineTo(i * 6, line[i]); else ctx.moveTo(i * 6, line[i]);
+        if (open) ctx.lineTo(i * 3, line[i]); else ctx.moveTo(i * 3, line[i]);
         open = true;
       }
       ctx.stroke();
     }
 
-    // Foam where the jacket legs cut the surface. It grows as a crest passes a leg and thins out in the trough.
-    ctx.strokeStyle = '#dbe7f2';
-    ctx.lineWidth = 1.2;
-    for (const u of HERO_WATER_LEG_TOPS) {
-      const x = wellX + (u - 48) * su, y = base + yAt(x);
-      const wash = 0.5 - 0.5 * Math.max(-1, Math.min(1, yAt(x - 10 * p.waveSide) / high));
-      ctx.globalAlpha = 0.25 + 0.55 * wash;
-      const reach = (4 + 7 * wash) * sz;
+    // Foam where the jacket legs cut the surface. A crest climbs the leg, breaks into spray and leaves foam that drifts away.
+    legs.forEach((leg, i) => {
+      if (dt && leg.push > 0.42 && !(pushed[i] > 0.42)) splash({ x: leg.x, y: lineAt(leg.x - 3 * side * sz) }, energy * (0.6 + 0.4 * random()), side, sz);
+      pushed[i] = leg.push;
+      const climb = (2 + 13 * leg.push * (0.35 + 0.65 * energy)) * sz, front = leg.x - side * 3 * sz, wide = (6 + 7 * leg.push) * sz;
+      ctx.fillStyle = 'rgba(224,236,246,0.62)';
       ctx.beginPath();
-      ctx.moveTo(x - reach, y + 0.6); ctx.lineTo(x - 2, y - 0.4); ctx.moveTo(x + 2, y - 0.4); ctx.lineTo(x + reach * 1.5, y + 0.8);
-      ctx.moveTo(x + reach * 1.8, y + 1.4); ctx.lineTo(x + reach * 2.3, y + 1.6);
+      ctx.moveTo(front - side * wide, lineAt(front - side * wide) + 0.8);
+      ctx.bezierCurveTo(front - side * 0.4 * wide, lineAt(front), leg.x - side * 5 * sz, lineAt(front) - climb, leg.x - side * sz, lineAt(front) - climb);
+      ctx.bezierCurveTo(leg.x + side * 4 * sz, lineAt(front) - climb, leg.x + side * 4 * sz, lineAt(leg.x), leg.x + side * (8 + 6 * leg.push) * sz, lineAt(leg.x + side * 10 * sz) + 0.8);
+      ctx.quadraticCurveTo(leg.x, lineAt(leg.x) + 2.6 * sz, front - side * wide, lineAt(front - side * wide) + 0.8);
+      ctx.fill();
+    });
+    ctx.strokeStyle = '#dbe7f2';
+    ctx.lineWidth = 1.3;
+    foam = foam.filter(patch => (patch.age += dt) < 6);
+    for (const patch of foam) {
+      const x = patch.x + side * 9 * patch.age * sz, reach = patch.reach * (0.5 + 0.22 * patch.age);
+      ctx.globalAlpha = 0.6 * (1 - patch.age / 6);
+      ctx.beginPath();
+      for (let i = 0; i < 6; i++) {
+        const from = x + (i / 5 - 0.5) * 2 * reach + 3 * Math.sin(i * 7 + 9 * patch.seed), length = (3 + 3 * Math.sin(i * 3.7 + 20 * patch.seed)) * sz;
+        if (length > 1) { ctx.moveTo(from, lineAt(from) + 0.6 + i % 2); ctx.lineTo(from + length, lineAt(from + length) + 0.6 + i % 2); }
+      }
       ctx.stroke();
     }
+    // The spray falls back to the water.
+    drops = drops.filter(drop => {
+      drop.vy += 125 * dt; drop.x += drop.vx * dt; drop.y += drop.vy * dt;
+      return drop.vy < 0 || drop.y < lineAt(drop.x);
+    });
+    ctx.globalAlpha = 0.8;
+    ctx.fillStyle = '#e4eef7';
+    ctx.beginPath();
+    for (const drop of drops) { ctx.moveTo(drop.x + drop.r, drop.y); ctx.arc(drop.x, drop.y, drop.r, 0, 2 * Math.PI); }
+    ctx.fill();
     ctx.globalAlpha = 1;
     heroLifePaintPorpoises(ctx, t, porpoises, sz, surfaceY);
     return surface;
@@ -366,8 +428,8 @@ const HeroWaterLive = ({ weather, wellXPct, visible, hidden }) => {
     engineRef.current = engine;
     const fit = () => {
       const { width, height } = canvas.getBoundingClientRect();
-      if (!width || !height) return;
-      engine.resize(width, height, Math.min(2, window.devicePixelRatio || 1));
+      if (!width || height <= HERO_WATER_SPRAY) return;
+      engine.resize(width, height - HERO_WATER_SPRAY, Math.min(2, window.devicePixelRatio || 1));
       engine.paint(live.current.params, timeRef.current, live.current.wellXPct);
     };
     fit();
@@ -413,9 +475,9 @@ const HeroWaterLive = ({ weather, wellXPct, visible, hidden }) => {
     const lead = event => {
       const touch = event.pointerType === 'touch';
       if (touch !== (event.type === 'pointerdown')) return;
-      const box = canvasRef.current.getBoundingClientRect(), x = event.clientX - box.left, y = event.clientY - box.top;
-      const reach = heroLifeReach(live.current.wellXPct / 100 * box.width, box.width, box.height, box.width <= 600 ? 0.62 : 1);
-      const inside = y > 0 && y < box.height && x > reach.left - 40 && x < reach.right + 40 && !event.target.closest('a, button, input');
+      const box = canvasRef.current.getBoundingClientRect(), x = event.clientX - box.left, y = event.clientY - box.top - HERO_WATER_SPRAY, deep = box.height - HERO_WATER_SPRAY;
+      const reach = heroLifeReach(live.current.wellXPct / 100 * box.width, box.width, deep, box.width <= 600 ? 0.62 : 1);
+      const inside = y > 0 && y < deep && x > reach.left - 40 && x < reach.right + 40 && !event.target.closest('a, button, input');
       pointerRef.current = inside ? { x, y, until: performance.now() + (touch ? 4000 : 20000) } : null;
     };
     const leave = event => { if (!event || event.pointerType !== 'touch') pointerRef.current = null; };

@@ -357,6 +357,10 @@ code, kbd, .mono {
   z-index: -1;
 }
 .descent-live canvas { display: block; width: 100%; }
+/* The fossils in the rock. A slow light goes over them. */
+.descent-fossil { fill: rgba(219, 232, 244, .07); stroke: #dbe8f4; stroke-width: 1.1; stroke-linecap: round; stroke-linejoin: round; opacity: .42; animation: descentFossil 14s ease-in-out var(--wait, 0s) infinite alternate; }
+@keyframes descentFossil { from { opacity: .3; } to { opacity: .62; } }
+@media (prefers-reduced-motion: reduce) { .descent-fossil { animation: none; } }
 
 /* =====================================================
    SECTIONS — sheets over the descent. Each sheet has the colour of the rock behind it
@@ -1148,7 +1152,7 @@ body:has(#app-loader) .hero-rain-drop { animation-play-state: paused; }
 .hero-svg--rock { z-index: 1; }
 .hero-leak-flow { position: absolute; z-index: 2; pointer-events: none; }
 /* The live water: the moving sea surface, marine snow and fish. It lies under the near legs of the jacket. */
-.hero-water__live { position: absolute; left: 0; width: 100%; top: var(--hero-waterline, var(--hero-surface)); height: var(--hero-water, 72px); z-index: 2; pointer-events: none; }
+.hero-water__live { position: absolute; left: 0; width: 100%; top: calc(var(--hero-waterline, var(--hero-surface)) - 48px); height: calc(var(--hero-water, 72px) + 48px); z-index: 2; pointer-events: none; }
 .hero-svg--plume { z-index: 2; filter: drop-shadow(0 0 7px color-mix(in srgb, var(--sim-glow-free) 45%, transparent)); }
 .hero-svg--overlay { z-index: 3; }
 
@@ -1334,28 +1338,25 @@ body:has(#app-loader) .hero-rain-drop { animation-play-state: paused; }
 .hero-water__site > svg { display: block; width: 100%; height: 100%; overflow: visible; }
 
 .hero-water__bed { position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: #6b6150; }
-/* Small ripple arcs on the sand. The tile has true pixels, so the arcs do not stretch. */
-.hero-water__ripples {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 1px;
-  height: 3px;
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='7' height='3'%3E%3Cpath d='M1 3Q3 .4 5 3' fill='none' stroke='rgba(166,150,116,.55)' stroke-width='.8'/%3E%3C/svg%3E") repeat-x;
-}
 /* What stands on the seabed. The left edge comes from the component. --s is the size of one item, --f mirrors it. */
 .hero-water__item { position: absolute; bottom: 2px; transform: translateX(-50%) scale(calc(var(--s, 1) * var(--hero-item, 1) * var(--f, 1)), calc(var(--s, 1) * var(--hero-item, 1))); transform-origin: 50% 100%; }
 .hero-water__wreck { bottom: 9px; opacity: .92; }
 .hero-water__manifold > svg { display: block; }
 .hero-water__manifold > .hero-water__light { top: -1px; }
 .hero-water__far { position: absolute; left: 0; bottom: 0; width: 100%; height: 36%; }
-.hero-water__sand { position: absolute; left: 0; bottom: 0; width: 100%; height: 9px; }
+.hero-water__sand { position: absolute; left: 0; bottom: 0; width: 100%; height: 25%; }
+/* The corals and the sea pens lean with the swell. The crab walks, stops and goes back. */
+.hero-bed-sway { transform-box: fill-box; transform-origin: 50% 100%; animation: heroBedSway 5.5s ease-in-out calc(var(--i, 0) * -1.3s) infinite alternate; }
+@keyframes heroBedSway { from { transform: rotate(-5deg); } to { transform: rotate(6deg); } }
+.hero-bed-crab { display: block; animation: heroBedCrab 46s ease-in-out infinite; }
+@keyframes heroBedCrab { 0%, 20% { transform: translateX(-14px); } 45%, 70% { transform: translateX(14px); } 95%, 100% { transform: translateX(-14px); } }
+@media (prefers-reduced-motion: reduce) { .hero-bed-sway, .hero-bed-crab { animation: none; } }
 .hero-water__star { position: absolute; bottom: 0; margin-left: -4px; }
 /* The pipeline from the jacket to the right edge, with concrete mats on it. */
 .hero-water__line {
   position: absolute;
   right: 0;
-  bottom: 4px;
+  bottom: 7%;
   height: 3.5px;
   border-top: 1px solid rgba(176, 198, 218, 0.65);
   background: repeating-linear-gradient(90deg, #3c5168 0 34px, #6d7a83 34px 48px);

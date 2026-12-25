@@ -41,6 +41,18 @@ const heroWaterFrame = legs => {
   });
   return d;
 };
+
+// The height of the seabed at x percent of the width, in parts of 120 of the band height. The sea moves the sand into long dunes with
+// a gentle side and a steep side. Two reefs stand on it. The current digs a hollow around the feet of the jacket, with a low rim.
+const HERO_WATER_REEFS = [11.5, 42];
+const heroWaterBed = (x, wellXPct) => {
+  const dune = (length, phase) => { const p = ((x / length + phase) % 1 + 1) % 1; return p < .72 ? Math.sin(p / .72 * Math.PI / 2) ** 2 : Math.cos((p - .72) / .28 * Math.PI / 2) ** 2; };
+  const near = (at, width) => Math.exp(-(((x - at) / width) ** 2));
+  const open = 4 + 9 * dune(17, .35) * (.65 + .35 * Math.sin(x / 11)) + 3 * dune(5.3, .1) + 1.2 * dune(1.9, .6)
+    + HERO_WATER_REEFS.reduce((sum, at) => sum + 5 * near(at, 5), 0);
+  const feet = near(wellXPct + .8, 6.5), rim = near(wellXPct - 8, 2.2) + near(wellXPct + 9.6, 2.2);
+  return Math.max(2.5, open * (1 - .82 * feet) + 2.5 * rim);
+};
 // ---- end hero water helpers
 
 // Round dots are zero-length lines with round caps and a stroke that does not scale. They stay round in a stretched SVG.
@@ -64,7 +76,7 @@ const HERO_WATER_DOTS = (() => {
   [...HERO_WATER_LEGS.front, ...HERO_WATER_LEGS.back].forEach(leg => {
     for (let i = 0; i < 9; i++) {
       const dx = (rand() - 0.5) * 2, h = rand();
-      const x = leg[1] + dx * 9, y = HERO_SEA_DEPTH - 0.9 - h * (1 - Math.abs(dx)) * 2.4;
+      const x = leg[1] + dx * 9, y = HERO_SEA_DEPTH - 2.4 - h * (1 - Math.abs(dx)) * 2.4;
       rocks[rand() < 0.55 ? 'fine' : 'coarse'] += dot(x, y);
     }
   });
@@ -74,8 +86,11 @@ const HERO_WATER_DOTS = (() => {
 // The three small tilted shafts of moonlight in the back layer. They are static and very faint.
 const HERO_WATER_MOON = [[62, 14], [72, 12], [82, 15]];
 
-// The top line of the sand: low waves in a 1000 by 12 box.
-const HERO_WATER_SAND = 'M0 7Q40 4 88 6T170 5T262 8T340 4T430 7T520 5T610 8T700 6T790 7T880 4T950 6T1000 5';
+// The seabed as a path in a box of 1000 by 30. down moves the line into the sand and flat makes it calmer.
+const heroWaterBedLine = (wellXPct, down = 0, flat = 1) => 'M' + Array.from({ length: 251 }, (_, i) =>
+  `${i * 4} ${(30 - Math.max(.6, heroWaterBed(i * .4, wellXPct) * flat - down)).toFixed(2)}`).join('L');
+// The CSS bottom of an item that stands on the seabed. sink puts its base into the sand.
+const heroWaterStand = (x, wellXPct, sink = 1.5) => `calc(var(--hero-water) * ${(heroWaterBed(x, wellXPct) / 120).toFixed(4)} - ${sink}px)`;
 // Starfish on the sand: x in percent and the turn in degrees.
 const HERO_WATER_STARFISH = [[12, 10], [27.5, 40], [51.5, 25], [59.8, 0], [80.4, 50], [92.6, 15]];
 
@@ -111,6 +126,9 @@ const HeroWaterBack = React.memo(({ wellXPct, wreckPct }) => {
       <svg className="hero-water__far" viewBox="0 0 1000 40" preserveAspectRatio="none">
         <path d="M0 22Q70 8 160 16T330 12T480 22T640 10T800 20T1000 9V40H0Z" fill="#12304a" fillOpacity=".75" />
         <path d="M0 30Q90 20 190 27T400 22T560 31T760 21T900 28T1000 22V40H0Z" fill="#0e2438" />
+        {/* A nearer dune field, with a little light on its crests. */}
+        <path d="M0 27C50 24 78 20 104 19C116 20 124 29 150 29C215 28 262 23 300 20C314 21 322 28 350 29C420 28 470 25 505 22C520 23 530 30 556 30C620 29 668 24 700 21C716 22 724 29 750 30C820 28 860 23 896 19C910 20 922 28 948 28L1000 26V40H0Z" fill="#20333f" />
+        <path d="M30 26C66 23 84 20 104 19M220 27C262 24 282 21 300 20M440 27C476 25 492 23 505 22M640 27C676 24 688 22 700 21M810 28C860 23 878 21 896 19" fill="none" stroke="#7f98a4" strokeOpacity=".4" strokeWidth="1" vectorEffect="non-scaling-stroke" />
       </svg>
       <HeroWaterWreck style={{ left: `${wreckPct}%` }} />
       <div className="hero-water__site" style={{ left: `${wellXPct}%` }}>
@@ -167,6 +185,48 @@ const HeroWaterBoulder = ({ kind, wide, style }) => (
   </svg>
 );
 
+// A reef: slabs of old rock with ledges. Soft corals, sponges, a sea fan and anemones live on it and move with the water.
+const HeroWaterReef = ({ style }) => (
+  <svg className="hero-water__item" viewBox="0 0 128 42" width="128" height="42" fill="none" style={style}>
+    <path d="M2 42Q8 33 20 32L30 25L52 23L60 17L84 16L93 23L110 25Q121 31 126 42Z" fill="#273544" />
+    <path d="M10 42L16 35L44 33L50 28L78 27L88 32L112 33L120 42Z" fill="#364656" />
+    <path d="M26 42L32 38L70 37L80 40L104 39L108 42Z" fill="#475768" />
+    <path d="M20 32L30 25L52 23L60 17L84 16L93 23L110 25M16 35L44 33L50 28L78 27L88 32L112 33M32 38L70 37L80 40L104 39" stroke="#a3b8c8" strokeOpacity=".5" strokeWidth=".9" strokeLinejoin="round" />
+    <path d="M38 24.500V32M67 17V27M99 24V32M58 28V37M92 33V39" stroke="#121d29" strokeOpacity=".7" strokeWidth="1" />
+    <g strokeLinecap="round">
+      <path className="hero-bed-sway" d="M70 17V11M70 14Q64 12 63 5M70 13Q67 9 68 2M70 12Q73 8 73 1M70 14Q76 12 78 5M66 10L65 7M75 10L76 7M64.500 8.500L61 7M77 9L80 7" stroke="#c77a92" strokeWidth="1.300" />
+      <path className="hero-bed-sway" style={{ '--i': 1 }} d="M37 25V18M37 21L33.500 17M37 21.500L40.500 17M44 24V19.500M44 22L41.800 19.500M44 22L46.500 19" stroke="#dd946f" strokeWidth="2" />
+      <path className="hero-bed-sway" style={{ '--i': 2 }} d="M101 25V17M101 17L97 15M101 17L98.500 12.500M101 17V11.500M101 17L103.500 12.500M101 17L105 15M108 26V21M108 21L105.500 19.500M108 21L107.300 18M108 21L110.300 19" stroke="#efe1c2" strokeWidth="1.200" />
+      <path className="hero-bed-sway" style={{ '--i': 3 }} d="M22 32V27M22 29.500L19.500 26.500M22 29.500L24.500 26M84 28V23.500M84 26L82 23.500M84 26L86.200 23" stroke="#dd946f" strokeWidth="1.600" />
+    </g>
+    <path d="M54 23Q53 16 55 15Q58 14 58.500 18.500M88 23Q87 18 89 17.500Q92 17 92 23Z" fill="#c9a860" fillOpacity=".85" />
+    <path d="M30 35.500h.01M34 35h.01M39 34.700h.01M61 31h.01M65 30.700h.01M96 36h.01M101 35.500h.01M74 33h.01" stroke="#d9e4ea" strokeOpacity=".7" strokeWidth="1.700" strokeLinecap="round" />
+  </svg>
+);
+
+// Sea pens stand in the sand like feathers and lean with the water.
+const HERO_WATER_PENS = [[25.4, 1], [26.6, .75], [32.8, .9], [57.2, 1], [58.3, .7], [59.2, .85], [81.5, .8], [94.2, 1], [95, .7]];
+const HeroWaterPen = ({ index, style }) => (
+  <svg className={`hero-water__item${index % 2 ? ' hero-water__wide' : ''}`} viewBox="0 0 14 26" width="14" height="26" fill="none" style={style}>
+    <g className="hero-bed-sway" style={{ '--i': index }} strokeLinecap="round">
+      <path d="M7 26V4" stroke="#e3c9a6" strokeWidth="1.300" />
+      <path d="M7 5L5.500 3M7 5L8.500 3M7 8L4 5M7 8L10 5M7 11L3 7.500M7 11L11 7.500M7 14L3 10.500M7 14L11 10.500M7 17L3.800 14M7 17L10.200 14M7 19.500L5 17.500M7 19.500L9 17.500" stroke="#d99a86" strokeWidth="1.100" />
+    </g>
+  </svg>
+);
+
+// A crab that walks a short way over the sand, stops and goes back.
+const HeroWaterCrab = ({ style }) => (
+  <span className="hero-water__item" style={style}>
+    <svg className="hero-bed-crab" viewBox="0 0 22 12" width="22" height="12" fill="none">
+      <path d="M6 8L2.500 11M6.500 9L4.500 12M16 8L19.500 11M15.500 9L17.500 12M8 9.500L7 12M14 9.500L15 12" stroke="#a9603f" strokeWidth="1.100" strokeLinecap="round" />
+      <path d="M5 7Q6 3 11 3T17 7Q15 10 11 10T5 7Z" fill="#c4744c" />
+      <path d="M5.500 6L2.500 4.500Q1 2.500 3 1.500M16.500 6L19.500 4.500Q21 2.500 19 1.500" stroke="#c4744c" strokeWidth="1.700" strokeLinecap="round" />
+      <path d="M9.500 3V1.800M12.500 3V1.800" stroke="#f0dfc4" strokeWidth=".9" strokeLinecap="round" />
+    </svg>
+  </span>
+);
+
 // The wellhead frame on the seabed: a steel roof on four legs, valves and one small light. The pipeline goes through it.
 const HeroWaterManifold = ({ style }) => (
   <span className="hero-water__item hero-water__manifold" style={style}>
@@ -188,8 +248,26 @@ const HeroWaterFront = React.memo(({ wellXPct, f1, f2 }) => {
   const [front0, front1] = HERO_WATER_LEGS.front;
   const { mussels, growth, rocks } = HERO_WATER_DOTS;
   const feet = [...HERO_WATER_LEGS.front, ...HERO_WATER_LEGS.back].map(leg => leg[1]);
+  const stand = (x, sink) => heroWaterStand(x, wellXPct, sink), frame = wellXPct + 0.62 * (100 - wellXPct);
   return (
     <div className="hero-water__front" aria-hidden="true">
+      {/* The pipeline goes under some of the dunes and is open in the hollows between them. */}
+      <div className="hero-water__line" style={{ left: `calc(${wellXPct}% + var(--hero-site-w) * ${((front1[1] - 48) / 540).toFixed(4)})` }} />
+      {/* The seabed: dunes with older layers of sand inside them. */}
+      <svg className="hero-water__sand" viewBox="0 0 1000 30" preserveAspectRatio="none" fill="none">
+        <defs>
+          <linearGradient id="hero-water-sand" gradientUnits="userSpaceOnUse" x1="0" y1="8" x2="0" y2="30">
+            <stop stopColor="#8a7856" /><stop offset=".55" stopColor="#5f543f" /><stop offset="1" stopColor="#3f3a31" />
+          </linearGradient>
+        </defs>
+        <path d={`${heroWaterBedLine(wellXPct)}V30H0Z`} fill="url(#hero-water-sand)" />
+        <path d={`${heroWaterBedLine(wellXPct, 1, .55)}V30H0Z`} fill="#2f2c27" fillOpacity=".45" />
+        <g vectorEffect="non-scaling-stroke">
+          <path d={heroWaterBedLine(wellXPct)} stroke="#cdb98c" strokeOpacity=".85" strokeWidth="1.2" vectorEffect="non-scaling-stroke" />
+          <path d={heroWaterBedLine(wellXPct, 2.4)} stroke="#cdb98c" strokeOpacity=".32" strokeWidth="1" strokeDasharray="3 4 5 6 2 5" vectorEffect="non-scaling-stroke" />
+          <path d={heroWaterBedLine(wellXPct, 5)} stroke="#cdb98c" strokeOpacity=".2" strokeWidth="1" strokeDasharray="6 9 3 7" vectorEffect="non-scaling-stroke" />
+        </g>
+      </svg>
       <div className="hero-water__site" style={{ left: `${wellXPct}%` }}>
         <svg viewBox={`-140 0 540 ${HERO_SEA_DEPTH}`} preserveAspectRatio="none" fill="none">
           <defs>
@@ -217,23 +295,19 @@ const HeroWaterFront = React.memo(({ wellXPct, f1, f2 }) => {
           </g>
         </svg>
         {/* The third lander stands 26 px right of the right front foot. */}
-        <HeroWaterLander index={2} style={{ left: `calc(${((front1[1] + 140) / 540 * 100).toFixed(3)}% + 26px)` }} />
+        <HeroWaterLander index={2} style={{ left: `calc(${((front1[1] + 140) / 540 * 100).toFixed(3)}% + 26px)`, bottom: stand(wellXPct + 6.5) }} />
       </div>
-      {/* The seabed: low sand waves, with the line of the rock section under them. */}
-      <svg className="hero-water__sand" viewBox="0 0 1000 12" preserveAspectRatio="none" fill="none">
-        <path d={HERO_WATER_SAND + 'V12H0Z'} fill="#4a4338" />
-        <path d={HERO_WATER_SAND} stroke="#a08f6d" strokeOpacity=".8" strokeWidth="1" vectorEffect="non-scaling-stroke" />
-      </svg>
       <div className="hero-water__bed" />
-      <div className="hero-water__line" style={{ left: `calc(${wellXPct}% + var(--hero-site-w) * ${((front1[1] - 48) / 540).toFixed(4)})` }} />
-      {HERO_WATER_BOULDERS.map(([x, kind, size], i) => heroWaterClear(x, f1, f2) && <HeroWaterBoulder key={x} kind={kind} wide={heroWaterWide(x)} style={{ left: `${x}%`, '--s': size, '--f': i % 3 ? 1 : -1 }} />)}
-      <HeroWaterManifold style={{ left: `${(wellXPct + 0.62 * (100 - wellXPct)).toFixed(2)}%` }} />
-      {HERO_WATER_STARFISH.map(([x, turn]) => heroWaterClear(x, f1, f2) && <svg key={x} className={`hero-water__star${heroWaterWide(x)}`} viewBox="-5 -5 10 10" width="8" height="8" style={{ left: `${x}%` }}>
+      {HERO_WATER_REEFS.map((x, i) => <HeroWaterReef key={x} style={{ left: `${x}%`, bottom: stand(x, 5), '--s': i ? 1 : .8, '--f': i ? 1 : -1 }} />)}
+      {HERO_WATER_PENS.map(([x, size], i) => heroWaterClear(x, f1, f2) && <HeroWaterPen key={x} index={i} style={{ left: `${x}%`, bottom: stand(x), '--s': size }} />)}
+      <HeroWaterCrab style={{ left: '36%', bottom: stand(36, 2), '--s': .62 }} />
+      {HERO_WATER_BOULDERS.map(([x, kind, size], i) => heroWaterClear(x, f1, f2) && <HeroWaterBoulder key={x} kind={kind} wide={heroWaterWide(x)} style={{ left: `${x}%`, bottom: stand(x, 2.5), '--s': size, '--f': i % 3 ? 1 : -1 }} />)}
+      <HeroWaterManifold style={{ left: `${frame.toFixed(2)}%`, bottom: stand(frame, 3) }} />
+      {HERO_WATER_STARFISH.map(([x, turn]) => heroWaterClear(x, f1, f2) && <svg key={x} className={`hero-water__star${heroWaterWide(x)}`} viewBox="-5 -5 10 10" width="8" height="8" style={{ left: `${x}%`, bottom: stand(x, 4) }}>
         <path d="M0 -4.6L1 -1.2L4.4 -1.4L1.7 .8L2.8 4L0 2.1L-2.8 4L-1.7 .8L-4.4 -1.4L-1 -1.2Z" fill="#e08a5a" transform={`rotate(${turn})`} />
       </svg>)}
-      <div className="hero-water__ripples" />
-      <HeroWaterLander index={0} style={{ left: `calc(${f1}% + 10px)` }} />
-      <HeroWaterLander index={1} ping style={{ left: `calc(${f2}% + 10px)` }} />
+      <HeroWaterLander index={0} style={{ left: `calc(${f1}% + 10px)`, bottom: stand(f1 + .7) }} />
+      <HeroWaterLander index={1} ping style={{ left: `calc(${f2}% + 10px)`, bottom: stand(f2 + .7) }} />
       {/* The band's own axis. The rule goes on from the sea level to the seabed. */}
       <span className="hero-water__rule" />
       <span className="hero-water__tick" />

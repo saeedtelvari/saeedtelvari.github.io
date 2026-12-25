@@ -94,10 +94,10 @@ const HERO_LIFE_FISH = (() => {
 })();
 // Four cod near the seabed. at: the centre in shares of the width. reach: px. up: px above the seabed. The wreck and the pipeline give them cover.
 const HERO_LIFE_COD = [
-  { at: 0.36, reach: 56, up: 17, period: 41, phase: 0, length: 17 },
-  { at: 0.395, reach: 70, up: 27, period: 52, phase: 2.1, length: 14 },
-  { at: 0.865, reach: 58, up: 20, period: 45, phase: 4, length: 18 },
-  { at: 0.56, reach: 90, up: 13, period: 60, phase: 1.2, length: 13 },
+  { at: 0.36, reach: 56, up: 27, period: 41, phase: 0, length: 17 },
+  { at: 0.395, reach: 70, up: 38, period: 52, phase: 2.1, length: 14 },
+  { at: 0.865, reach: 58, up: 31, period: 45, phase: 4, length: 18 },
+  { at: 0.56, reach: 90, up: 25, period: 60, phase: 1.2, length: 13 },
 ];
 
 // One fish with a body, two fins and a tail that swings. The drawing looks to the right.
