@@ -1,12 +1,11 @@
 /* =====================================================
    HeroSurvey - the 4D seismic survey of the hero.
-   At a survey year a ship crosses the hero, shoots, and a difference image of the CO2 appears behind it.
+   The 4D button in the player starts a pass. No pass starts by itself. A ship crosses the hero, shoots, and a difference image of the CO2 appears behind it.
    The image is a convolutional model of the "real" CO2. The real CO2 is the model plume with small seeded changes.
    The canvas exists only while a pass runs. SubsurfaceHero mounts it at the start and removes it after the fade.
    ===================================================== */
 
 // ---- hero survey helpers
-const HERO_SURVEY_YEARS = [25]; // one automatic pass, near the end of injection (years 0 to 30). The 4D button runs a pass at any year.
 const HERO_SURVEY_CROSS = 4.5;   // pass seconds: the ship crosses the hero and the image appears behind it
 const HERO_SURVEY_HOLD = 1.4;    // pass seconds: the image stays
 const HERO_SURVEY_FADE = 0.8;    // pass seconds: the image fades
@@ -15,7 +14,6 @@ const HERO_SURVEY_SHOT = 0.45;   // seconds between two shots
 const HERO_SURVEY_SLOW = 0.03;   // the model clock factor during the cross, the hold and most of the fade
 const HERO_SURVEY_EASE = 0.2;    // pass seconds to ease the clock factor down
 const HERO_SURVEY_RISE = 0.3;    // pass seconds at the end of the fade to ease the clock factor back up
-const HERO_SURVEY_JUMP = 50;     // a step of more than this many years is a jump (the same value as HERO_LEAK_JUMP)
 const HERO_SURVEY_UNIT = 15;     // section units per solver unit of height (the same value as HERO_UNIT)
 const HERO_SURVEY_FRAME_MS = 30; // the loop skips a frame that comes sooner than this (about 30 fps)
 const HERO_SURVEY_MAX_WIDTH = 1600;
@@ -50,29 +48,13 @@ const HERO_SURVEY_BAFFLES = [{ at: 0.30, reach: 0.60, thick: 8 }, { at: 0.55, re
 const heroSurveySmooth = t => { const v = Math.max(0, Math.min(1, t)); return v * v * (3 - 2 * v); };
 
 // The factor for the model clock at the pass time u (in pass seconds). It is 1 when idle.
-// The clock stays slow until the image has almost gone. Thus a pass moves the year by only about 3.5 years during
-// injection, and the pass at year 25 ends before the shut-in at year 30.
+// The clock stays slow until the image has almost gone, so the CO2 hardly moves during a pass.
 const heroSurveyClock = u => {
   if (!(u > 0) || u >= HERO_SURVEY_TOTAL) return 1;
   if (u < HERO_SURVEY_EASE) return 1 - (1 - HERO_SURVEY_SLOW) * heroSurveySmooth(u / HERO_SURVEY_EASE);
   const rise = HERO_SURVEY_TOTAL - HERO_SURVEY_RISE;
   if (u <= rise) return HERO_SURVEY_SLOW;
   return HERO_SURVEY_SLOW + (1 - HERO_SURVEY_SLOW) * heroSurveySmooth((u - rise) / HERO_SURVEY_RISE);
-};
-
-// The survey year that playback crosses in one step, or null. A jump (a scrub or a restart) never starts a pass.
-// A step that ends at the survey year counts, so each year starts once for each pass of the clock through it.
-const heroSurveyCrossing = (prev, next, years = HERO_SURVEY_YEARS) => {
-  const step = next - prev;
-  if (!(step > 0) || step > HERO_SURVEY_JUMP) return null;
-  for (const y of years) if (prev < y && y <= next) return y;
-  return null;
-};
-
-// The next survey year after this year, or null.
-const heroSurveyNext = (year, years = HERO_SURVEY_YEARS) => {
-  for (const y of years) if (y > year) return y;
-  return null;
 };
 
 // The first pass goes left to right (1). The next goes right to left (-1), and so on.
@@ -409,26 +391,23 @@ const heroSurveyTile = (() => {
   };
 })();
 
-// The colour table: 511 packed RGBA values for the amplitudes -1 .. 1. Dark ground, cream for positive, blue for negative.
+// The colour table: 511 packed RGBA values for the amplitudes -1 .. 1. No change is clear, so the rock stays in view.
+// A softer rock is cream and a harder rock is blue. The weak noise is almost clear.
 const heroSurveyPalette = (() => {
   let table = null;
   return () => {
     if (table) return table;
-    const Z = [13, 18, 25], P = [238, 243, 248], N = [63, 127, 217];
+    const P = [238, 243, 248], N = [96, 160, 236];
     const little = new Uint8Array(new Uint32Array([1]).buffer)[0] === 1;
     table = new Uint32Array(511);
     for (let i = 0; i < 511; i++) {
-      const v = (i - 255) / 255, m = Math.pow(Math.abs(v), 0.8), c = v >= 0 ? P : N;
-      const r = Math.round(Z[0] + (c[0] - Z[0]) * m), g = Math.round(Z[1] + (c[1] - Z[1]) * m), b = Math.round(Z[2] + (c[2] - Z[2]) * m);
-      table[i] = little ? ((238 << 24) | (b << 16) | (g << 8) | r) >>> 0 : ((r << 24) | (g << 16) | (b << 8) | 238) >>> 0;
+      const v = (i - 255) / 255, c = v >= 0 ? P : N, a = Math.round(245 * heroSurveySmooth((Math.abs(v) - 0.05) / 0.5));
+      table[i] = little ? ((a << 24) | (c[2] << 16) | (c[1] << 8) | c[0]) >>> 0 : ((c[0] << 24) | (c[1] << 16) | (c[2] << 8) | a) >>> 0;
     }
     return table;
   };
 })();
 // ---- end hero survey helpers
-
-// The image of the next survey. The store holds one image at most. The pass takes it, and the pass drops it.
-const heroSurveyStore = { run: null, year: null, image: null, w: 0, h: 0 };
 
 // Build the difference image of one survey year at the CSS size of the section. The result is an offscreen canvas.
 const heroSurveyBuild = (run, year, width, height, left) => {
@@ -453,6 +432,13 @@ const heroSurveyBuild = (run, year, width, height, left) => {
     }
   }
   ctx.putImageData(data, 0, 0);
+  // A thin shade under the signal. The rock stays in view, and the shade has no hard left edge.
+  const shade = ctx.createLinearGradient(left, 0, left + width * 0.14, 0);
+  shade.addColorStop(0, 'rgba(7,12,24,0)'); shade.addColorStop(1, 'rgba(7,12,24,0.5)');
+  ctx.globalCompositeOperation = 'destination-over';
+  ctx.fillStyle = shade;
+  ctx.fillRect(left, 0, width - left, height);
+  ctx.globalCompositeOperation = 'source-over';
   // Wiggle traces: only on the strong reflections, one trace every 16 px, in one stroke.
   ctx.strokeStyle = 'rgba(230,236,244,0.32)';
   ctx.lineWidth = 0.6;
@@ -474,30 +460,6 @@ const heroSurveyBuild = (run, year, width, height, left) => {
 const heroSurveySizeOf = section => {
   const rect = section.getBoundingClientRect();
   return { width: Math.min(HERO_SURVEY_MAX_WIDTH, Math.round(rect.width)), height: Math.round(rect.height) };
-};
-
-const heroSurveyIdle = fn => {
-  if (window.requestIdleCallback) {
-    const id = window.requestIdleCallback(fn, { timeout: 3000 });
-    return () => window.cancelIdleCallback(id);
-  }
-  const id = setTimeout(fn, 250);
-  return () => clearTimeout(id);
-};
-
-// Build the image of the next survey when the browser is idle. The result stays in the store. A new call replaces it.
-// The return value cancels a build that did not start yet.
-const heroSurveyPrepare = (run, year, sectionRef) => {
-  if (!run || year === null) return undefined;
-  if (heroSurveyStore.run === run && heroSurveyStore.year === year && heroSurveyStore.image) return undefined;
-  return heroSurveyIdle(() => {
-    const section = sectionRef.current;
-    if (!section) return;
-    const { width, height } = heroSurveySizeOf(section);
-    if (!width || !height) return;
-    heroSurveyStore.image = heroSurveyBuild(run, year, width, height, heroSurveyLeft(width));
-    Object.assign(heroSurveyStore, { run, year, w: width, h: height });
-  });
 };
 
 // The rect of an element as plain numbers. An element that is not there, or has no size, gives null.
@@ -525,10 +487,8 @@ const heroSurveyEngine = (canvas, sectionRef, run, year, reduced) => {
     if (!section) return;
     const need = heroSurveySizeOf(section);
     if (image && image.width === need.width && image.height === need.height) return;
-    const s = heroSurveyStore;
-    if (s.image && s.run === run && s.year === year && s.w === need.width && s.h === need.height) image = s.image;
-    else if (deferred) return;
-    else if (need.width && need.height) image = heroSurveyBuild(run, year, need.width, need.height, heroSurveyLeft(need.width));
+    if (deferred) return;
+    if (need.width && need.height) image = heroSurveyBuild(run, year, need.width, need.height, heroSurveyLeft(need.width));
   };
 
   // The chip moves to the first free place. The rects of the cards and the fault labels are read here,
@@ -587,7 +547,7 @@ const heroSurveyEngine = (canvas, sectionRef, run, year, reduced) => {
 
   return {
     hasImage: () => !!image,
-    // Build the image now, if the store has none. The ship and the shots draw until then.
+    // Build the image now. The ship and the shots draw until then.
     build() { deferred = false; ensureImage(); },
     // Fit the canvas to its CSS box and read the place of the section in it.
     resize(ratio) {
@@ -662,7 +622,7 @@ const heroSurveyEngine = (canvas, sectionRef, run, year, reduced) => {
         for (let n = last; n >= Math.max(0, last - 5); n--) {
           const ts = n * HERO_SURVEY_SHOT, r = (u - ts) * HERO_SURVEY_RING;
           if (r > HERO_SURVEY_RING_MAX || r < 0) continue;
-          const gx = heroSurveyShipX(ts, dir, w) - GUN * dir, a = 0.42 * (1 - r / HERO_SURVEY_RING_MAX);
+          const gx = heroSurveyShipX(ts, dir, w) - GUN * dir, a = 0.2 * (1 - r / HERO_SURVEY_RING_MAX);
           ctx.strokeStyle = `rgba(214,228,242,${a.toFixed(3)})`;
           ctx.beginPath(); ctx.arc(gx, WATERLINE, r, 0.06, Math.PI - 0.06); ctx.stroke();
           if (echo) {
@@ -700,7 +660,7 @@ const HeroSurvey = ({ sectionRef, run, surveyRef, year, playing, visible, hidden
       if (engine.resize(Math.min(1.5, window.devicePixelRatio || 1))) engine.paint(surveyRef.current, performance.now() / 1000);
     };
     fit();
-    // The image of a pass that the idle build did not prepare builds after the first painted frame.
+    // The image builds after the first painted frame.
     let frameId = 0, timer = 0;
     if (!engine.hasImage()) {
       frameId = requestAnimationFrame(() => {
@@ -718,8 +678,6 @@ const HeroSurvey = ({ sectionRef, run, surveyRef, year, playing, visible, hidden
       clearTimeout(timer);
       if (sizes) sizes.disconnect();
       engineRef.current = null;
-      // The pass is over: drop the image.
-      Object.assign(heroSurveyStore, { run: null, year: null, image: null, w: 0, h: 0 });
     };
   }, []);
 

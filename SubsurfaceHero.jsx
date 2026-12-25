@@ -243,7 +243,7 @@ const HERO_UNIT = 15; // SVG units per solver unit of height
 const heroGeology = HeroGeology.randomGeology();
 const heroSection = HeroGeology.section(heroGeology);
 const [heroStorage, heroOverlying] = heroSection.layers;
-const { capRockY, stratumY, layerThicknessAt, getFaultIntersection, getStratumFaultIntersection } = HeroGeology;
+const { getFaultIntersection, getStratumFaultIntersection } = HeroGeology;
 
 const HERO_PROFILES = [
   { icon: 'scholar', label: 'Google Scholar profile', href: SITE_LINKS.scholar },
@@ -254,34 +254,70 @@ const HERO_PROFILES = [
 ];
 
 const heroFixed = value => Math.round(value * 10) / 10;
-const heroRoof = layer => (k, side) => side === 'L' ? layer.roofL[k] : layer.roofR[k];
-const heroFloor = layer => (k, side) => side === 'L' ? layer.floorL[k] : layer.floorR[k];
-const HERO_NO_STEPS = new Uint8Array(201);
 
-// Closed ribbon between two boundaries from node a to node b. top/bottom(k, side) return SVG y;
-// side 'L' is the cell left of node k and 'R' the cell on its right. Nodes flagged in the step
-// arrays get a vertical segment, so a fault is drawn as a step and never as a diagonal.
-const heroRibbon = (top, topSteps, bottom, bottomSteps, a = 0, b = 200) => {
-  let d = '';
-  for (let k = a; k <= b; k++) {
-    const x = k * 5;
-    if (k === a) d = `M${x} ${heroFixed(top(k, 'R'))}`;
-    else if (topSteps[k]) d += `L${x} ${heroFixed(top(k, 'L'))}L${x} ${heroFixed(top(k, 'R'))}`;
-    else d += `L${x} ${heroFixed(top(k, 'R'))}`;
-  }
-  for (let k = b; k >= a; k--) {
-    const x = k * 5;
-    if (bottomSteps[k] && k > a) d += `L${x} ${heroFixed(bottom(k, 'R'))}L${x} ${heroFixed(bottom(k, 'L'))}`;
-    else d += `L${x} ${heroFixed(bottom(k, 'R'))}`;
-  }
-  return `${d}Z`;
+// ---- hero fault blocks (pure; tests/hero-faults.test.js evaluates this block)
+// The two faults cut the section into three blocks. The model has one step per fault, at a grid node. The drawing cuts each
+// contact exactly on the sloped fault, so both ends of a cut bed touch the fault line. Beds bend a little beside the fault (drag).
+const HERO_DRAG = 0.1;   // the share of the throw that the bend takes on each side
+const HERO_DRAG_W = 26;   // section units: the reach of the bend
+const heroFaultBlocks = g => {
+  const lines = g.faults.map(fault => ({ x: fault.xPercent * 10, s: fault.dipSlope }));
+  const jumps = g.faults.map((fault, i) => (i % 2 ? -1 : 1) * g.faultThrow);
+  const at = (table, x) => {
+    const k = Math.max(0, Math.min(200, x / 5)), i = Math.min(199, Math.floor(k));
+    return table[i] + (table[i + 1] - table[i]) * (k - i);
+  };
+  // A contact as one table of 201 depths for each block. base(x) is the depth with no faults. share is the part of the throw at this contact.
+  const contact = (base, share) => [0, 1, 2].map(block => Float64Array.from({ length: 201 }, (_, k) => {
+    const x = k * 5, y = base(x);
+    let shift = 0;
+    lines.forEach((line, i) => {
+      const right = block > i, jump = jumps[i] * share;
+      if (right) shift += jump;
+      // Only the two blocks beside a fault bend at it.
+      if (block === i || block === i + 1) {
+        const away = Math.max(0, (x - line.x - line.s * y) * (right ? 1 : -1));
+        shift += (right ? -1 : 1) * jump * HERO_DRAG * Math.exp(-away / HERO_DRAG_W);
+      }
+    });
+    return y + shift;
+  }));
+  // The point where a table meets the fault i.
+  const cross = (table, i) => {
+    let y = at(table, lines[i].x);
+    for (let n = 0; n < 12; n++) y = at(table, lines[i].x + lines[i].s * y);
+    return [lines[i].x + lines[i].s * y, y];
+  };
+  // The points of one table inside its block, from left to right. from and to limit the range (section units).
+  const inside = (table, block, from = 0, to = 1000) => {
+    const start = block ? cross(table, block - 1) : [0, table[0]], end = block < 2 ? cross(table, block) : [1000, table[200]];
+    if (from >= end[0] || to <= start[0]) return [];
+    const points = [from > start[0] ? [from, at(table, from)] : start];
+    for (let k = Math.floor(points[0][0] / 5) + 1; k * 5 < Math.min(end[0], to); k++) points.push([k * 5, table[k]]);
+    points.push(to < end[0] ? [to, at(table, to)] : end);
+    return points;
+  };
+  // The full contact. At a fault it follows the fault line from one block to the next.
+  const line = tables => tables.flatMap((table, block) => inside(table, block));
+  return { lines, contact, cross, inside, line };
 };
+// ---- end hero fault blocks
+const heroBlocks = heroFaultBlocks(heroGeology);
+const heroTrace = points => points.map(([x, y]) => `${heroFixed(x)} ${heroFixed(y)}`).join('L');
+// A region between two lists of points, both from left to right.
+const heroRibbon = (top, bottom) => (top.length && bottom.length ? `M${heroTrace(top)}L${heroTrace([...bottom].reverse())}Z` : '');
+// The lower edge is below the picture, so no outline shows on the lower edge of the picture.
+const HERO_BASE = [[0, 590], [1000, 590]];
+const heroBase = (depth, offset = 0) => x => HeroGeology.stratumBaseProfile(x, depth, offset, heroGeology);
+const heroEdges = [[heroStorage, 1, heroGeology.reservoirThickness, 1], [heroOverlying, 0.4, heroGeology.shallowThickness, 0.4]]
+  .map(([layer, depth, thickness, share]) => ({ layer, roof: heroBlocks.contact(heroBase(depth), share), floor: heroBlocks.contact(heroBase(depth, thickness), share) }));
+const [heroStorageEdges, heroOverlyingEdges] = heroEdges;
 
 const HERO_PATHS = {
-  storage: heroRibbon(heroRoof(heroStorage), heroStorage.faultTop, heroFloor(heroStorage), heroStorage.faultBottom),
-  overlying: heroRibbon(heroRoof(heroOverlying), heroOverlying.faultTop, heroFloor(heroOverlying), heroOverlying.faultBottom),
-  caprock: heroRibbon(heroFloor(heroOverlying), heroOverlying.faultBottom, heroRoof(heroStorage), heroStorage.faultTop),
-  underburden: heroRibbon(heroFloor(heroStorage), heroStorage.faultBottom, () => 590, HERO_NO_STEPS),
+  storage: heroRibbon(heroBlocks.line(heroStorageEdges.roof), heroBlocks.line(heroStorageEdges.floor)),
+  overlying: heroRibbon(heroBlocks.line(heroOverlyingEdges.roof), heroBlocks.line(heroOverlyingEdges.floor)),
+  caprock: heroRibbon(heroBlocks.line(heroOverlyingEdges.floor), heroBlocks.line(heroStorageEdges.roof)),
+  underburden: heroRibbon(heroBlocks.line(heroStorageEdges.floor), HERO_BASE),
 };
 
 // The rock is a stack of beds. Each bed is painted from its top contact down to the base of the picture, so the beds have
@@ -294,31 +330,21 @@ const HERO_BEDS = {
   under: [[0, '#33405a'], [38, '#2a364e'], [82, '#314059'], [132, '#26334a'], [188, '#2c3b53'], [250, '#223047']],
 };
 const heroStack = (() => {
-  const g = heroGeology, faults = g.faults;
+  const g = heroGeology;
   // Contacts with a small swell, so that the beds change their thickness.
   const swell = (f, x) => f + 0.03 * Math.sin(Math.PI * f) * Math.sin(x / 86 + f * 11);
-  const path = elevation => {
-    const side = (k, s) => elevation(k * 5, Math.max(0, Math.min(199, s === 'L' ? k - 1 : k)));
-    const steps = Uint8Array.from({ length: 201 }, (_, k) => (Math.abs(side(k, 'L') - side(k, 'R')) > 0.1 ? 1 : 0));
-    return heroRibbon(side, steps, () => 590, HERO_NO_STEPS); // below the picture, so no outline shows on its lower edge
+  const list = (beds, base, share) => beds.map(([at, fill]) => ({ fill, d: heroRibbon(heroBlocks.line(heroBlocks.contact(base(at), share(at))), HERO_BASE) }));
+  // A contact inside an aquifer moves with the aquifer.
+  const inside = (depth, thickness) => f => x => {
+    const roof = heroBase(depth)(x);
+    return roof + swell(f, x) * (heroBase(depth, thickness)(x) - roof);
   };
-  // A contact inside an aquifer steps where the fault crosses that contact, so the step sits on the fault line.
-  const inside = depth => f => {
-    const level = x => capRockY(x, [], null, depth, g) + swell(f, x) * layerThicknessAt(x, depth, [], null, g);
-    const cuts = faults.map(fault => {
-      let x = fault.xPercent * 10;
-      for (let i = 0; i < 3; i++) x = fault.xPercent * 10 + fault.dipSlope * level(x);
-      return x;
-    });
-    const shift = g.faultThrow * (depth < 0.5 ? depth : 1);
-    return (x, cell) => cuts.reduce((y, cut, i) => (cell * 5 + 2.5 > cut ? y + (i % 2 ? -shift : shift) : y), level(x));
-  };
-  const list = (beds, contact) => beds.map(([at, fill]) => ({ fill, d: path(contact(at)) }));
   return {
-    seals: list(HERO_BEDS.seals, f => (x, cell) => capRockY(x, faults, cell, swell(f, x), g)),
-    overlying: list(HERO_BEDS.overlying, inside(0.4)),
-    storage: list(HERO_BEDS.storage, inside(1)),
-    under: list(HERO_BEDS.under, y => (x, cell) => stratumY(x, faults, cell, 1, g.reservoirThickness + y * (1 + 0.12 * Math.sin(x / 120 + y)), g)),
+    // The throw starts at the seabed and grows with depth. It dies out in the underburden.
+    seals: list(HERO_BEDS.seals, f => x => heroBase(swell(f, x))(x), f => f),
+    overlying: list(HERO_BEDS.overlying, inside(0.4, g.shallowThickness), () => 0.4),
+    storage: list(HERO_BEDS.storage, inside(1, g.reservoirThickness), () => 1),
+    under: list(HERO_BEDS.under, y => x => heroBase(1, g.reservoirThickness + y * (1 + 0.12 * Math.sin(x / 120 + y)))(x), y => 1 - y / 320),
   };
 })();
 
@@ -328,7 +354,7 @@ const HERO_FAULTS = heroGeology.faults.map(fault => {
   const to = getStratumFaultIntersection(fault, 0.4, heroGeology.shallowThickness, heroGeology);
   return {
     top: { x: fault.xPercent * 10, y: 0 },
-    bottom: { x: fault.xPercent * 10 + fault.dipSlope * 480, y: 480 },
+    bottom: { x: fault.xPercent * 10 + fault.dipSlope * 560, y: 560 },
     from: getFaultIntersection(fault, 1, heroGeology),
     to,
     rise: { x: to.x, y: heroOverlying.roofR[Math.max(0, Math.min(200, Math.round(to.x / 5)))] + 3 },
@@ -351,28 +377,29 @@ const HERO_LABELS = [['wide', 980], ['narrow', 960]].flatMap(([set, x]) => {
 const heroDepthTop = y => `calc(var(--hero-surface) + var(--hero-depth) * ${heroFixed(y) / 580})`;
 
 // Mobile plume (roof to roof + h) and swept residual zone (to roof + hMax) of one aquifer.
-const heroPlumePaths = (layer, h, hMax) => {
+const heroPlumePaths = ({ layer, roof, floor }, h, hMax) => {
   let a = -1, b = -1;
   for (let k = 0; k <= 200; k++) if (hMax[k] > 0.001 || h[k] > 0.001) { if (a < 0) a = k; b = k; }
   if (a < 0) return null;
   a = Math.max(0, a - 1);
   b = Math.min(200, b + 1);
-  const roof = heroRoof(layer), floor = heroFloor(layer);
-  const cell = (k, side) => side === 'L' ? Math.max(0, k - 1) : k;
-  const depth = values => (k, side) => Math.min(floor(k, side), roof(k, side) + values[cell(k, side)] * HERO_UNIT);
-  const mobile = depth(h), swept = depth(hMax);
-  let contact = '';
-  for (let k = a; k <= b; k++) {
-    const pen = h[k] > 0.002 ? (contact && h[Math.max(0, k - 1)] > 0.002 ? 'L' : 'M') : '';
-    if (!pen) continue;
-    if (pen === 'L' && layer.faultBottom[k]) contact += `L${k * 5} ${heroFixed(mobile(k, 'L'))}`;
-    contact += `${pen}${k * 5} ${heroFixed(mobile(k, 'R'))}`;
-  }
-  return {
-    mobile: heroRibbon(roof, layer.faultTop, mobile, layer.faultBottom, a, b),
-    residual: heroRibbon(mobile, layer.faultBottom, swept, layer.faultBottom, a, b),
-    contact,
-  };
+  // The first node of the model on the right of each fault. A block reads only its own nodes.
+  const steps = [0];
+  for (let k = 1; k <= 200 && steps.length < 3; k++) if (layer.faultTop[k]) steps.push(k);
+  let mobile = '', residual = '', contact = '';
+  roof.forEach((table, block) => {
+    const first = steps[block] || 0, last = block < 2 && steps[block + 1] ? steps[block + 1] - 1 : 200;
+    if (last < a || first > b) return;
+    // The whole block to the fault, when the CO2 reaches its last node.
+    const from = first >= a && block ? 0 : a * 5, to = last <= b && block < 2 ? 1000 : b * 5;
+    const depth = values => table.map((y, k) => Math.min(floor[block][k], y + values[Math.max(first, Math.min(last, k))] * HERO_UNIT));
+    const top = heroBlocks.inside(table, block, from, to), rest = heroBlocks.inside(depth(h), block, from, to);
+    mobile += heroRibbon(top, rest);
+    residual += heroRibbon(rest, heroBlocks.inside(depth(hMax), block, from, to));
+    const wet = rest.filter(([x]) => h[Math.max(first, Math.min(last, Math.round(x / 5)))] > 0.002);
+    if (wet.length > 1) contact += `M${heroTrace(wet)}`;
+  });
+  return { mobile, residual, contact };
 };
 
 // Linear interpolation between two recorded years, so slow playback moves smoothly.
@@ -474,16 +501,12 @@ const SubsurfaceHero = ({ onNavigate }) => {
     surveyRef.current = { active: false, u: 0, factor: 1, year: 0, dir: 1 };
     setSurvey(null);
   };
-  // One start path for a pass: the clock crossing a survey year and the 4D button both call it. It sets a ref and one state only.
+  // One start path for a pass: only the 4D button calls it. It sets a ref and one state only.
   // The image of a pass builds later, after the first painted frame, in the canvas.
   const startSurvey = at => {
     surveyRef.current = { active: true, u: 0, factor: 1, year: at, dir: heroSurveyDirection(surveyCount.current++) };
     setSurvey({ year: at, id: surveyCount.current });
   };
-  // The image of the next survey builds when the browser is idle. No build runs during a pass.
-  const nextSurvey = survey ? null : heroSurveyNext(year);
-  useEffect(() => heroSurveyPrepare(run, nextSurvey, sectionRef), [run, nextSurvey]);
-
   // A pause stops the shut-in fade at once.
   useEffect(() => {
     if (!(late && heroShouldTick({ playing, visible, hidden })) && shutRef.current < HERO_SHUTIN_SECONDS) {
@@ -508,23 +531,16 @@ const SubsurfaceHero = ({ onNavigate }) => {
         shipRef.current = nextShip;
         setShip(nextShip);
       }
-      let started = false;
       if (run && heroCanAdvance(yearRef.current, injectionEnd, nextShip.phase)) {
-        // The survey factor slows the model clock during a pass. A step that crosses a survey year ends at that year and starts a pass.
+        // The survey factor slows the model clock during a pass.
         const pass = surveyRef.current;
-        let next = Math.min(HERO_YEARS, yearRef.current + dt * HeroGeology.yearsPerSecond(yearRef.current, injectionEnd) * speed * pass.factor);
-        const crossed = pass.active ? null : heroSurveyCrossing(yearRef.current, next);
-        if (crossed !== null) {
-          next = crossed;
-          started = true;
-          startSurvey(crossed);
-        }
+        const next = Math.min(HERO_YEARS, yearRef.current + dt * HeroGeology.yearsPerSecond(yearRef.current, injectionEnd) * speed * pass.factor);
         yearRef.current = next;
         setYear(next);
         if (next >= HERO_YEARS) { surveyRef.current = { active: false, u: 0, factor: 1, year: 0, dir: 1 }; setSurvey(null); setPlaying(false); return; }
       }
       // The pass time runs with the clock, so a pause, a hidden tab and a hero out of view freeze the pass.
-      if (surveyRef.current.active && !started) {
+      if (surveyRef.current.active) {
         const pass = surveyRef.current;
         pass.u += dt * speed;
         pass.factor = heroSurveyClock(pass.u);
@@ -677,7 +693,7 @@ const HeroSection = React.memo(({ sectionRef }) => {
       <rect width="1000" height="580" fill="url(#hero-depth-shade)" />
       {/* A light line on the outline of each aquifer. It shows where the seal starts. */}
       {[HERO_PATHS.overlying, HERO_PATHS.storage].map((d, i) => <path key={i} d={d} className="hero-sand-edge" fill="none" vectorEffect="non-scaling-stroke" />)}
-      {detail && <GeologyTexture faults={heroGeology.faults} geology={heroGeology} />}
+      {detail && <GeologyTexture geology={heroGeology} />}
       {/* Over the grain and the bedding, so the picture ends in one plain colour. The descent starts with the same colour. */}
       <g clipPath="url(#hero-lower-rock)">
         <rect width="1000" height="590" fill="url(#hero-descent-bridge)"/>
@@ -692,23 +708,12 @@ const HeroSection = React.memo(({ sectionRef }) => {
 const HeroBeds = ({ beds }) => beds.map(({ d, fill }, i) => <path key={i} d={d} fill={fill} className="hero-bed" vectorEffect="non-scaling-stroke" />);
 
 // Static rock detail is built once per geology, independent of simulation frames.
-const GeologyTexture = ({ faults, geology: g }) => useMemo(() => {
+const GeologyTexture = ({ geology: g }) => useMemo(() => {
   const reservoirPaths = [HERO_PATHS.overlying, HERO_PATHS.storage];
-  const trace = elevation => {
-    let path = '';
-    for (let i = 0; i < 200; i++) {
-      const x = i * 5;
-      const y = elevation(x, i);
-      // Break at displaced contacts instead of drawing a diagonal across a fault.
-      const move = !i || Math.abs(y - elevation(x, i - 1)) > 0.1;
-      path += ` ${move ? 'M' : 'L'} ${x} ${y} L ${x + 5} ${elevation(x + 5, i)}`;
-    }
-    return path;
-  };
-  const sealLines = Array.from({ length: 23 }, (_, i) =>
-    trace((x, cell) => capRockY(x, faults, cell, (i + 1) / 24, g)));
-  const lowerLines = Array.from({ length: 25 }, (_, i) =>
-    trace((x, cell) => stratumY(x, faults, cell, 1, g.reservoirThickness + (i + 1) * 320 / 26, g)));
+  // One line for each block, so no line runs along a fault.
+  const trace = (base, share) => heroBlocks.contact(base, share).map((table, block) => `M${heroTrace(heroBlocks.inside(table, block))}`).join('');
+  const sealLines = Array.from({ length: 23 }, (_, i) => trace(heroBase((i + 1) / 24), (i + 1) / 24));
+  const lowerLines = Array.from({ length: 25 }, (_, i) => trace(heroBase(1, g.reservoirThickness + (i + 1) * 320 / 26), 1 - (i + 1) / 26));
   return <g data-layer="geology-texture">
     <defs>
       <mask id="rock-seals" maskUnits="userSpaceOnUse" x="0" y="0" width="1000" height="580">
@@ -728,15 +733,15 @@ const GeologyTexture = ({ faults, geology: g }) => useMemo(() => {
         opacity={i % 4 === 0 ? 0.08 : 0.04}/>) }
     </g>
   </g>;
-}, [faults, g]);
+}, [g]);
 
 /* =====================================================
    Plume — CO2 in the simulator's class colours, redrawn per frame
    ===================================================== */
 const HeroPlume = ({ frame }) => {
   if (!frame) return null;
-  const storage = heroPlumePaths(heroStorage, frame.h, frame.hMax);
-  const overlying = heroPlumePaths(heroOverlying, frame.h2, frame.h2Max);
+  const storage = heroPlumePaths(heroStorageEdges, frame.h, frame.hMax);
+  const overlying = heroPlumePaths(heroOverlyingEdges, frame.h2, frame.h2Max);
   return (
     <svg className="hero-svg hero-svg--plume" viewBox="0 0 1000 580" preserveAspectRatio="none" aria-hidden="true">
       <defs>
@@ -1046,6 +1051,10 @@ const HeroLeakFlow = ({ sectionRef, frame, yearRef, run, speed, playing, visible
    ===================================================== */
 const HeroOverlay = React.memo(() => (
   <svg className="hero-svg hero-svg--overlay" viewBox="0 0 1000 580" preserveAspectRatio="none" aria-hidden="true">
+    {/* The fault fades out in the underburden, where its throw dies out. */}
+    <defs><linearGradient id="hero-fault-fade" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="560">
+      <stop stopColor="#e6edf3" stopOpacity=".12" /><stop offset=".15" stopColor="#e6edf3" stopOpacity=".42" /><stop offset=".6" stopColor="#e6edf3" stopOpacity=".34" /><stop offset="1" stopColor="#e6edf3" stopOpacity="0" />
+    </linearGradient></defs>
     <line x1="0" y1="0.5" x2="1000" y2="0.5" className="hero-surface-line" vectorEffect="non-scaling-stroke" />
     {HERO_FAULTS.map((fault, i) => (
       <line key={i} x1={fault.top.x} y1={fault.top.y} x2={fault.bottom.x} y2={fault.bottom.y} className="hero-fault" vectorEffect="non-scaling-stroke" />
@@ -1220,7 +1229,7 @@ const HeroLabels = React.memo(() => (
   <div className="hero-annotations">
     <p className="visually-hidden">
       Cross-section, from the sea surface down: 76 m of sea, the seabed, overburden, an overlying aquifer, a caprock, the storage aquifer the well injects into,
-      and underburden, cut by two faults. A 4D seismic survey images the CO2 at year 25, and the 4D button runs a survey at any year.
+      and underburden, cut by two faults. The 4D button runs a seismic survey that images the CO2 at any year.
     </p>
     <div className="hero-axis" aria-hidden="true">
       <span className="hero-axis__rule hero-axis__rule--upper" />

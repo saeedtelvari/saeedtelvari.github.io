@@ -1168,7 +1168,7 @@ body:has(#app-loader) .hero-rain-drop { animation-play-state: paused; }
 .hero-stop--leaked { stop-color: var(--sim-c-leaked); }
 
 .hero-contact { stroke: var(--sim-glow-free); stroke-width: 1; stroke-opacity: 0.9; }
-.hero-fault-zone { stroke: #9fb3c8; stroke-opacity: 0.22; stroke-width: 6; stroke-linecap: round; }
+.hero-fault-zone { stroke: #0a1222; stroke-opacity: 0.4; stroke-width: 4; }
 .hero-contact--leaked { stroke: var(--sim-glow-leaked); }
 .hero-leak-readout {
   position: absolute;
@@ -1204,7 +1204,7 @@ body:has(#app-loader) .hero-rain-drop { animation-play-state: paused; }
 .hero-leak-readout--holding .hero-leak-gauge__o { background: repeating-linear-gradient(135deg, var(--hero-accent) 0 2px, transparent 2px 4px); }
 .hero-leak-gauge .hero-leak-gauge__e { top: -3px; bottom: -3px; width: 2px; border-radius: 1px; background: var(--sim-ink); transform: translateX(-1px); }
 .hero-surface-line { stroke: var(--sim-ink); stroke-opacity: 0.28; stroke-width: 1; }
-.hero-fault { stroke: var(--sim-ink); stroke-opacity: 0.35; stroke-width: 1.2; }
+.hero-fault { stroke: url(#hero-fault-fade); stroke-width: 1.2; }
 
 /* The well is its own strip over the section, pixel-true across so the casing never stretches with the viewport. */
 .hero-well {

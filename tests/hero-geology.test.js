@@ -16,18 +16,6 @@ test('fault contact balances height while preserving gas and local capacity', ()
   }
 });
 
-test('rock bedding breaks at faults and stays continuous across ordinary cells', () => {
-  const source = fs.readFileSync(require.resolve('../SubsurfaceHero.jsx'), 'utf8');
-  const trace = new Function(source.slice(source.indexOf('  const trace = elevation'),
-    source.indexOf('  const sealLines =')) + '\nreturn trace;')();
-  const smooth = trace(x => 30 + x * 0.1);
-  assert.equal((smooth.match(/M/g) || []).length, 1);
-  const faulted = trace((x, cell) => 30 + x * 0.1 + (cell >= 100 ? 15 : 0));
-  assert.equal((faulted.match(/M/g) || []).length, 2);
-  assert.ok(faulted.includes('L 500 80 M 500 95'), 'the fault must create a gap, not a joining stroke');
-  assert.ok(!/NaN|Infinity/.test(faulted));
-});
-
 test('varied hero layers stay ordered and the well ends inside the storage aquifer', () => {
   let seed = 42;
   const random = () => ((seed = (1664525 * seed + 1013904223) >>> 0) / 2 ** 32);

@@ -1,36 +1,27 @@
 // Shared by the homepage renderer, its worker and Node tests. Coordinates are SVG units
 // (x 0–1000 across the section, y 0–580 down from the ground surface).
 const HeroGeology = (() => {
-  // Two faults with opposing dips of 0–20° from vertical that never cross inside the section.
+  // Two normal faults, as in the North Sea. They lean toward each other, and the block between them slides down (a graben).
+  // The dips are 7 to 20 degrees from vertical, and the faults never cross inside the section.
   const randomFaults = random => {
-    const angle1 = random() * 20, angle2 = random() * 20;
-    const slope1 = parseFloat(Math.tan(angle1 * Math.PI / 180).toFixed(3));
-    const slope2 = parseFloat(Math.tan(angle2 * Math.PI / 180).toFixed(3));
-    // 65 % diverge (horst-like), 35 % converge with a guaranteed clearance at the base.
-    const divergent = random() < 0.65;
-    let dip1 = divergent ? -slope1 : slope1;
-    let dip2 = divergent ? slope2 : -slope2;
-    let x1, x2;
-    if (divergent) {
-      x1 = Math.floor(random() * 15) + 18; // 18–32 %
-      x2 = Math.floor(random() * 11) + 44; // 44–54 %
-    } else {
-      x1 = Math.floor(random() * 9) + 14; // 14–22 %
-      const minX2 = Math.max(46, Math.ceil((x1 * 10 + (dip1 - dip2) * 580 + 80) / 10));
-      x2 = minX2 <= 54 ? Math.floor(random() * (54 - minX2 + 1)) + minX2 : 54;
-      if ((x2 * 10 + dip2 * 580) - (x1 * 10 + dip1 * 580) < 60) { dip1 = -slope1; dip2 = slope2; }
-    }
-    const fault = (xPercent, dipSlope, angleDeg) => {
+    const angle1 = 7 + random() * 13, angle2 = 7 + random() * 13;
+    const slope = angle => Math.tan(angle * Math.PI / 180);
+    const x1 = Math.floor(random() * 9) + 16; // 16-24 %
+    const x2 = Math.floor(random() * 7) + 48; // 48-54 %
+    // Less lean when the faults would come closer than 60 units at the base.
+    const fit = Math.min(1, ((x2 - x1) * 10 - 60) / ((slope(angle1) + slope(angle2)) * 580));
+    const dip1 = parseFloat((slope(angle1) * fit).toFixed(3)), dip2 = -parseFloat((slope(angle2) * fit).toFixed(3));
+    const fault = (xPercent, dipSlope) => {
       // Damage-zone permeability against the aquifer's CO2 permeability: 10-100 mD against about 100 mD.
       // Leakier than the paper's field case on purpose, so the overlying aquifer's plume shows.
       const permeabilityRatio = parseFloat(Math.pow(10, -1 + random()).toPrecision(3));
       return {
-        xPercent, dipSlope, angleDeg: parseFloat(angleDeg.toFixed(1)), permeabilityRatio,
+        xPercent, dipSlope, angleDeg: parseFloat((Math.atan(Math.abs(dipSlope)) * 180 / Math.PI).toFixed(1)), permeabilityRatio,
         // Capillary entry pressure of the damage zone in bar, higher for tighter fractures (p_e ~ k^-1/2).
         entryPressure: parseFloat((0.05 / Math.sqrt(permeabilityRatio) * (0.6 + random())).toFixed(2)),
       };
     };
-    return [fault(x1, dip1, angle1), fault(x2, dip2, angle2)].sort((a, b) => a.xPercent - b.xPercent);
+    return [fault(x1, dip1), fault(x2, dip2)];
   };
 
   // A new, physically bounded section for every page load.
@@ -46,7 +37,7 @@ const HeroGeology = (() => {
     const lambda2 = parseFloat((65 + random() * 55).toFixed(1));
     const amp3 = parseFloat((2 + random() * 3).toFixed(1));
     const lambda3 = parseFloat((40 + random() * 12).toFixed(1));
-    const faultThrow = parseFloat((12 + random() * 8).toFixed(1));
+    const faultThrow = parseFloat((20 + random() * 10).toFixed(1));
     const reservoirThickness = parseFloat((100 + random() * 150).toFixed(1));
     // Keep a seal between the overlying aquifer and the storage aquifer, even at fold crests.
     const shallowThickness = Math.min(25 + random() * 25, 0.6 * (baseDepth - amp1 - amp2 - amp3) - 0.4 * faultThrow - 8);
@@ -372,7 +363,7 @@ const HeroGeology = (() => {
   };
 
   return { randomGeology, capRockBaseProfile, stratumBaseProfile, getStratumFaultIntersection,
-    getFaultIntersection, stratumY, capRockY, layerThicknessAt, balanceFaultContact,
+    getFaultIntersection, stratumY, stratumBaseProfile, capRockY, layerThicknessAt, balanceFaultContact,
     mobileThickness, storedVolume, section, simulate, frameOf, leakReadout,
     faultFlux, overpressure, percent, BAR_PER_HEAD,
     HERO_DEPTH, depthToY, depthTicks, exaggeration, yearsPerSecond };

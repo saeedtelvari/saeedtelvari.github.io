@@ -54,7 +54,7 @@ test('the player is small: the notes open with the info button, and a class with
   assert.match(css, /\.hero-player__info\[hidden\] \{ display: none; \}/);
 });
 
-test('each bed contact has its own tone, and the beds of an aquifer step on the fault line', () => {
+test('each bed contact has its own tone', () => {
   const beds = new Function(`${source.match(/const HERO_BEDS = \{[\s\S]*?\n\};/)[0]} return HERO_BEDS;`)();
   for (const [name, list] of Object.entries(beds)) {
     for (let i = 1; i < list.length; i++) {
@@ -62,7 +62,6 @@ test('each bed contact has its own tone, and the beds of an aquifer step on the 
       assert.notEqual(list[i][1], list[i - 1][1], `${name} ${i} reads apart from the bed above`);
     }
   }
-  assert.match(source, /x = fault\.xPercent \* 10 \+ fault\.dipSlope \* level\(x\)/);
 });
 
 const barPerHead = 1.77;

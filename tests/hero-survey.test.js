@@ -14,8 +14,8 @@ const readme = read('README.md');
 
 const block = survey.slice(survey.indexOf('// ---- hero survey helpers'), survey.indexOf('// ---- end hero survey helpers'));
 const S = new Function(`${block}
-return { HERO_SURVEY_YEARS, HERO_SURVEY_CROSS, HERO_SURVEY_HOLD, HERO_SURVEY_FADE, HERO_SURVEY_TOTAL, HERO_SURVEY_SHOT, HERO_SURVEY_SLOW, HERO_SURVEY_JUMP, HERO_SURVEY_UNIT,
-  HERO_SURVEY_FRAME_MS, HERO_SURVEY_FREQ, HERO_SURVEY_VEL, heroSurveyClock, heroSurveyCrossing, heroSurveyNext, heroSurveyDirection, heroSurveyHoldEnd, heroSurveyPausedTime, heroSurveyFade, heroSurveyShipX,
+return { HERO_SURVEY_CROSS, HERO_SURVEY_HOLD, HERO_SURVEY_FADE, HERO_SURVEY_TOTAL, HERO_SURVEY_SHOT, HERO_SURVEY_SLOW, HERO_SURVEY_UNIT,
+  HERO_SURVEY_FRAME_MS, HERO_SURVEY_FREQ, HERO_SURVEY_VEL, heroSurveyClock, heroSurveyDirection, heroSurveyHoldEnd, heroSurveyPausedTime, heroSurveyFade, heroSurveyShipX,
   heroSurveyStreamer, heroSurveyLeft, heroSurveyFold, heroSurveyChipShown, heroSurveyEchoPoint, heroSurveyChipPlace, heroSurveyPlumeExtent, heroSurveyRicker,
   heroSurveyWavelet, heroSurveyScales, heroSurveyColumns, heroSurveyAmplitude, heroSurveyTile, heroSurveyPalette, heroSurveySeed, heroSurveyRandom };`)();
 
@@ -27,9 +27,10 @@ const rule = selector => {
 const near = (a, b, eps = 1e-9) => assert.ok(Math.abs(a - b) < eps, `${a} is close to ${b}`);
 const same = (a, b) => Buffer.from(a.buffer, a.byteOffset, a.byteLength).equals(Buffer.from(b.buffer, b.byteOffset, b.byteLength));
 
-test('the schedule has one automatic pass at year 25, during injection', () => {
-  assert.deepEqual(S.HERO_SURVEY_YEARS, [25]);
-  assert.ok(S.HERO_SURVEY_YEARS[0] < 30);
+test('no survey starts by itself: only the 4D button starts a pass', () => {
+  assert.equal((hero.match(/startSurvey\(/g) || []).length, 1, 'one call');
+  assert.match(hero, /survey: \(\) => \{ if \(run && !survey\) startSurvey\(yearRef\.current\); \},/);
+  assert.doesNotMatch(survey + hero, /HERO_SURVEY_YEARS|heroSurveyCrossing|heroSurveyNext|heroSurveyPrepare|heroSurveyStore/);
 });
 
 test('the pass has a cross, a hold and a fade, and a shot every 0.45 s', () => {
@@ -54,57 +55,10 @@ test('the clock factor is 1 when idle, eases to 0.03 in 0.2 s, holds, and eases 
   for (let u = 0; u <= 0.2; u += 0.02) { const f = S.heroSurveyClock(u); assert.ok(f <= last + 1e-12); last = f; }
 });
 
-test('a pass during injection moves the year by less than 5 years, so the pass at year 25 ends before the shut-in at year 30', () => {
-  let year = 25;
+test('a pass during injection moves the year by less than 5 years', () => {
+  let year = 10;
   for (let u = 0; u < S.HERO_SURVEY_TOTAL; u += 0.001) year += 0.001 * 8 * S.heroSurveyClock(u);
-  assert.ok(year < 30, `the pass ends at year ${year.toFixed(2)}`);
-  assert.ok(year - 25 < 5);
-});
-
-const THREE = [10, 25, 1000]; // a test schedule with three years, to show that the rules do not depend on the schedule
-
-test('playback that crosses a survey year starts a pass, and the step ends at that year', () => {
-  assert.equal(S.heroSurveyCrossing(24, 26), 25);
-  assert.equal(S.heroSurveyCrossing(24.8, 25), 25);
-  assert.equal(S.heroSurveyCrossing(25, 25.2), null, 'a step from the year does not start again');
-  assert.equal(S.heroSurveyCrossing(1, 2), null);
-  assert.equal(S.heroSurveyCrossing(9.8, 10.2, THREE), 10);
-  assert.equal(S.heroSurveyCrossing(5, 30, THREE), 10, 'the first year in the step wins');
-});
-
-test('a jump never starts a pass', () => {
-  assert.equal(S.heroSurveyCrossing(0, 200), null);
-  assert.equal(S.heroSurveyCrossing(0, 51, THREE), null);
-  assert.equal(S.heroSurveyCrossing(0, 30, THREE), 10);
-  assert.equal(S.heroSurveyCrossing(300, 100), null, 'a scrub back');
-  assert.equal(S.heroSurveyCrossing(3, 3), null);
-  assert.equal(S.HERO_SURVEY_JUMP, 50);
-  assert.match(hero, /const HERO_LEAK_JUMP = 50;/);
-});
-
-test('the automatic pass starts once for each pass of the clock through year 25', () => {
-  const run = () => {
-    const fired = [];
-    let year = 0;
-    for (let n = 0; n < 4000 && year < 1100; n++) {
-      let next = year + 0.7;
-      const hit = S.heroSurveyCrossing(year, next);
-      if (hit !== null) { next = hit; fired.push(hit); }
-      year = next;
-    }
-    return fired;
-  };
-  assert.deepEqual(run(), [25]);
-  assert.deepEqual(run(), [25], 'a restart from year 0 lets it happen again');
-});
-
-test('the next survey is the first year after the current year', () => {
-  assert.equal(S.heroSurveyNext(0), 25);
-  assert.equal(S.heroSurveyNext(24.9), 25);
-  assert.equal(S.heroSurveyNext(25), null);
-  assert.equal(S.heroSurveyNext(26), null);
-  assert.equal(S.heroSurveyNext(10, THREE), 25);
-  assert.equal(S.heroSurveyNext(1000, THREE), null);
+  assert.ok(year - 10 < 5);
 });
 
 test('the pass time of a paused model stops at cross plus hold, and never goes back', () => {
@@ -437,13 +391,14 @@ test('the heroSurveyColumns result skips plume values outside the plume, and the
   assert.ok(real.sMob.every(v => v === 0));
 });
 
-test('the palette maps zero to the dark ground', () => {
+test('the palette is clear where nothing changed, so the rock stays in view', () => {
   const table = S.heroSurveyPalette();
   assert.equal(table.length, 511);
   const bytes = i => [table[i] & 255, (table[i] >>> 8) & 255, (table[i] >>> 16) & 255, table[i] >>> 24];
-  assert.deepEqual(bytes(255), [13, 18, 25, 238]);
-  assert.deepEqual(bytes(510), [238, 243, 248, 238]);
-  assert.deepEqual(bytes(0), [63, 127, 217, 238]);
+  assert.equal(bytes(255)[3], 0);
+  assert.ok(bytes(255 + 18)[3] < 12, 'the noise is almost clear');
+  assert.deepEqual(bytes(510), [238, 243, 248, 245]);
+  assert.deepEqual(bytes(0), [96, 160, 236, 245]);
 });
 
 test('the survey code never uses the global random generator and the wiring uses the seed of the geology', () => {
@@ -494,17 +449,14 @@ test('the hero mounts the canvas only while a pass runs', () => {
   assert.match(hero, /if \(pass\.u >= HERO_SURVEY_TOTAL\) \{ surveyRef\.current = [^;]*; setSurvey\(null\); \}/);
 });
 
-test('a scrub, a restart and a replay from the end cancel the pass, and the next survey builds only when no pass runs', () => {
+test('a scrub, a restart and a replay from the end cancel the pass', () => {
   assert.match(hero, /scrub: value => \{[^}]*cancelSurvey\(\);/);
   assert.match(hero, /restart: \(\) => \{[^}]*cancelSurvey\(\);[^}]*surveyCount\.current = 0;/);
   assert.match(hero, /if \(!playing && yearRef\.current >= HERO_YEARS\) \{ setYear\(0\); cancelSurvey\(\); surveyCount\.current = 0; \}/, 'a replay from the end starts the passes again left to right');
-  assert.match(hero, /const nextSurvey = survey \? null : heroSurveyNext\(year\);/);
-  assert.match(hero, /useEffect\(\(\) => heroSurveyPrepare\(run, nextSurvey, sectionRef\), \[run, nextSurvey\]\);/);
 });
 
-test('the clock multiplies the year step by the survey factor and only a crossing step starts a pass', () => {
+test('the clock multiplies the year step by the survey factor', () => {
   assert.match(hero, /yearsPerSecond\(yearRef\.current, injectionEnd\) \* speed \* pass\.factor\)/);
-  assert.match(hero, /const crossed = pass\.active \? null : heroSurveyCrossing\(yearRef\.current, next\);/);
   assert.match(hero, /pass\.u \+= dt \* speed;/);
   assert.match(hero, /pass\.factor = heroSurveyClock\(pass\.u\);/);
   assert.match(hero, /if \(next >= HERO_YEARS\) \{ surveyRef\.current = \{ active: false/);
@@ -549,18 +501,17 @@ test('the 4D button: the text 4D, the name and the title, the active state, and 
   assert.match(css, /\.hero-player__survey\[aria-pressed="true"\] \{[^}]*var\(--hero-accent\)/);
 });
 
-test('a press and a clock crossing use the same start function, and a running pass makes the press do nothing', () => {
+test('a running pass makes a press do nothing', () => {
   assert.equal((hero.match(/surveyRef\.current = \{ active: true/g) || []).length, 1, 'one place starts a pass');
   assert.match(hero, /const startSurvey = at => \{/);
-  assert.match(hero, /startSurvey\(crossed\);/);
   assert.match(hero, /survey: \(\) => \{ if \(run && !survey\) startSurvey\(yearRef\.current\); \},/);
 });
 
 test('the click sets only refs and state, and the image of a manual pass builds after the first painted frame', () => {
-  const start = hero.slice(hero.indexOf('const startSurvey = at'), hero.indexOf('const nextSurvey'));
+  const start = hero.slice(hero.indexOf('const startSurvey = at'), hero.indexOf('// A pause stops the shut-in'));
   assert.ok(!/heroSurveyBuild|\.build\(|heroFrameAt/.test(start), 'the start function builds nothing');
   assert.match(survey, /let deferred = true;/);
-  assert.match(survey, /else if \(deferred\) return;/);
+  assert.match(survey, /if \(deferred\) return;/);
   assert.match(survey, /build\(\) \{ deferred = false; ensureImage\(\); \}/);
   assert.match(survey, /if \(!engine\.hasImage\(\)\) \{\s*frameId = requestAnimationFrame\(\(\) => \{\s*timer = setTimeout\(\(\) => \{[^]*?engine\.build\(\);/);
   // The first call of fit() draws the ship and the shots before the build runs.
@@ -578,16 +529,14 @@ test('no animation loop runs when idle, and no frame costs a state update or a n
   assert.ok(!/requestAnimationFrame/.test(hero.slice(hero.indexOf('{survey && <HeroSurvey'), hero.indexOf('{survey && <HeroSurvey') + 300)));
   assert.ok(!/toLocaleString/.test(survey));
   assert.ok(!/useState|setState/.test(survey), 'the component keeps no state');
-  assert.ok(/requestIdleCallback/.test(survey) && /setTimeout\(fn, 250\)/.test(survey), 'idle build with a fallback');
+  assert.ok(!/requestIdleCallback/.test(survey), 'no image builds before a press');
   assert.match(survey, /Math\.min\(1\.5, window\.devicePixelRatio/);
   assert.ok(!/will-change/.test(survey));
 });
 
-test('the image build is capped at 1600 px, and the store holds one image that the pass drops', () => {
+test('the image build is capped at 1600 px, and one pass builds one image', () => {
   assert.match(survey, /Math\.min\(HERO_SURVEY_MAX_WIDTH, Math\.round\(rect\.width\)\)/);
   assert.match(survey, /const HERO_SURVEY_MAX_WIDTH = 1600;/);
-  assert.match(survey, /Object\.assign\(heroSurveyStore, \{ run: null, year: null, image: null/);
-  assert.equal((survey.match(/heroSurveyStore\.image = /g) || []).length, 1, 'only one place stores an image');
 });
 
 test('the only text is the chip, and reduced motion shows the image with no ship and no shots', () => {
@@ -604,8 +553,8 @@ test('the reflected fronts draw only when the plume exists, with 0.7 of the alph
   assert.match(survey, /\(0\.7 \* a\)\.toFixed\(3\)/);
 });
 
-test('the hidden description names the automatic survey and the 4D button', () => {
-  assert.match(hero, /A 4D seismic survey images the CO2 at year 25, and the 4D button runs a survey at any year\./);
+test('the hidden description names the 4D button', () => {
+  assert.match(hero, /The 4D button runs a seismic survey that images the CO2 at any year\./);
 });
 
 test('the shared constants match the hero constants', () => {
@@ -623,9 +572,9 @@ test('every top-level name in the survey file has the survey prefix', () => {
   for (const name of names) assert.match(name, /^(?:heroSurvey|HERO_SURVEY|HeroSurvey)/);
 });
 
-test('the README names the survey, the year of the automatic pass, the button and the paused hold', () => {
+test('the README names the survey, the button and the paused hold', () => {
   assert.match(readme, /\*\*4D survey \(`HeroSurvey\.jsx`\)\.\*\*/);
-  assert.match(readme, /One automatic pass runs at year 25/);
+  assert.match(readme, /No pass starts by itself/);
   assert.match(readme, /"4D" button/);
   assert.match(readme, /While the model is paused, a pass runs on/);
 });
