@@ -32,7 +32,9 @@ const HeroGeology = (() => {
     // Broad folds, shorter anticlines and micro-topography of the storage aquifer roof.
     const amp1 = parseFloat((12 + random() * 20).toFixed(1));
     const lambda1 = parseFloat((120 + random() * 150).toFixed(1));
-    const phase1 = parseFloat(((random() - 0.5) * 180).toFixed(1));
+    // The crest of the first fold lies a little to the left of fault F1. So the rock left of F1 is a trap, and it holds the methane cap.
+    const crest = faults[0].xPercent * 10 + faults[0].dipSlope * baseDepth - 32;
+    const phase1 = parseFloat((lambda1 / 2 - crest + (random() - 0.5) * 24).toFixed(1));
     const amp2 = parseFloat((5 + random() * 7).toFixed(1));
     const lambda2 = parseFloat((65 + random() * 55).toFixed(1));
     const amp3 = parseFloat((2 + random() * 3).toFixed(1));
@@ -49,7 +51,9 @@ const HeroGeology = (() => {
     const Q = parseFloat((3.40 + random() * 0.60).toFixed(2));
     const wellXPct = 68 + Math.floor(random() * 5);
     const wellX = wellXPct * 10;
-    return {
+    // The methane stays trapped until the injection has raised the pressure at F1 for gasYear years.
+    const gasYear = 4 + random() * 2;
+    const g = {
       faults, dipSlope, baseDepth, amp1, lambda1, phase1, amp2, lambda2, amp3, lambda3, faultThrow,
       reservoirThickness, shallowThickness, capLayerDepths, aquiferLayerOffsets,
       thicknessWavelength: 650 + random() * 350,
@@ -58,6 +62,18 @@ const HeroGeology = (() => {
       aquiferThicknessPhase: random() * 2 * Math.PI,
       K, R, Q, wellXPct, wellX, wellCellIdx: Math.round(wellX / 5),
     };
+    // The column at the fault stays in the throw, so F1 seals the cap against the caprock of the next block.
+    // A trap with a high crest gets a shorter column, so the cap is at most about 40 units thick.
+    const end = getStratumFaultIntersection(faults[0], 1, 0, g);
+    let top = end.y;
+    for (let x = 0; x < end.x; x += 5) top = Math.min(top, stratumBaseProfile(x, 1, 0, g));
+    g.gasColumn = Math.min(0.8 * faultThrow, Math.max(10, 40 - (end.y - top)));
+    // The seal limit follows the column that the solver holds at the fault, so the cap does not leak before the injection.
+    const { gas, faultCells, leak } = section(g), gasMargin = overpressure(leak[0].distance, gasYear);
+    faults[0].entryPressure = parseFloat((gas[Math.max(0, faultCells[0][0] - 1)] * GAS_BAR_PER_HEAD + gasMargin).toFixed(2));
+    // A wide damage zone: the methane goes up in the injection years, while the pressure is high.
+    faults[0].permeabilityRatio = Math.max(2.5, faults[0].permeabilityRatio);
+    return g;
   };
 
   const layerFraction = (t, x, phase, wavelength) =>
@@ -129,6 +145,11 @@ const HeroGeology = (() => {
   const HERO_PSI_SMOOTH = 0.01 / BAR_PER_HEAD;                  // onset smoothed over 1 kPa (xi = 1e-3 /Pa)
   const HERO_FAULT_WIDTH = 5;                                    // damage-zone width in m, as in the paper
 
+  // The third phase: methane (150 kg/m3 at this depth) on top of the CO2 and the brine, with sharp and flat contacts.
+  const GAS_BAR_PER_HEAD = (1050 - 150) * 9.81 * HERO_HEAD / 1e5; // brine and methane: 3.97 bar
+  const GAS_CO2_SHARE = (1050 - 650) / (1050 - 150);           // the part of the drive that comes from the CO2-brine contact
+  const GAS_MOBILITY = (1050 - 150) / (1050 - 650) * 6 / 2;    // against CO2: more buoyant and thinner (0.02 against 0.06 mPa s)
+
   // Flux up a fault in solver units, with psi and the caprock thickness as heights:
   // Q = A k / mu (psi + drho g Lc) / Lc, smoothed at onset by (1 - exp(-xi psi)).
   const faultFlux = (conductance, psi, caprock) =>
@@ -178,6 +199,15 @@ const HeroGeology = (() => {
     S[right] = total - S[left];
   };
 
+  // The methane cap at the start: all the rock left of F1 that is above one flat contact and joined to the fault.
+  const gasCap = (g, layer, k) => {
+    const cap = new Float64Array(HERO_NODES);
+    if (!(g.gasColumn > 0)) return cap;
+    const level = layer.roofL[k] + g.gasColumn;
+    for (let i = k - 1; i >= 0 && layer.roofR[i] < level; i--) cap[i] = Math.min(layer.cap[i], (level - layer.roofR[i]) / HERO_UNIT);
+    return cap;
+  };
+
   // Static geometry, evaluated once per section: roof and floor of both aquifers at every node.
   // L belongs to the cell left of the node, R to the cell on its right; they differ at faults.
   const section = g => {
@@ -211,9 +241,11 @@ const HeroGeology = (() => {
           caprock: Math.max(0.5, (base.y - top.y) / HERO_UNIT),
           distance: Math.abs(base.x - g.wellX) * metresPerX,
           entryHead: f.entryPressure / BAR_PER_HEAD,
+          gasEntryHead: f.entryPressure / GAS_BAR_PER_HEAD,
           conductance: g.K * f.permeabilityRatio * HERO_FAULT_WIDTH * HERO_DX * metresPerX / HERO_HEAD ** 2,
         };
       }),
+      gas: gasCap(g, layers[0], clampCell(Math.round(getFaultIntersection(g.faults[0], 1, g).x / HERO_DX))),
       wellCell: g.wellCellIdx,
       wellBottom: stratumY(g.wellX, g.faults, null, 1, g.reservoirThickness, g) - 20,
     };
@@ -224,22 +256,25 @@ const HeroGeology = (() => {
   const simulate = (g, { years = 2000, injectionYears = 30, injectedVolume = 260 } = {}) => {
     const n = HERO_NODES, R = g.R, K = g.K, nF = g.faults.length;
     const sec = section(g);
-    const L = sec.layers.map(l => ({ ...l, S: new Float64Array(n), hMax: new Float64Array(n),
+    const L = sec.layers.map(l => ({ ...l, S: new Float64Array(n), hMax: new Float64Array(n), G: new Float64Array(n), gas: false,
       roof: Float64Array.from(l.roofR, r => r / HERO_UNIT), h: new Float64Array(n), move: new Float64Array(n - 1) }));
     const out = { years, injectionYears, yearLength: HERO_YEAR, nodes: n, faults: nF, lost: 0,
       S: [0, 1].map(() => new Float32Array((years + 1) * n)),
       h: [0, 1].map(() => new Float32Array((years + 1) * n)),
       hMax: [0, 1].map(() => new Float32Array((years + 1) * n)),
       faultFlow: new Float32Array((years + 1) * nF), inventory: new Float64Array((years + 1) * 4) };
+    L[0].G.set(sec.gas);
+    L[0].gas = sec.gas.some(v => v > 0);
+    Object.assign(out, { G: [0, 1].map(() => new Float32Array((years + 1) * n)), gasFlow: new Float32Array((years + 1) * nF), methane: new Float64Array((years + 1) * 2) });
     let injected = 0;
     const settle = l => { for (let i = 0; i < n; i++) if (l.S[i] > l.hMax[i]) l.hMax[i] = l.S[i]; };
     // Place `amount` at `center`, spilling into the nearest columns with room; returns what did not fit.
-    const deposit = (l, center, amount) => {
+    const deposit = (l, center, amount, into = 'S') => {
       for (let d = 0; amount > 0 && d < n; d++) {
         for (const i of d ? [center - d, center + d] : [center]) {
           if (i < 0 || i >= n || amount <= 0) continue;
-          const a = Math.min(Math.max(0, l.cap[i] - l.S[i]), amount);
-          l.S[i] += a; amount -= a;
+          const a = Math.min(Math.max(0, l.cap[i] - l.S[i] - l.G[i]), amount);
+          l[into][i] += a; amount -= a;
         }
       }
       return Math.max(0, amount);
@@ -247,15 +282,29 @@ const HeroGeology = (() => {
     // Explicit fluxes from the start-of-step state, q = -K h_up d(roof + h)/dx. Each transfer is
     // limited by what the donor can release (mobile CO2 above its residual) and the receiver can
     // hold, so every move conserves CO2; sweeps alternate direction to stay unbiased.
-    const transport = (l, dt, reverse) => {
-      const { S, hMax, roof, cap, h, move } = l;
-      for (let i = 0; i < n; i++) h[i] = mobileThickness(S[i], hMax[i], R);
+    // Methane lies on top. Its drive has two parts: the slope of its own contact, and the slope of the CO2 contact below it.
+    const gasTransport = ({ S, G, roof, cap, h, move }, dt, reverse) => {
       for (let i = 0; i < n - 1; i++) {
-        const grad = roof[i + 1] + h[i + 1] - roof[i] - h[i];
+        if (!(G[i] > 0 || G[i + 1] > 0)) { move[i] = 0; continue; }
+        const own = roof[i + 1] + G[i + 1] - roof[i] - G[i], grad = own + GAS_CO2_SHARE * (h[i + 1] - h[i]);
+        move[i] = -K * GAS_MOBILITY * (grad > 0 ? G[i + 1] : G[i]) * grad * dt;
+      }
+      for (let j = 0; j < n - 1; j++) {
+        const i = reverse ? n - 2 - j : j, from = move[i] > 0 ? i : i + 1, to = move[i] > 0 ? i + 1 : i;
+        const a = Math.max(0, Math.min(Math.abs(move[i]), G[from], cap[to] - S[to] - G[to]));
+        G[from] -= a; G[to] += a;
+      }
+    };
+    const transport = (l, dt, reverse) => {
+      const { S, G, hMax, roof, cap, h, move } = l;
+      for (let i = 0; i < n; i++) h[i] = mobileThickness(S[i], hMax[i], R);
+      if (l.gas) gasTransport(l, dt, reverse);
+      for (let i = 0; i < n - 1; i++) {
+        const grad = roof[i + 1] + G[i + 1] + h[i + 1] - roof[i] - G[i] - h[i];
         move[i] = -K * (grad > 0 ? h[i + 1] : h[i]) * grad * dt;
       }
       const shift = (from, to, amount) => {
-        const a = Math.max(0, Math.min(amount, S[from] - R * Math.max(hMax[from], S[from]), cap[to] - S[to]));
+        const a = Math.max(0, Math.min(amount, S[from] - R * Math.max(hMax[from], S[from]), cap[to] - S[to] - G[to]));
         S[from] -= a; S[to] += a;
       };
       for (let j = 0; j < n - 1; j++) {
@@ -268,6 +317,8 @@ const HeroGeology = (() => {
     const record = y => {
       let mobile = 0, residual = 0, leaked = 0;
       L.forEach((l, j) => {
+        out.G[j].set(l.G, y * n);
+        for (let i = 0; i < n; i++) out.methane[y * 2 + j] += l.G[i];
         for (let i = 0; i < n; i++) {
           const h = mobileThickness(l.S[i], l.hMax[i], R);
           out.S[j][y * n + i] = l.S[i]; out.h[j][y * n + i] = h; out.hMax[j][y * n + i] = l.hMax[i];
@@ -279,25 +330,39 @@ const HeroGeology = (() => {
     const rate = injectedVolume / (injectionYears * HERO_YEAR);
     record(0);
     for (let y = 1; y <= years; y++) {
-      const flow = new Float64Array(nF);
+      const flow = new Float64Array(nF), gasFlow = new Float64Array(nF);
       // Overpressure at each fault, held at the year's midpoint, as a height of CO2 column.
       const over = sec.leak.map(f => overpressure(f.distance, y - 0.5, injectionYears) / BAR_PER_HEAD);
       let t = 0, sweep = 0;
       while (t < HERO_YEAR - 1e-12) {
         let peak = 0;
-        for (const l of L) for (let i = 0; i < n; i++) peak = Math.max(peak, mobileThickness(l.S[i], l.hMax[i], R));
+        for (const l of L) for (let i = 0; i < n; i++) peak = Math.max(peak, mobileThickness(l.S[i], l.hMax[i], R), l.G[i] * GAS_MOBILITY);
         // Explicit stability: K h dt stays below 0.45 (dx = 1 in solver units).
         const dt = Math.min(HERO_YEAR - t, 0.02, 0.45 / (K * peak + 1e-9));
         L.forEach(l => transport(l, dt, sweep % 2 === 1));
         sec.faultCells.forEach(cells => L.forEach((l, j) => {
           const k = cells[j];
-          if (k > 0 && k < n) balanceFaultContact(l.S, k - 1, k, l.roofL[k] / HERO_UNIT, l.roofR[k] / HERO_UNIT, l.cap[k - 1], l.cap[k], l.hMax, R);
+          if (!(k > 0 && k < n)) return;
+          const roofL = l.roofL[k] / HERO_UNIT, roofR = l.roofR[k] / HERO_UNIT, { G, S, cap } = l;
+          if (G[k - 1] + G[k] > 0) balanceFaultContact(G, k - 1, k, roofL, roofR, Math.max(0, cap[k - 1] - S[k - 1]), Math.max(0, cap[k] - S[k]));
+          balanceFaultContact(S, k - 1, k, roofL + G[k - 1], roofR + G[k], cap[k - 1] - G[k - 1], cap[k] - G[k], l.hMax, R);
         }));
         L.forEach(settle);
         // A fault leaks while buoyancy plus overpressure beats its entry pressure. One step never takes more
         // than the mobile CO2 at the fault, nor so much that the potential would drop below zero.
         sec.leak.forEach((fault, i) => {
           const [k, up] = sec.faultCells[i];
+          // Methane is the top phase, so it leaves first. The cap lies on the left of its fault.
+          const side = k > 0 && L[0].G[k - 1] > L[0].G[k] ? k - 1 : k, column = L[0].G[side];
+          if (column > 1e-6) {
+            const drive = column + over[i] * BAR_PER_HEAD / GAS_BAR_PER_HEAD - fault.gasEntryHead;
+            const out = Math.min(column, drive, faultFlux(fault.conductance * GAS_MOBILITY, drive, fault.caprock) * dt);
+            if (out > 0) {
+              const went = out - deposit(L[1], up, out, 'G');
+              L[0].G[side] -= went; gasFlow[i] += went; L[1].gas = true;
+            }
+            return;
+          }
           const h = mobileThickness(L[0].S[k], L[0].hMax[k], R);
           const psi = h + over[i] - fault.entryHead;
           const want = Math.min(Math.min(h, psi) * (1 - R), faultFlux(fault.conductance, psi, fault.caprock) * dt);
@@ -318,6 +383,7 @@ const HeroGeology = (() => {
         t += dt; sweep++;
       }
       out.faultFlow.set(Array.from(flow, v => v / HERO_YEAR), y * nF);
+      out.gasFlow.set(Array.from(gasFlow, v => v / HERO_YEAR), y * nF);
       record(y);
     }
     return out;
@@ -334,6 +400,9 @@ const HeroGeology = (() => {
       S2: run.S[1].subarray(a, b), h2: run.h[1].subarray(a, b), h2Max: run.hMax[1].subarray(a, b),
       faultFlow: run.faultFlow.subarray(y * run.faults, (y + 1) * run.faults), faultLeaked,
       inventory: { mobile, residual, leaked, injected },
+      // Methane: its thickness in the two aquifers, its flow up each fault, and the volumes in the cap and in the upper aquifer.
+      g: run.G[0].subarray(a, b), g2: run.G[1].subarray(a, b), gasFlow: run.gasFlow.subarray(y * run.faults, (y + 1) * run.faults),
+      methane: { cap: run.methane[y * 2], leaked: run.methane[y * 2 + 1] },
     };
   };
 
@@ -365,7 +434,7 @@ const HeroGeology = (() => {
   return { randomGeology, capRockBaseProfile, stratumBaseProfile, getStratumFaultIntersection,
     getFaultIntersection, stratumY, stratumBaseProfile, capRockY, layerThicknessAt, balanceFaultContact,
     mobileThickness, storedVolume, section, simulate, frameOf, leakReadout,
-    faultFlux, overpressure, percent, BAR_PER_HEAD,
+    faultFlux, overpressure, percent, BAR_PER_HEAD, GAS_BAR_PER_HEAD,
     HERO_DEPTH, depthToY, depthTicks, exaggeration, yearsPerSecond };
 })();
 

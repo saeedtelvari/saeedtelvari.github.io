@@ -1153,7 +1153,7 @@ body:has(#app-loader) .hero-rain-drop { animation-play-state: paused; }
 .hero-leak-flow { position: absolute; z-index: 2; pointer-events: none; }
 /* The live water: the moving sea surface, marine snow and fish. It lies under the near legs of the jacket. */
 .hero-water__live { position: absolute; left: 0; width: 100%; top: calc(var(--hero-waterline, var(--hero-surface)) - 48px); height: calc(var(--hero-water, 72px) + 48px); z-index: 2; pointer-events: none; }
-.hero-svg--plume { z-index: 2; filter: drop-shadow(0 0 7px color-mix(in srgb, var(--sim-glow-free) 45%, transparent)); }
+.hero-svg--plume { z-index: 2; opacity: .9; filter: drop-shadow(0 0 7px color-mix(in srgb, var(--sim-glow-free) 45%, transparent)); }
 .hero-svg--overlay { z-index: 3; }
 
 .hero-rock--over { fill: var(--hero-over); }
@@ -1162,6 +1162,10 @@ body:has(#app-loader) .hero-rain-drop { animation-play-state: paused; }
 .hero-rock--base { fill: var(--hero-base); }
 .hero-bed { stroke: #cfe0f0; stroke-opacity: .07; stroke-width: 1; }
 .hero-sand-edge { stroke: #a9d2ee; stroke-opacity: .34; stroke-width: 1; }
+/* The rock detail: photo grain in the tone of the bed, light on its top and shade on its floor. */
+.hero-bed-photo { opacity: .34; mix-blend-mode: soft-light; }
+.hero-bed-light { fill: none; stroke: #e6f0fa; stroke-opacity: .07; stroke-width: 7; }
+.hero-bed-shade { fill: none; stroke: #050a14; stroke-opacity: .1; stroke-width: 9; }
 .hero-fill--residual { fill: var(--sim-glow-residual); fill-opacity: 0.85; }
 .hero-fill--residual-soft { fill: var(--sim-c-residual); fill-opacity: 0.35; }
 .hero-fill--leaked { fill: var(--sim-glow-leaked); fill-opacity: 0.85; }
@@ -1173,6 +1177,10 @@ body:has(#app-loader) .hero-rain-drop { animation-play-state: paused; }
 
 .hero-contact { stroke: var(--sim-glow-free); stroke-width: 1; stroke-opacity: 0.9; }
 .hero-fault-zone { stroke: #0a1222; stroke-opacity: 0.4; stroke-width: 4; }
+/* Methane has the pale straw tone of the gas fields in the lower rock. */
+.hero-gas { fill: #ecd9ae; fill-opacity: .8; }
+.hero-contact--gas { stroke: #fff0cc; }
+.hero-gas-label { position: absolute; transform: translate(-50%, 5px); color: #f6e7c4; font: 500 12px/1 var(--sim-font-ui); text-shadow: 0 1px 3px rgba(0, 0, 0, .9); }
 .hero-contact--leaked { stroke: var(--sim-glow-leaked); }
 .hero-leak-readout {
   position: absolute;

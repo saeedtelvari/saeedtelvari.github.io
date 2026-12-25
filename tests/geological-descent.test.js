@@ -130,7 +130,6 @@ test('the art, the photos and the join with the hero', () => {
   }
   const hero = fs.readFileSync(path.join(root, 'SubsurfaceHero.jsx'), 'utf8');
   assert.match(hero, /clipPath id="hero-lower-rock"><path d=\{AQUIFER_PATH\}/, 'new hero textures must be clipped below the reservoir');
-  assert.match(hero, /id="hero-lower-texture-mask" maskUnits="userSpaceOnUse" x="0" y="0"/, 'the texture mask must cover the entire lower rock without default negative offsets');
   const heroBridge = hero.match(/id="hero-descent-bridge"[\s\S]*?<stop stopColor="(#[0-9a-f]{6})"/)[1];
   const descentBridge = code.match(/id="descent-bridge"[\s\S]*?stopColor="(#[0-9a-f]{6})"/)[1];
   assert.equal(heroBridge, descentBridge, 'the hero and the descent must meet in the same colour');

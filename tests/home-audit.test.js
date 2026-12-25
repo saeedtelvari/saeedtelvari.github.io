@@ -79,7 +79,7 @@ test('the demos say which model they show, and the receipt does not claim a spee
   const receipt = hero.match(/const heroReceiptText = [\s\S]*?\n};/)[0];
   assert.doesNotMatch(receipt, /100×/);
   assert.match(read('hero-simulation-worker.js'), /performance\.now\(\)/);
-  assert.match(hero, /hero-simulation-worker\.js\?v=11/);
+  assert.match(hero, /hero-simulation-worker\.js\?v=12/);
   assert.match(read('site-content.js'), /It is a teaching model of a saline aquifer\. The depleted-gas model is in the 2026 paper\./);
 });
 

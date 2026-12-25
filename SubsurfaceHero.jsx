@@ -322,31 +322,92 @@ const HERO_PATHS = {
 
 // The rock is a stack of beds. Each bed is painted from its top contact down to the base of the picture, so the beds have
 // no gaps. The contacts come from the model geometry, so they follow the folds and step at the faults.
-// A list gives the position of each top contact and the tone of the bed below it.
+// A list gives the position of each top contact, the tone of the bed below it and its rock. The rock sets the pattern in the bed.
 const HERO_BEDS = {
-  seals: [[0, '#2a2a42'], [0.1, '#232338'], [0.19, '#2d2c47'], [0.3, '#25233a'], [0.52, '#34294b'], [0.61, '#2a213d'], [0.7, '#392d52'], [0.78, '#2d2442'], [0.87, '#352a4d'], [0.94, '#2b223f']],
-  overlying: [[0, '#2b6a94'], [0.34, '#215781'], [0.7, '#28628b']],
-  storage: [[0, '#2b6a94'], [0.13, '#235b84'], [0.27, '#2a658e'], [0.42, '#1f527a'], [0.57, '#265c84'], [0.72, '#1c4a6e'], [0.87, '#215378']],
-  under: [[0, '#33405a'], [38, '#2a364e'], [82, '#314059'], [132, '#26334a'], [188, '#2c3b53'], [250, '#223047']],
+  seals: [[0, '#353a52', 'gravel'], [0.08, '#2b2f49', 'shale'], [0.16, '#3d5070', 'chalk'], [0.28, '#30304d', 'shale'],
+    [0.5, '#38294c', 'shale'], [0.64, '#40315a', 'siltstone'], [0.7, '#342647', 'shale'], [0.88, '#2f2342', 'shale']],
+  overlying: [[0, '#285a80', 'sandstone'], [0.55, '#244f72', 'sandstone']],
+  storage: [[0, '#285a80', 'sandstone'], [0.27, '#244f72', 'sandstone'], [0.5, '#1f4463', 'shale'], [0.54, '#265478', 'sandstone'], [0.8, '#224a6b', 'siltstone']],
+  under: [[0, '#2d3b55', 'shale'], [30, '#384a66', 'limestone'], [76, '#2c3a53', 'shale'], [112, '#31455f', 'sandstone'], [170, '#2a374f', 'shale'], [212, '#33445e', 'limestone']],
 };
 const heroStack = (() => {
   const g = heroGeology;
-  // Contacts with a small swell, so that the beds change their thickness.
-  const swell = (f, x) => f + 0.03 * Math.sin(Math.PI * f) * Math.sin(x / 86 + f * 11);
-  const list = (beds, base, share) => beds.map(([at, fill]) => ({ fill, d: heroRibbon(heroBlocks.line(heroBlocks.contact(base(at), share(at))), HERO_BASE) }));
+  // Contacts with a swell, so that each bed changes its thickness along the section. A contact never goes above the one before it.
+  const swell = (f, x) => f + Math.sin(Math.PI * Math.min(1, f)) * (0.026 * Math.sin(x / 86 + f * 11) + 0.022 * Math.sin(x / 210 + f * 23));
+  const list = (beds, place, base, share, floor) => {
+    const tops = beds.map(([at], i) => heroBlocks.contact(x => base(Math.max(...beds.slice(0, i + 1).map(([f]) => place(f, x))))(x), share(at)));
+    // The throw differs between two contacts, so a thin bed can pinch out beside a fault. It never turns over.
+    for (let i = 1; i < tops.length; i++) tops[i].forEach((table, b) => table.forEach((y, k) => { table[k] = Math.max(y, tops[i - 1][b][k]); }));
+    return beds.map(([, fill, rock], i) => ({
+      fill, rock, top: tops[i], floor: tops[i + 1] || floor,
+      d: heroRibbon(heroBlocks.line(tops[i]), HERO_BASE),
+      clip: heroRibbon(heroBlocks.line(tops[i]), heroBlocks.line(tops[i + 1] || floor)),
+    }));
+  };
   // A contact inside an aquifer moves with the aquifer.
   const inside = (depth, thickness) => f => x => {
     const roof = heroBase(depth)(x);
-    return roof + swell(f, x) * (heroBase(depth, thickness)(x) - roof);
+    return roof + f * (heroBase(depth, thickness)(x) - roof);
   };
+  const flat = [0, 1, 2].map(() => new Float64Array(201).fill(590));
   return {
     // The throw starts at the seabed and grows with depth. It dies out in the underburden.
-    seals: list(HERO_BEDS.seals, f => x => heroBase(swell(f, x))(x), f => f),
-    overlying: list(HERO_BEDS.overlying, inside(0.4, g.shallowThickness), () => 0.4),
-    storage: list(HERO_BEDS.storage, inside(1, g.reservoirThickness), () => 1),
-    under: list(HERO_BEDS.under, y => x => heroBase(1, g.reservoirThickness + y * (1 + 0.12 * Math.sin(x / 120 + y)))(x), y => 1 - y / 320),
+    seals: list(HERO_BEDS.seals, swell, heroBase, f => f, heroStorageEdges.roof),
+    overlying: list(HERO_BEDS.overlying, swell, inside(0.4, g.shallowThickness), () => 0.4, heroOverlyingEdges.floor),
+    storage: list(HERO_BEDS.storage, swell, inside(1, g.reservoirThickness), () => 1, heroStorageEdges.floor),
+    under: list(HERO_BEDS.under, (y, x) => y * (1 + 0.16 * Math.sin(x / 120 + y)) + (y ? 7 * Math.sin(x / 74 + y / 9) : 0), y => heroBase(1, g.reservoirThickness + y), y => 1 - y / 320, flat),
   };
 })();
+
+// The pattern inside one bed shows how the rock formed. wide and tall are the size of the section in px, so that each mark
+// keeps its shape at each window size. The result is a list of paths in section units.
+const heroRandom = seed => { const n = Math.sin(seed * 127.1 + 311.7) * 43758.5453; return n - Math.floor(n); };
+const heroBedMarks = ({ rock, top, floor }, seed, wide, tall) => {
+  const ux = 1000 / wide, uy = 580 / tall, random = n => heroRandom(seed * 37 + n), f = heroFixed, small = wide < 700 ? 0.8 : 1;
+  const mix = share => top.map((table, b) => table.map((y, k) => y + (floor[b][k] - y) * share));
+  const line = tables => tables.map((table, b) => { const points = heroBlocks.inside(table, b); return points.length ? `M${heroTrace(points)}` : ''; }).join('');
+  // The depth at x of a place between the top and the floor. Beside a fault more than one block can hold x; the first one counts.
+  const depth = (share, x) => {
+    const k = Math.max(0, Math.min(199.999, x / 5)), i = Math.floor(k), at = table => table[i] + (table[i + 1] - table[i]) * (k - i);
+    for (let b = 0; b < 3; b++) {
+      const y = at(top[b]) + (at(floor[b]) - at(top[b])) * share, { lines } = heroBlocks;
+      if ((b === 0 || x >= lines[b - 1].x + lines[b - 1].s * y) && (b === 2 || x <= lines[b].x + lines[b].s * y)) return y;
+    }
+    return NaN;
+  };
+  let sum = 0;
+  for (let k = 5; k < 200; k += 10) sum += floor[k < 70 ? 0 : 2][k] - top[k < 70 ? 0 : 2][k];
+  const thick = sum / 20 / uy; // the mean thickness in px
+  const across = (gap, make) => Array.from({ length: Math.ceil(wide / gap) + 1 }, (_, n) => make((n + random(n) * 0.5) * gap, n)).join('');
+  const oval = (x, y, a, b) => (Number.isFinite(y) ? `M${f((x - a) * ux)} ${f(y)}a${f(a * ux)} ${f(b * uy)} 0 1 0 ${f(2 * a * ux)} 0a${f(a * ux)} ${f(b * uy)} 0 1 0 ${f(-2 * a * ux)} 0Z` : '');
+  if (rock === 'shale') { // thin mud layers that come and go
+    const count = Math.max(1, Math.min(7, Math.round(thick / 5)));
+    return [{ d: Array.from({ length: count }, (_, n) => line(mix((n + 0.35 + random(n) * 0.5) / (count + 0.2)))).join(''), stroke: '#cfe0f0', opacity: 0.1, width: 0.8, dash: `${70 + random(1) * 120} ${10 + random(2) * 26} ${30 + random(3) * 40} ${8 + random(4) * 18}` }];
+  }
+  if (rock === 'sandstone') { // cross-beds: the slopes of old sand bars
+    const sets = Math.max(1, Math.min(4, Math.round(thick / 20)));
+    const slopes = Array.from({ length: sets }, (_, n) => across(8.5, (x, k) => {
+      const lean = heroRandom(seed + n * 5) > 0.35 ? 1 : -1, run = Math.min(34, thick / sets * 1.7) * lean, high = depth(n / sets, x * ux), low = depth((n + 1) / sets, (x + run) * ux);
+      return Number.isFinite(high + low) && Math.abs(low - high) < thick / sets * uy * 2.4 && random(k * 3 + n) > 0.16 ? `M${f(x * ux)} ${f(high)}Q${f((x + run * 0.3) * ux)} ${f(high + (low - high) * 0.78)} ${f((x + run) * ux)} ${f(low)}` : '';
+    })).join('');
+    return [{ d: slopes, stroke: '#081425', opacity: 0.17, width: 0.8 },
+      ...(sets > 1 ? [{ d: Array.from({ length: sets - 1 }, (_, n) => line(mix((n + 1) / sets))).join(''), stroke: '#dcebf7', opacity: 0.13, width: 0.9 }] : [])];
+  }
+  if (rock === 'chalk' || rock === 'limestone') { // blocks with joints, and flint in the chalk
+    const rows = Math.max(2, Math.min(4, Math.round(thick / 9)));
+    return [{ d: Array.from({ length: rows - 1 }, (_, n) => line(mix((n + 1) / rows))).join('')
+      + Array.from({ length: rows }, (_, row) => across(27, (x, k) => {
+        const at = x + (row % 2) * 13, high = depth(row / rows, at * ux), low = depth((row + 1) / rows, at * ux);
+        return Number.isFinite(high + low) && random(k * 7 + row) > 0.25 ? `M${f(at * ux)} ${f(high)}L${f((at + (random(k + row) - 0.5) * 3) * ux)} ${f(low)}` : '';
+      })).join(''), stroke: '#081425', opacity: 0.17, width: 0.8 },
+    ...(rock === 'chalk' ? [{ d: across(23, (x, k) => (random(k + 50) < 0.45 ? '' : oval(x, depth(0.5, x * ux), (2 + random(k + 9) * 3) * small, 1.3 * small))), fill: '#0b1626', opacity: 0.4 }] : [])];
+  }
+  if (rock === 'siltstone') { // small sand lenses
+    return [{ d: [0.32, 0.7].map((share, row) => across(34, (x, k) => (random(k * 3 + row) < 0.3 ? '' : oval(x + row * 15, depth(share, (x + row * 15) * ux), 5 + random(k + row * 9) * 8, 1.1)))).join(''), fill: '#dbe8f4', opacity: 0.15 }];
+  }
+  // Gravel from the ice age, just below the seabed.
+  return [{ d: [0.3, 0.72].map((share, row) => across(9, (x, k) => oval(x + row * 4, depth(share, (x + row * 4) * ux), (1.2 + random(k + row * 31) * 2.2) * small, (0.9 + random(k + 5) * 1.1) * small))).join(''), fill: '#dbe8f4', opacity: 0.14 }];
+};
 
 // Fault traces and the segment each one leaks through: storage roof up to the overlying aquifer's base,
 // then the buoyant rise through the overlying aquifer to its roof, where leaked CO2 pools.
@@ -374,10 +435,19 @@ const HERO_LABELS = [['wide', 980], ['narrow', 960]].flatMap(([set, x]) => {
   ].filter(([, , shown]) => shown).map(([text, y]) => ({ set, text, y }));
 });
 
+// The name of the methane cap sits below its flat contact, in the widest part of the cap.
+const HERO_GAS_LABEL = (() => {
+  const { gas } = heroSection, k = heroSection.faultCells[0][0];
+  let first = k;
+  while (first > 0 && gas[first - 1] > 0) first--;
+  return { x: Math.max(95, (Math.max(first, k - 30) + k) / 2 * 5), y: heroStorage.roofL[k] + heroGeology.gasColumn };
+})();
+
 const heroDepthTop = y => `calc(var(--hero-surface) + var(--hero-depth) * ${heroFixed(y) / 580})`;
 
 // Mobile plume (roof to roof + h) and swept residual zone (to roof + hMax) of one aquifer.
-const heroPlumePaths = ({ layer, roof, floor }, h, hMax) => {
+// above is the thickness of a lighter phase that lies on top.
+const heroPlumePaths = ({ layer, roof, floor }, h, hMax, above = null) => {
   let a = -1, b = -1;
   for (let k = 0; k <= 200; k++) if (hMax[k] > 0.001 || h[k] > 0.001) { if (a < 0) a = k; b = k; }
   if (a < 0) return null;
@@ -392,8 +462,9 @@ const heroPlumePaths = ({ layer, roof, floor }, h, hMax) => {
     if (last < a || first > b) return;
     // The whole block to the fault, when the CO2 reaches its last node.
     const from = first >= a && block ? 0 : a * 5, to = last <= b && block < 2 ? 1000 : b * 5;
-    const depth = values => table.map((y, k) => Math.min(floor[block][k], y + values[Math.max(first, Math.min(last, k))] * HERO_UNIT));
-    const top = heroBlocks.inside(table, block, from, to), rest = heroBlocks.inside(depth(h), block, from, to);
+    const own = k => Math.max(first, Math.min(last, k)), over = k => (above ? above[own(k)] : 0);
+    const depth = values => table.map((y, k) => Math.min(floor[block][k], y + (over(k) + values[own(k)]) * HERO_UNIT));
+    const top = heroBlocks.inside(above ? table.map((y, k) => y + over(k) * HERO_UNIT) : table, block, from, to), rest = heroBlocks.inside(depth(h), block, from, to);
     mobile += heroRibbon(top, rest);
     residual += heroRibbon(rest, heroBlocks.inside(depth(hMax), block, from, to));
     const wet = rest.filter(([x]) => h[Math.max(first, Math.min(last, Math.round(x / 5)))] > 0.002);
@@ -410,7 +481,9 @@ const heroFrameAt = (run, year) => {
   const inventory = {};
   for (const key of ['mobile', 'residual', 'leaked', 'injected']) inventory[key] = a.inventory[key] + (b.inventory[key] - a.inventory[key]) * t;
   return { h: mix(a.h, b.h), hMax: mix(a.hMax, b.hMax), h2: mix(a.h2, b.h2), h2Max: mix(a.h2Max, b.h2Max),
-    faultFlow: b.faultFlow, faultLeaked: mix(a.faultLeaked, b.faultLeaked), inventory };
+    faultFlow: b.faultFlow, faultLeaked: mix(a.faultLeaked, b.faultLeaked), inventory,
+    g: mix(a.g, b.g), g2: mix(a.g2, b.g2), gasFlow: b.gasFlow,
+    methane: { cap: a.methane.cap + (b.methane.cap - a.methane.cap) * t, leaked: a.methane.leaked + (b.methane.leaked - a.methane.leaked) * t } };
 };
 
 const SubsurfaceHero = ({ onNavigate }) => {
@@ -468,7 +541,7 @@ const SubsurfaceHero = ({ onNavigate }) => {
       const timer = setTimeout(() => setRun(heroSimulateTimed(options)), 0);
       return () => clearTimeout(timer);
     }
-    const worker = new Worker('./hero-simulation-worker.js?v=11');
+    const worker = new Worker('./hero-simulation-worker.js?v=12');
     worker.onmessage = event => setRun(event.data);
     worker.onerror = () => setRun(heroSimulateTimed(options));
     worker.postMessage({ geology: heroGeology, options });
@@ -559,6 +632,9 @@ const SubsurfaceHero = ({ onNavigate }) => {
   // The strongest leak of this run sets the scale of the droplet flow and of the band under the scrubber.
   const leakScale = useMemo(() => ({ peak: run ? run.faultFlow.reduce((max, v) => Math.max(max, v), 0) : 0 }), [run]);
   const firstLeakYears = useMemo(() => (run ? heroLeakFirstYears(run.faultFlow, run.faults, run.years) : []), [run]);
+  // The methane that leaves its cap uses the same droplets, with its own flow, columns and tone.
+  const gasScale = useMemo(() => (run ? { peak: run.gasFlow.reduce((max, v) => Math.max(max, v), 0), first: heroLeakFirstYears(run.gasFlow, run.faults, run.years) } : { peak: 0, first: [] }), [run]);
+  const gasFrame = useMemo(() => (frame ? { faultFlow: frame.gasFlow, h: frame.g, h2: frame.g2 } : null), [frame]);
   // Full scale of the push bar for each fault: its largest buoyancy plus overpressure while it leaks, rounded up to a whole bar.
   // A fault that never leaks uses all years, and its seal limit, so that the whole bar stays in view.
   const pushScale = useMemo(() => (run ? HERO_FAULTS.map((fault, i) => {
@@ -626,6 +702,8 @@ const SubsurfaceHero = ({ onNavigate }) => {
       <HeroPlume frame={frame} />
       {leakScale.peak > 0 && <HeroLeakFlow sectionRef={sectionRef} frame={frame} yearRef={yearRef} run={run} speed={speed} playing={playing} visible={visible} hidden={hidden}
         injectionYears={injectionYears} peak={leakScale.peak} firstYears={firstLeakYears} surveyRef={surveyRef} />}
+      {gasScale.peak > 0 && <HeroLeakFlow gas sectionRef={sectionRef} frame={gasFrame} yearRef={yearRef} run={run} speed={speed} playing={playing} visible={visible} hidden={hidden}
+        injectionYears={injectionYears} peak={gasScale.peak} firstYears={gasScale.first} surveyRef={surveyRef} />}
       <HeroWaterLive weather={scene} wellXPct={heroGeology.wellXPct} visible={visible} hidden={hidden} />
       <HeroOverlay />
       <HeroWell flow={flow} dim={shut.dim} fill={heroLineFill(fill, 'well')} />
@@ -655,6 +733,17 @@ const HeroSection = React.memo(({ sectionRef }) => {
     const id = idle ? idle(show, { timeout: 1200 }) : window.setTimeout(show, 200);
     return () => (idle ? window.cancelIdleCallback(id) : window.clearTimeout(id));
   }, []);
+  // The marks in the rock are drawn for the size of the section in px, in steps of 40 px.
+  const [size, setSize] = useState([1440, 300]);
+  useEffect(() => {
+    const element = sectionRef.current;
+    const sizes = new ResizeObserver(() => {
+      const next = [element.clientWidth, element.clientHeight].map(value => Math.max(200, Math.round(value / 40) * 40));
+      setSize(previous => (next.every((value, i) => value === previous[i]) ? previous : next));
+    });
+    sizes.observe(element);
+    return () => sizes.disconnect();
+  }, []);
   return (
     <svg ref={sectionRef} className="hero-svg hero-svg--rock" viewBox="0 0 1000 580" preserveAspectRatio="none" aria-hidden="true">
       <defs>
@@ -665,12 +754,6 @@ const HeroSection = React.memo(({ sectionRef }) => {
           <stop stopColor="#060b16" stopOpacity="0" /><stop offset="1" stopColor="#060b16" stopOpacity=".3" />
         </linearGradient>
         <clipPath id="hero-lower-rock"><path d={AQUIFER_PATH}/></clipPath>
-        <linearGradient id="hero-lower-texture" x1="0" y1="280" x2="0" y2="580" gradientUnits="userSpaceOnUse">
-          <stop stopColor="white" stopOpacity="0"/><stop offset="1" stopColor="white" stopOpacity=".65"/>
-        </linearGradient>
-        <mask id="hero-lower-texture-mask" maskUnits="userSpaceOnUse" x="0" y="0" width="1000" height="580">
-          <rect width="1000" height="580" fill="url(#hero-lower-texture)"/>
-        </mask>
         <linearGradient id="hero-descent-bridge" x1="0" y1="515" x2="0" y2="580" gradientUnits="userSpaceOnUse">
           <stop stopColor="#1c2a40" stopOpacity="0"/><stop offset="1" stopColor="#1c2a40"/>
         </linearGradient>
@@ -679,21 +762,17 @@ const HeroSection = React.memo(({ sectionRef }) => {
       <path d={HERO_PATHS.caprock} className="hero-rock--cap" />
       <HeroBeds beds={heroStack.seals} />
       <path d={AQUIFER_PATH} className="hero-rock--base" />
-      <g clipPath="url(#hero-lower-rock)">
-        <HeroBeds beds={heroStack.under} />
-        {/* In the same group as the beds, so the photo blends with their colour. */}
-        <rect width="1000" height="580" fill="url(#descent-rock-shale)" mask="url(#hero-lower-texture-mask)" style={{ mixBlendMode: 'soft-light' }}/>
-      </g>
+      <g clipPath="url(#hero-lower-rock)"><HeroBeds beds={heroStack.under} /></g>
       {[HERO_PATHS.overlying, HERO_PATHS.storage].map((d, i) => (
         <g key={i} clipPath={`url(#hero-in-sand-${i})`}>
           <path d={d} className="hero-rock--sand" />
           <HeroBeds beds={i ? heroStack.storage : heroStack.overlying} />
         </g>
       ))}
+      {detail && <HeroRockDetail wide={size[0]} tall={size[1]} />}
       <rect width="1000" height="580" fill="url(#hero-depth-shade)" />
       {/* A light line on the outline of each aquifer. It shows where the seal starts. */}
       {[HERO_PATHS.overlying, HERO_PATHS.storage].map((d, i) => <path key={i} d={d} className="hero-sand-edge" fill="none" vectorEffect="non-scaling-stroke" />)}
-      {detail && <GeologyTexture geology={heroGeology} />}
       {/* Over the grain and the bedding, so the picture ends in one plain colour. The descent starts with the same colour. */}
       <g clipPath="url(#hero-lower-rock)">
         <rect width="1000" height="590" fill="url(#hero-descent-bridge)"/>
@@ -707,41 +786,62 @@ const HeroSection = React.memo(({ sectionRef }) => {
 
 const HeroBeds = ({ beds }) => beds.map(({ d, fill }, i) => <path key={i} d={d} fill={fill} className="hero-bed" vectorEffect="non-scaling-stroke" />);
 
-// Static rock detail is built once per geology, independent of simulation frames.
-const GeologyTexture = ({ geology: g }) => useMemo(() => {
-  const reservoirPaths = [HERO_PATHS.overlying, HERO_PATHS.storage];
-  // One line for each block, so no line runs along a fault.
-  const trace = (base, share) => heroBlocks.contact(base, share).map((table, block) => `M${heroTrace(heroBlocks.inside(table, block))}`).join('');
-  const sealLines = Array.from({ length: 23 }, (_, i) => trace(heroBase((i + 1) / 24), (i + 1) / 24));
-  const lowerLines = Array.from({ length: 25 }, (_, i) => trace(heroBase(1, g.reservoirThickness + (i + 1) * 320 / 26), 1 - (i + 1) / 26));
+// The rock detail: the grain of real rock, light on the top of each bed, shade on its floor and the pattern of the rock.
+// It is built once for each size of the section, independent of simulation frames.
+const HeroRockDetail = React.memo(({ wide, tall }) => {
+  const ux = 1000 / wide, uy = 580 / tall;
+  const photo = { sandstone: 'sandstone', chalk: 'limestone', limestone: 'limestone', shale: 'shale', siltstone: 'siltstone', gravel: 'siltstone' };
+  const zones = [heroStack.seals, heroStack.under, heroStack.overlying, heroStack.storage];
+  // Only the part of the seals above and below the overlying aquifer shows, and the underburden starts at the storage floor.
+  const beds = zones.flatMap((list, zone) => list.map((bed, i) => ({ ...bed, zone, key: `${zone}-${i}`, seed: zone * 20 + i })));
+  const line = tables => heroBlocks.line(tables);
+  const cracks = heroBlocks.lines.flatMap((fault, n) => Array.from({ length: Math.round(tall / 7) }, (_, k) => {
+    const random = i => heroRandom(k * 7 + n * 131 + i), y = (k + random(0)) * 7 * uy, off = (random(1) - 0.5) ** 3 * 150, reach = (5 + random(2) * 11);
+    const x = fault.x + fault.s * y + off * ux, lean = (fault.s / ux * uy + (random(3) - 0.5) * 0.7) * reach;
+    return y < 20 || y > 520 ? '' : `M${heroFixed(x)} ${heroFixed(y)}l${heroFixed(lean * ux)} ${heroFixed(reach * uy)}`;
+  })).join('');
   return <g data-layer="geology-texture">
     <defs>
-      <mask id="rock-seals" maskUnits="userSpaceOnUse" x="0" y="0" width="1000" height="580">
-        <rect width="1000" height="580" fill="white"/>
-        {reservoirPaths.map((d, i) => <path key={i} d={d} fill="black"/>) }
+      <filter id="hero-grey" colorInterpolationFilters="sRGB"><feColorMatrix type="saturate" values="0" /></filter>
+      {/* The photo and its three mirror images make a tile with no seam. */}
+      {[...new Set(Object.values(photo))].map(name => (
+        <pattern key={name} id={`hero-photo-${name}`} width="840" height="840" patternUnits="userSpaceOnUse" patternTransform={`scale(${ux} ${uy})`}>
+          {[[1, 1], [-1, 1], [1, -1], [-1, -1]].map(([a, b]) => <image key={`${a}${b}`} filter="url(#hero-grey)" href={`./assets/geology-${name}.webp?v=3`} width="421" height="421" preserveAspectRatio="none" transform={`translate(${a < 0 ? 840 : 0} ${b < 0 ? 840 : 0}) scale(${a} ${b})`} />)}
+        </pattern>
+      ))}
+      {beds.map(bed => <clipPath key={bed.key} id={`hero-bed-${bed.key}`}><path d={bed.clip} /></clipPath>)}
+      <mask id="hero-seal-window" maskUnits="userSpaceOnUse" x="0" y="0" width="1000" height="590">
+        <rect width="1000" height="590" fill="white" /><path d={HERO_PATHS.overlying} fill="black" />
       </mask>
-      <pattern id="rock-grain" width="137" height="89" patternUnits="userSpaceOnUse">
-        {Array.from({ length: 90 }, (_, i) => <ellipse key={i}
-          cx={(i * 47.13 + 7) % 137} cy={(i * i * 13.71 + 11) % 89}
-          rx={0.35 + (i % 4) * 0.13} ry={0.25 + (i % 3) * 0.12}
-          fill={i % 3 ? '#b8c7d6' : '#05080f'} opacity={i % 3 ? 0.13 : 0.3}/>) }
-      </pattern>
     </defs>
-    <rect width="1000" height="580" fill="url(#rock-grain)" opacity="0.5"/>
-    <g mask="url(#rock-seals)" fill="none" stroke="#c5b8b1" strokeWidth="0.65">
-      {[...sealLines, ...lowerLines].map((d, i) => <path key={i} d={d}
-        opacity={i % 4 === 0 ? 0.08 : 0.04}/>) }
-    </g>
+    {zones.map((_, zone) => (
+      <g key={zone} mask={zone === 0 ? 'url(#hero-seal-window)' : undefined}>
+        {beds.filter(bed => bed.zone === zone).map(bed => (
+          <g key={bed.key} clipPath={`url(#hero-bed-${bed.key})`} data-rock={bed.rock}>
+            {/* The tone is in the same group as the photo, so the photo blends with it. */}
+            <path d={bed.d} fill={bed.fill} />
+            <path d={bed.clip} fill={`url(#hero-photo-${photo[bed.rock]})`} className="hero-bed-photo" />
+            {heroBedMarks(bed, bed.seed, wide, tall).map((mark, i) => <path key={i} d={mark.d} fill={mark.fill || 'none'} fillOpacity={mark.fill ? mark.opacity : undefined}
+              stroke={mark.stroke} strokeOpacity={mark.stroke ? mark.opacity : undefined} strokeWidth={mark.width} strokeDasharray={mark.dash} vectorEffect="non-scaling-stroke" />)}
+            <path d={`M${heroTrace(line(bed.floor))}`} className="hero-bed-shade" vectorEffect="non-scaling-stroke" />
+            <path d={`M${heroTrace(line(bed.top))}`} className="hero-bed-light" vectorEffect="non-scaling-stroke" />
+          </g>
+        ))}
+      </g>
+    ))}
+    {/* Small cracks in the damage zone beside each fault. */}
+    <path d={cracks} fill="none" stroke="#0a1222" strokeOpacity=".28" strokeWidth=".9" vectorEffect="non-scaling-stroke" />
   </g>;
-}, [g]);
+});
 
 /* =====================================================
    Plume — CO2 in the simulator's class colours, redrawn per frame
    ===================================================== */
 const HeroPlume = ({ frame }) => {
   if (!frame) return null;
-  const storage = heroPlumePaths(heroStorageEdges, frame.h, frame.hMax);
-  const overlying = heroPlumePaths(heroOverlyingEdges, frame.h2, frame.h2Max);
+  const storage = heroPlumePaths(heroStorageEdges, frame.h, frame.hMax, frame.g);
+  const overlying = heroPlumePaths(heroOverlyingEdges, frame.h2, frame.h2Max, frame.g2);
+  const gas = heroPlumePaths(heroStorageEdges, frame.g, frame.g), gasUp = heroPlumePaths(heroOverlyingEdges, frame.g2, frame.g2);
   return (
     <svg className="hero-svg hero-svg--plume" viewBox="0 0 1000 580" preserveAspectRatio="none" aria-hidden="true">
       <defs>
@@ -759,7 +859,17 @@ const HeroPlume = ({ frame }) => {
         <linearGradient id="hero-leaked" x1="0" x2="0" y1="0" y2="1">
           <stop className="hero-stop--leaked-glow" /><stop offset="1" className="hero-stop--leaked" />
         </linearGradient>
+        {/* Methane: the pale straw tone and the small bubbles of the gas fields in the rock below. */}
+        <pattern id="hero-gas" width="30" height="22" patternUnits="userSpaceOnUse" patternTransform={`scale(${heroFixed(0.7e4 / window.innerWidth * 10) / 100} ${heroFixed(1.24e4 / window.innerHeight * 10) / 100})`}>
+          <path d="M3.8 6a2.200 2.200 0 1 0 4.400 0a2.200 2.200 0 1 0-4.400 0M16.600 4a1.400 1.400 0 1 0 2.800 0a1.400 1.400 0 1 0-2.800 0M22.600 13a2.400 2.400 0 1 0 4.800 0a2.400 2.400 0 1 0-4.800 0M10.400 15a1.600 1.600 0 1 0 3.200 0a1.600 1.600 0 1 0-3.200 0" fill="none" stroke="#fff6df" strokeOpacity=".7" strokeWidth=".8" />
+        </pattern>
       </defs>
+      {[[gas, 'storage', 'methane-cap'], [gasUp, 'overlying', 'methane-leaked']].map(([paths, layer, name]) => paths && (
+        <g key={name} clipPath={`url(#hero-in-${layer})`} data-layer={name}>
+          <path d={paths.mobile} className="hero-gas" /><path d={paths.mobile} fill="url(#hero-gas)" />
+          <path d={paths.contact} className="hero-contact hero-contact--gas" fill="none" vectorEffect="non-scaling-stroke" />
+        </g>
+      ))}
       {storage && <g clipPath="url(#hero-in-storage)" data-layer="storage-plume">
         <path d={storage.residual} fill="url(#hero-residual)" />
         <path d={storage.mobile} fill="url(#hero-mobile)" />
@@ -783,13 +893,15 @@ const HERO_LEAK_WARM_STEP = 1 / 30;
 const HERO_LEAK_WARM_STEPS = 120; // 4 s of updates, so that a stream shows at once
 const HERO_LEAK_ONSET = 0.9;      // seconds: the band fills for 0.8 s, the ring fades for 0.9 s
 const HERO_LEAK_AMBER = '255,181,71';
+const HERO_GAS_DROPS = 26;        // the methane rises in the slow injection years, so one droplet is a smaller volume
 const heroLeakFx = v => Math.round(v * 100) / 100;
 
 // Paint one droplet: a soft round head, a faint halo and a tapered trail of the last positions.
-const heroLeakDrawDrop = (ctx, q) => {
+const HERO_LEAK_GAS = '250,234,194'; // methane
+const heroLeakDrawDrop = (ctx, q, gas = false) => {
   const l = q.l;
   if (l.a <= 0.01) return;
-  const rgb = heroLeakTail(l), h = q.h, n = h.length;
+  const rgb = gas ? HERO_LEAK_GAS : heroLeakTail(l), h = q.h, n = h.length;
   ctx.lineCap = 'round';
   for (let i = 1; i < n; i++) {
     const k = i / (n - 1);
@@ -801,7 +913,7 @@ const heroLeakDrawDrop = (ctx, q) => {
   ctx.fillStyle = `rgb(${rgb})`;
   ctx.beginPath(); ctx.arc(l.x, l.y, l.R * 2.6, 0, 6.2832); ctx.fill();
   ctx.globalAlpha = l.a;
-  ctx.fillStyle = heroLeakHead(l);
+  ctx.fillStyle = gas ? '#fff6df' : heroLeakHead(l);
   ctx.beginPath(); ctx.arc(l.x, l.y, l.R, 0, 6.2832); ctx.fill();
   ctx.globalAlpha = 1;
 };
@@ -903,7 +1015,7 @@ const heroLeakEngine = canvas => {
       const flow = frame.faultFlow[i] || 0;
       if (mode === 'jump') { f.rand = heroLeakRandom(7 + i); f.drops.length = 0; f.carry = 0; f.on = false; }
       if (flow <= 0) { f.drops.length = 0; f.carry = 0; f.on = false; return; }
-      const rate = heroLeakRate(flow, L.peak, HeroGeology.yearsPerSecond(year, L.injectionYears), L.speed);
+      const rate = heroLeakRate(flow, L.peak, HeroGeology.yearsPerSecond(year, L.injectionYears) * (L.gas ? HERO_GAS_DROPS : 1), L.speed);
       if (!f.on) {
         f.on = true;
         if (mode === 'tick' && !f.done && !L.reduced) f.onset = 0;
@@ -929,25 +1041,26 @@ const heroLeakEngine = canvas => {
     boxes.forEach(b => ctx.clearRect(b.x, b.y, b.w, b.h));
     boxes = live.map(f => f.box);
     boxes.forEach(b => ctx.clearRect(b.x, b.y, b.w, b.h));
+    const tone = L.gas ? HERO_LEAK_GAS : HERO_LEAK_AMBER;
     live.forEach(f => {
       const { from, to } = f.geo, i = faults.indexOf(f);
       const strength = Math.sqrt(Math.min(1, (frame.faultFlow[i] || 0) / L.peak));
       const e = f.done ? 1 : heroLeakEase(f.onset / 0.8);
       const x = heroLeakLerp(from[0], to[0], e), y = heroLeakLerp(from[1], to[1], e);
       ctx.lineCap = 'round';
-      ctx.strokeStyle = `rgba(${HERO_LEAK_AMBER},${heroLeakFx(0.2 + 0.25 * strength)})`;
+      ctx.strokeStyle = `rgba(${tone},${heroLeakFx(0.2 + 0.25 * strength)})`;
       ctx.lineWidth = 4.5;
       ctx.beginPath(); ctx.moveTo(from[0], from[1]); ctx.lineTo(x, y); ctx.stroke();
-      ctx.strokeStyle = `rgba(${HERO_LEAK_AMBER},0.9)`;
+      ctx.strokeStyle = `rgba(${tone},0.9)`;
       ctx.lineWidth = 1;
       ctx.beginPath(); ctx.moveTo(from[0], from[1]); ctx.lineTo(x, y); ctx.stroke();
       if (!f.done) {
         const r = heroLeakClamp(f.onset / HERO_LEAK_ONSET);
-        ctx.strokeStyle = `rgba(${HERO_LEAK_AMBER},${heroLeakFx(0.9 * (1 - r))})`;
+        ctx.strokeStyle = `rgba(${tone},${heroLeakFx(0.9 * (1 - r))})`;
         ctx.lineWidth = 1.5;
         ctx.beginPath(); ctx.arc(from[0], from[1], 3 + 15 * heroLeakEase(r), 0, 6.2832); ctx.stroke();
       }
-      f.drops.forEach(q => { if (q.l) heroLeakDrawDrop(ctx, q); });
+      f.drops.forEach(q => { if (q.l) heroLeakDrawDrop(ctx, q, L.gas); });
     });
   };
 
@@ -997,14 +1110,14 @@ const heroLeakEngine = canvas => {
 
 // One canvas over the section. The loop runs only while a fault leaks, playback runs, the hero is in view and the tab is visible.
 // It reads the frame, the year, the speed and the run through refs, so React does not render for each droplet.
-const HeroLeakFlow = ({ sectionRef, frame, yearRef, run, speed, playing, visible, hidden, injectionYears, peak, firstYears, surveyRef }) => {
+const HeroLeakFlow = ({ sectionRef, frame, yearRef, run, speed, playing, visible, hidden, injectionYears, peak, firstYears, surveyRef, gas = false }) => {
   const canvasRef = useRef(null);
   const engineRef = useRef(null);
   const reduced = useMemo(() => siteReducedMotion(), []);
   const leaking = !!frame && frame.faultFlow.some(v => v > 0);
   const running = !reduced && leaking && heroShouldTick({ playing, visible, hidden });
   const live = useRef(null);
-  live.current = { frame, yearRef, run, speed, injectionYears, peak, firstYears, reduced, surveyRef };
+  live.current = { frame, yearRef, run, speed, injectionYears, peak, firstYears, reduced, surveyRef, gas };
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -1229,7 +1342,7 @@ const HeroLabels = React.memo(() => (
   <div className="hero-annotations">
     <p className="visually-hidden">
       Cross-section, from the sea surface down: 76 m of sea, the seabed, overburden, an overlying aquifer, a caprock, the storage aquifer the well injects into,
-      and underburden, cut by two faults. The 4D button runs a seismic survey that images the CO2 at any year.
+      and underburden, cut by two faults. A methane cap lies against the left fault, and the injection pressure pushes some of the methane up to the overlying aquifer. The 4D button runs a seismic survey that images the CO2 at any year.
     </p>
     <div className="hero-axis" aria-hidden="true">
       <span className="hero-axis__rule hero-axis__rule--upper" />
@@ -1242,6 +1355,7 @@ const HeroLabels = React.memo(() => (
     {HERO_FAULTS.map((fault, i) => (
       <span key={i} className="hero-fault-label" aria-hidden="true" style={{ left: `${heroFixed(fault.top.x / 10 + 0.6)}%` }}>F{i + 1}</span>
     ))}
+    <span className="hero-gas-label" aria-hidden="true" style={{ left: `${heroFixed(HERO_GAS_LABEL.x / 10)}%`, top: heroDepthTop(HERO_GAS_LABEL.y) }}>methane</span>
     {HERO_LABELS.map(label => (
       <span key={`${label.set}-${label.text}`} className={`hero-label hero-label--${label.set}`} aria-hidden="true"
         style={{ top: heroDepthTop(label.y) }}>{label.text}</span>
@@ -1332,6 +1446,7 @@ const HeroPlayer = ({ year, playing, speed, frame, run, injectionYears, leak, sh
       {done && <div className="hero-player__end"><a className="hero-player__cta" href="./simulator.html">Run your own case in the VE simulator →</a></div>}
       <div id="hero-player-info" className="hero-player__info" hidden={!info}>
         <p>Teaching model of a saline aquifer, 10 km wide, vertical exaggeration ×{exaggeration}. The depleted-gas model is in the 2026 paper.</p>
+        <p>A methane cap fills the trap at F1 almost to its seal limit. After some years, the injection pressure passes the limit and pushes some of it up the fault.</p>
         {receipt && <p>{receipt}</p>}
         {weatherNote && <p>{weatherNote.text}{weatherNote.credit && <> Data: <a href={HERO_WEATHER_SOURCE_URL} target="_blank" rel="noopener noreferrer">Open-Meteo</a>.</>}</p>}
       </div>
