@@ -281,7 +281,7 @@ const HERO_PATHS = {
   storage: heroRibbon(heroRoof(heroStorage), heroStorage.faultTop, heroFloor(heroStorage), heroStorage.faultBottom),
   overlying: heroRibbon(heroRoof(heroOverlying), heroOverlying.faultTop, heroFloor(heroOverlying), heroOverlying.faultBottom),
   caprock: heroRibbon(heroFloor(heroOverlying), heroOverlying.faultBottom, heroRoof(heroStorage), heroStorage.faultTop),
-  underburden: heroRibbon(heroFloor(heroStorage), heroStorage.faultBottom, () => 580, HERO_NO_STEPS),
+  underburden: heroRibbon(heroFloor(heroStorage), heroStorage.faultBottom, () => 590, HERO_NO_STEPS),
 };
 
 // The rock is a stack of beds. Each bed is painted from its top contact down to the base of the picture, so the beds have
@@ -300,7 +300,7 @@ const heroStack = (() => {
   const path = elevation => {
     const side = (k, s) => elevation(k * 5, Math.max(0, Math.min(199, s === 'L' ? k - 1 : k)));
     const steps = Uint8Array.from({ length: 201 }, (_, k) => (Math.abs(side(k, 'L') - side(k, 'R')) > 0.1 ? 1 : 0));
-    return heroRibbon(side, steps, () => 580, HERO_NO_STEPS);
+    return heroRibbon(side, steps, () => 590, HERO_NO_STEPS); // below the picture, so no outline shows on its lower edge
   };
   // A contact inside an aquifer steps where the fault crosses that contact, so the step sits on the fault line.
   const inside = depth => f => {
@@ -655,8 +655,8 @@ const HeroSection = React.memo(({ sectionRef }) => {
         <mask id="hero-lower-texture-mask" maskUnits="userSpaceOnUse" x="0" y="0" width="1000" height="580">
           <rect width="1000" height="580" fill="url(#hero-lower-texture)"/>
         </mask>
-        <linearGradient id="hero-descent-bridge" x1="0" y1="490" x2="0" y2="580" gradientUnits="userSpaceOnUse">
-          <stop stopColor="#15293d" stopOpacity="0"/><stop offset="1" stopColor="#15293d"/>
+        <linearGradient id="hero-descent-bridge" x1="0" y1="515" x2="0" y2="580" gradientUnits="userSpaceOnUse">
+          <stop stopColor="#1c2a40" stopOpacity="0"/><stop offset="1" stopColor="#1c2a40"/>
         </linearGradient>
       </defs>
       <rect width="1000" height="580" className="hero-rock--over" />
@@ -677,10 +677,11 @@ const HeroSection = React.memo(({ sectionRef }) => {
       <rect width="1000" height="580" fill="url(#hero-depth-shade)" />
       {/* A light line on the outline of each aquifer. It shows where the seal starts. */}
       {[HERO_PATHS.overlying, HERO_PATHS.storage].map((d, i) => <path key={i} d={d} className="hero-sand-edge" fill="none" vectorEffect="non-scaling-stroke" />)}
-      <g clipPath="url(#hero-lower-rock)">
-        <rect width="1000" height="580" fill="url(#hero-descent-bridge)"/>
-      </g>
       {detail && <GeologyTexture faults={heroGeology.faults} geology={heroGeology} />}
+      {/* Over the grain and the bedding, so the picture ends in one plain colour. The descent starts with the same colour. */}
+      <g clipPath="url(#hero-lower-rock)">
+        <rect width="1000" height="590" fill="url(#hero-descent-bridge)"/>
+      </g>
       {/* Each fault's damage zone through the caprock: grey while it seals. */}
       {HERO_FAULTS.map((fault, i) => <line key={i} x1={fault.from.x} y1={fault.from.y} x2={fault.to.x} y2={fault.to.y}
         className="hero-fault-zone" vectorEffect="non-scaling-stroke" />)}

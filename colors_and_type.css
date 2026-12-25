@@ -343,7 +343,7 @@ code, kbd, .mono {
   z-index: -1;
 }
 
-.descent-rock { opacity: .85; mix-blend-mode: soft-light; }
+.descent-rock { opacity: .34; mix-blend-mode: soft-light; }
 
 /* The live layer over the rock. The script moves the canvas in steps of about one window. */
 .descent-live {

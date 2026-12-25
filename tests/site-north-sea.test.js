@@ -79,8 +79,12 @@ test('the rock and the sheets have one colour for each section, and the text on 
   const { zones, color } = new Function(`${block}\nreturn { zones: DESCENT_ZONES, color: descentColor };`)();
   assert.equal(zones.length, 4, 'research, projects, publications and contact');
   for (const zone of zones) assert.ok(Math.max(...zone) - Math.min(...zone) >= 40, `${zone} is not grey`);
-  const centres = [500, 1500, 2500, 3500];
-  zones.forEach((zone, i) => assert.equal(color(centres[i], centres, 'sandstone'), `rgb(${zone.map(v => Math.round(v * 1.02)).join(' ')})`));
+  const tops = [0, 1000, 2000, 3000, 4000];
+  zones.forEach((zone, i) => assert.equal(color(tops[i] + 500, tops, 'sandstone'), `rgb(${zone.map(v => Math.round(v * 1.02)).join(' ')})`));
+  // The rock starts in the slate of the hero's underburden, and each join of two sections has no jump in colour.
+  const rgb = y => color(y, tops, 'sandstone').match(/\d+/g).map(Number);
+  for (let y = 0; y < 4000; y += 20) rgb(y).forEach((v, n) => assert.ok(Math.abs(v - rgb(y + 20)[n]) <= 8, `a colour jump at ${y}`));
+  assert.ok(Math.max(...rgb(0)) <= 90, 'the first bed is as dark as the underburden');
   assert.match(source, /<image filter="url\(#descent-grey\)"/, 'the photos give the grain only');
   const sections = rules.filter(rule => /--sec:/.test(rule.body));
   assert.equal(sections.length, 4);

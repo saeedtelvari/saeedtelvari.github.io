@@ -3,18 +3,33 @@
 // ---- rock colours (pure): sea blue, green slate, plum shale and indigo, from the top to the basement
 const DESCENT_ZONES = [[34, 78, 116], [28, 92, 92], [88, 58, 104], [68, 78, 142]];
 const DESCENT_LIGHTS = [[164, 208, 236], [156, 214, 204], [214, 180, 224], [178, 190, 246]];
-const DESCENT_SHADE = { shale: .5, siltstone: .78, sandstone: 1.02, limestone: 1.24, dolomite: 1.12, basement: .56 };
-const descentMix = (table, y, centres) => {
+const DESCENT_SHADE = { shale: .7, siltstone: .86, sandstone: 1.02, limestone: 1.12, dolomite: 1.06, basement: .66 };
+// The rock starts in the slate of the hero's underburden.
+const DESCENT_START = [42, 59, 86];
+// Each zone keeps its colour beside its own section. The colour changes only near the join of two sections.
+// tops has the top of each section and then the end of the last one.
+const descentMix = (table, y, tops) => {
   let i = 0;
-  while (i < centres.length - 2 && y > centres[i + 1]) i++;
-  const t = Math.max(0, Math.min(1, (y - centres[i]) / (centres[i + 1] - centres[i])));
+  while (i < table.length - 1 && y > (tops[i + 1] + tops[i + 2]) / 2) i++;
+  // The nearest join above or below, and how far the colour is across it.
+  const across = join => {
+    const reach = Math.min(340, (tops[join] - tops[join - 1]) * .45, (tops[join + 1] - tops[join]) * .45);
+    const t = Math.max(0, Math.min(1, (y - tops[join] + reach) / (2 * reach)));
+    return t * t * (3 - 2 * t);
+  };
+  const t = i < table.length - 1 ? across(i + 1) : 1;
   const from = table[Math.min(i, table.length - 1)], to = table[Math.min(i + 1, table.length - 1)];
   // Halfway from green to plum the mix is grey, so the path goes through blue.
   const blue = i === 1 ? 4 * t * (1 - t) : 0;
   return from.map((value, n) => value + (to[n] - value) * t + blue * [-10, 0, 34][n]);
 };
-const descentColor = (y, centres, material) => `rgb(${descentMix(DESCENT_ZONES, y, centres).map(value => Math.round(value * DESCENT_SHADE[material])).join(' ')})`;
-const descentLight = (y, centres) => descentMix(DESCENT_LIGHTS, y, centres).map(Math.round).join(' ');
+const descentColor = (y, tops, material) => {
+  const lead = Math.max(0, Math.min(1, y / Math.min(620, tops[1] * .45)));
+  // The beds near the hero have almost the same tone, as in the underburden.
+  const shade = .74 + (DESCENT_SHADE[material] - .74) * (.25 + .75 * lead);
+  return `rgb(${descentMix(DESCENT_ZONES, y, tops).map((value, n) => Math.round((DESCENT_START[n] + (value - DESCENT_START[n]) * lead) * shade)).join(' ')})`;
+};
+const descentLight = (y, tops) => descentMix(DESCENT_LIGHTS, y, tops).map(Math.round).join(' ');
 // ---- end rock colours
 
 // Soft light moves slowly through the rock. Each bed has two wide lights in its own tone. They have their own speed, and
@@ -156,15 +171,15 @@ const GeologicalDescent = ({ children }) => {
     'sandstone', 'siltstone', 'limestone', 'shale', 'dolomite', 'sandstone', 'shale', 'sandstone', 'basement',
   ];
   const random = seed => { const n = Math.sin(seed * 127.1 + 311.7) * 43758.5453; return n - Math.floor(n); };
-  const weights = materials.slice(0, -1).map((_, i) => .45 + random(i + 8) * 1.4);
+  const weights = materials.slice(0, -1).map((_, i) => (.6 + random(i + 8) * .9) * (i < 5 ? .7 : 1));
   const basementLevel = total - footer - lastSection * .58;
   const weightTotal = weights.reduce((sum, weight) => sum + weight, 0);
   const levels = [0];
   weights.forEach(weight => levels.push(levels[levels.length - 1] + weight / weightTotal * basementLevel));
   levels.push(total);
   // The colour changes with depth, one zone behind each section. The material makes the bed lighter or darker.
-  const centres = heights.slice(0, -1).map((height, i) => heights.slice(0, i).reduce((sum, h) => sum + h, 0) + height / 2);
-  const colors = materials.map((material, i) => descentColor((levels[i] + levels[i + 1]) / 2 + (random(i + 90) - .5) * 420, centres, material));
+  const tops = heights.slice(0, -1).reduce((list, height) => [...list, list[list.length - 1] + height], [0]);
+  const colors = materials.map((material, i) => descentColor((levels[i] + levels[i + 1]) / 2 + (random(i + 90) - .5) * 160, tops, material));
   const smooth = value => { const t = Math.max(0, Math.min(1, value)); return t * t * t * (10 + t * (6 * t - 15)); };
   // Three sandstone deposits taper out; the remaining succession stays continuous.
   const pinch = (bed, x) => bed === 6 ? smooth((x - 180) / 640)
@@ -184,7 +199,9 @@ const GeologicalDescent = ({ children }) => {
     const column = [0, ...thicknesses.map((weight, n) => {
       cumulative += weight;
       const fraction = cumulative / thicknessTotal;
-      return fraction * (basementLevel + erosion) + Math.sin(Math.PI * fraction) * fold;
+      // The first contacts have the folds of the hero, so the beds do not become flat at the join.
+      const swell = 15 * Math.sin(x / 175 + 1) * Math.min(1, fraction * 14) * (1 - fraction);
+      return fraction * (basementLevel + erosion) + Math.sin(Math.PI * fraction) * fold + swell;
     }), total];
     columnProfiles.set(x, column);
     return column[i];
@@ -223,8 +240,8 @@ const GeologicalDescent = ({ children }) => {
     [...profiles[i + 1]].reverse().map(([x, y]) => `${x.toFixed(1)} ${y.toFixed(1)}`).join('L') + 'Z');
   // The beds for the live layer, sampled at 61 points from left to right.
   const sampled = i => Float32Array.from({ length: 61 }, (_, n) => boundaryY(i, n * 24));
-  flowRef.current = { total, beds: materials.slice(0, -1).map((material, i) => ({ seed: i, glow: material === 'shale' ? .08 : .16,
-    top: sampled(i), bottom: sampled(i + 1), light: descentLight((levels[i] + levels[i + 1]) / 2, centres) })) };
+  flowRef.current = { total, beds: materials.slice(0, -1).map((material, i) => ({ seed: i, glow: i === 0 ? 0 : material === 'shale' ? .06 : .12,
+    top: sampled(i), bottom: sampled(i + 1), light: descentLight((levels[i] + levels[i + 1]) / 2, tops) })) };
   // Brittle carbonate intervals and granite host the fault/joint clusters.
   const fracturedBeds = [4, 12, 27, materials.length - 1];
   const fractureCounts = { shale: 0, siltstone: 1, sandstone: 2, limestone: 5, dolomite: 7, basement: 180 };
@@ -280,7 +297,7 @@ const GeologicalDescent = ({ children }) => {
             <rect width="160" height="160" filter="url(#descent-mineral-grain)" />
           </pattern>
           <linearGradient id="descent-bridge" x1="0" y1="0" x2="0" y2="1">
-            <stop stopColor="#15293d" /><stop offset="1" stopColor="#15293d" stopOpacity="0" />
+            <stop stopColor="#1c2a40" /><stop offset="1" stopColor="#1c2a40" stopOpacity="0" />
           </linearGradient>
           <linearGradient id="descent-reading-veil">
             <stop stopColor="#0f1722" stopOpacity=".08" /><stop offset=".2" stopColor="#0f1722" stopOpacity=".3" />
@@ -295,18 +312,15 @@ const GeologicalDescent = ({ children }) => {
             <path d={beds[i]} fill={colors[i]} opacity={.08 + random(i + 210) * .08} />
             <path d={beds[i]} fill="url(#descent-grain)" opacity={material === 'sandstone' || material === 'siltstone' ? '.09' : '.04'} />
             <g clipPath={`url(#descent-bed-${i})`} fill="none">
-              {material !== 'basement' && (material === 'shale' ? [.12, .28, .43, .61, .76, .9] : [.24, .52, .78]).map(fraction => (
-                <path key={fraction} d={trace(profiles[i].map(([x]) => {
-                  const y = boundaryY(i, x) * (1 - fraction) + boundaryY(i + 1, x) * fraction;
-                  const offset = faults.reduce((sum, fault) => {
-                    const t = (y - fault.y) / fault.length;
-                    return sum + (fault.bed === i && t > 0 && t < 1 && x > faultX(fault, y) ? fault.throw * Math.sin(Math.PI * t) : 0);
-                  }, 0);
-                  return [x, y + offset];
-                }))} stroke={material === 'shale' ? '#9db0c4' : '#3d4a5a'} strokeOpacity=".16" strokeWidth=".55" />
-              ))}
+              {/* Thin beds inside each bed, as in the hero. Every second one is a little darker. */}
+              {material !== 'basement' && (material === 'shale' ? [.16, .33, .5, .67, .84, 1] : [.22, .45, .72, 1]).map((fraction, n, list) => {
+                const contact = share => profiles[i].map(([x]) => [x, boundaryY(i, x) * (1 - share) + boundaryY(i + 1, x) * share]);
+                const top = contact(n ? list[n - 1] : 0), bottom = contact(fraction);
+                return <path key={fraction} d={`${trace(top)}L${trace(bottom.reverse()).slice(1)}Z`}
+                  fill={n % 2 ? '#060b16' : '#dbe8f4'} fillOpacity={n % 2 ? .14 : .02 + random(i * 5 + n) * .03} stroke={i || n ? '#cfe0f0' : 'none'} strokeOpacity=".07" strokeWidth="1" />;
+              })}
               <path data-fractures={i} data-material={material} data-fracture-count={fracturedBeds.includes(i) && material !== 'basement' ? 18 : fractureCounts[material]}
-                stroke={material === 'basement' ? '#2b3644' : '#34404f'} strokeOpacity=".42" strokeWidth=".7"
+                stroke={material === 'basement' ? '#2b3644' : '#34404f'} strokeOpacity=".3" strokeWidth=".7"
                 d={Array.from({ length: fracturedBeds.includes(i) && material !== 'basement' ? 18 : fractureCounts[material] }, (_, n) => {
                   const seed = i * 97 + n * 5;
                   const x = 12 + (n * 91 + random(seed) * 65) % 1416;
@@ -317,18 +331,12 @@ const GeologicalDescent = ({ children }) => {
                   return `M${x} ${y}l${lean * .45} ${length * .48} ${lean * .55 + 2} ${length * .52}`
                     + (n % 3 === 0 ? `m${-lean * .55 - 3} ${-length * .52}l${-lean * .35} ${length * .3}` : '');
                 }).join('')} />
-              {(material === 'basement' || fracturedBeds.includes(i)) && <path stroke="#c9d6e3" strokeOpacity=".36" strokeWidth="1"
-                d={Array.from({ length: material === 'basement' ? 12 : 3 }, (_, n) => {
-                  const x = 35 + random(i * 37 + n * 11) * 1370;
-                  const y = boundaryY(i, x) + (boundaryY(i + 1, x) - boundaryY(i, x)) * random(n * 17 + i);
-                  return `M${x} ${y}l17 19 -7 11 23 24m-16 -35l-19 7`;
-                }).join('')} />}
             </g>
           </g>
         ))}
         {profiles.slice(1, -1).map((points, i) => (
           <path key={i} data-contact={i + 1} d={trace(points)} fill="none"
-            stroke="#9fb1c4" strokeOpacity={i === materials.length - 2 ? '.3' : '.1'} strokeWidth={i === materials.length - 2 ? 1 : .6} />
+            stroke="#9fb1c4" strokeOpacity={i === materials.length - 2 ? '.3' : '.18'} strokeWidth={i === materials.length - 2 ? 1 : .6} />
         ))}
         {faults.map((fault, i) => {
           const line = trace(Array.from({ length: 13 }, (_, n) => {
@@ -344,7 +352,7 @@ const GeologicalDescent = ({ children }) => {
           d={`M${faultX(fault, fault.y)} ${fault.y}l${fault.slope * fault.length} ${fault.length}`}
           fill="none" stroke="#aebccb" strokeOpacity=".28" strokeWidth=".8" />)}
         <rect width="1440" height={total} fill="url(#descent-reading-veil)" />
-        <rect width="1440" height="240" fill="url(#descent-bridge)" />
+        <rect width="1440" height="90" fill="url(#descent-bridge)" />
       </svg>
       <div className="descent-live descent-motion" data-visible="false" aria-hidden="true"><canvas ref={canvasRef} /></div>
     </React.Fragment>
