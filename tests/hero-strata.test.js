@@ -42,5 +42,5 @@ test('the aquifers are sand, a seal is shale at the storage roof, and the photo 
   assert.equal(HERO_BEDS.seals.at(-1)[2], 'shale');
   assert.match(source, /<path d=\{bed\.d\} fill=\{bed\.fill\} \/>\s*<path d=\{bed\.clip\} fill=\{`url\(#hero-photo-/);
   assert.match(css, /\.hero-bed-photo \{[^}]*mix-blend-mode: soft-light/);
-  for (const rock of ['sandstone', 'limestone', 'shale', 'siltstone']) assert.ok(fs.statSync(path.join(__dirname, `../assets/geology-${rock}.webp`)).size > 0);
+  for (const rock of ['sandstone', 'limestone', 'shale', 'siltstone']) assert.ok(fs.statSync(path.join(__dirname, `../assets/rock-${rock}.webp`)).size > 0);
 });

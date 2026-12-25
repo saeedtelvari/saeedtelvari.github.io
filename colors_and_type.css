@@ -357,6 +357,8 @@ code, kbd, .mono {
   z-index: -1;
 }
 .descent-live canvas { display: block; width: 100%; }
+.descent-live .descent-finds { position: absolute; top: 0; left: 0; }
+.descent-live .descent-finds[hidden] { display: none; }
 /* The fossils in the rock. A slow light goes over them. */
 .descent-fossil { fill: rgba(219, 232, 244, .07); stroke: #dbe8f4; stroke-width: 1.1; stroke-linecap: round; stroke-linejoin: round; opacity: .42; }
 /* The light moves only while the rock is in view. */

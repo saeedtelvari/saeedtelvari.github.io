@@ -544,7 +544,8 @@ const SubsurfaceHero = ({ onNavigate }) => {
       return () => clearTimeout(timer);
     }
     const worker = new Worker('./hero-simulation-worker.js?v=12');
-    worker.onmessage = event => setRun(event.data);
+    // The worker has one job. It stops after it, so its memory goes back to the computer.
+    worker.onmessage = event => { setRun(event.data); worker.terminate(); };
     worker.onerror = () => setRun(heroSimulateTimed(options));
     worker.postMessage({ geology: heroGeology, options });
     return () => worker.terminate();
@@ -806,11 +807,10 @@ const HeroRockDetail = React.memo(({ wide, tall }) => {
   })).join('');
   return <g data-layer="geology-texture">
     <defs>
-      <filter id="hero-grey" colorInterpolationFilters="sRGB"><feColorMatrix type="saturate" values="0" /></filter>
-      {/* The photo and its three mirror images make a tile with no seam. */}
+      {/* Each file is one grey tile with no seam, the same as in the rock below (GeologicalDescent.jsx). */}
       {[...new Set(Object.values(photo))].map(name => (
         <pattern key={name} id={`hero-photo-${name}`} width="840" height="840" patternUnits="userSpaceOnUse" patternTransform={`scale(${ux} ${uy})`}>
-          {[[1, 1], [-1, 1], [1, -1], [-1, -1]].map(([a, b]) => <image key={`${a}${b}`} filter="url(#hero-grey)" href={`./assets/geology-${name}.webp?v=3`} width="421" height="421" preserveAspectRatio="none" transform={`translate(${a < 0 ? 840 : 0} ${b < 0 ? 840 : 0}) scale(${a} ${b})`} />)}
+          <image href={`./assets/rock-${name}.webp?v=1`} width="840" height="840" preserveAspectRatio="none" />
         </pattern>
       ))}
       {beds.map(bed => <clipPath key={bed.key} id={`hero-bed-${bed.key}`}><path d={bed.clip} /></clipPath>)}

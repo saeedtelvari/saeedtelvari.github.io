@@ -306,41 +306,73 @@ const descentFossils = (rock, large = []) => {
 // Soft light moves slowly through the rock. Each bed has two wide lights in its own tone. They have their own speed, and
 // they go left in one bed and right in the next, so the layers glow and fade at different times. Each light is a function
 // of time. The canvas moves with the page, so a scroll does not shift the light against the rock.
+const DESCENT_LIGHT_SCALE = 1 / 3;
 const descentFlow = (canvas, flowRef) => {
-  const box = canvas.parentElement, ctx = canvas.getContext('2d');
+  // Two canvases. The lights are soft, so theirs has a third of the resolution. The things that the light finds are sharp,
+  // so theirs is only as large as the things that show at the moment, and it is empty at most times.
+  const box = canvas.parentElement, sharp = canvas.nextElementSibling, soft = canvas.getContext('2d'), ctx = sharp.getContext('2d');
+  let sheet = '';
   const still = siteReducedMotion();
   const noise = seed => { const n = Math.sin(seed * 91.7 + 47.3) * 24634.6345; return n - Math.floor(n); };
   let frame = 0, last = 0, width = 0, height = 0, offset = -1;
   const lamp = { x: 0, y: 0, tx: 0, ty: 0, power: 0, on: false };
   const touch = window.matchMedia('(hover: none)').matches; // no mouse: a hidden skeleton shows when it is in the middle of the window
   const found = new Map(); // how clear each hidden thing is now, from 0 to 1
+  // The place and the size of the sharp canvas: round the things that show, with their words.
+  const paper = (show, fy) => {
+    const edge = 64, x0 = [], x1 = [], y0 = [], y1 = [];
+    for (const { it, x, y } of show) {
+      const wide = Math.max(it.reach, ...it.words.map(([, dx]) => Math.abs(dx) + 100)) + 20, tall = it.reach * fy + 60;
+      x0.push(x - wide); x1.push(x + wide); y0.push(y - tall); y1.push(y + tall);
+    }
+    const left = Math.max(0, Math.floor(Math.min(...x0) / edge) * edge), top = Math.max(offset, Math.floor(Math.min(...y0) / edge) * edge);
+    const right = Math.min(width, Math.ceil(Math.max(...x1) / edge) * edge), low = Math.min(offset + height, Math.ceil(Math.max(...y1) / edge) * edge);
+    const empty = !show.length || right <= left || low <= top, next = empty ? '' : [left, top, right, low].join();
+    const ratio = Math.min(window.devicePixelRatio || 1, width < 700 ? 2 : 1.25);
+    if (next !== sheet) {
+      sheet = next;
+      sharp.hidden = empty;
+      sharp.width = empty ? 1 : Math.round((right - left) * ratio); sharp.height = empty ? 1 : Math.round((low - top) * ratio);
+      sharp.style.cssText = empty ? '' : `width:${right - left}px;height:${low - top}px;transform:translate(${left}px,${top}px)`;
+    }
+    if (empty) return false;
+    ctx.setTransform(ratio, 0, 0, ratio, -left * ratio, -top * ratio);
+    ctx.clearRect(left, top, right - left, low - top);
+    return true;
+  };
   // Things that the light finds: the bones and the oil fields. They are in the px of the drawing.
   const finds = (flow, area, view) => {
+    if (still) return;
     const fx = width / flow.width, fy = area.height / flow.total, at = lamp.y - area.top;
     const glow = (x, y, color, reach, power) => {
       const light = ctx.createRadialGradient(x, y, 0, x, y, reach);
       [[0, 1], [.45, .8], [.8, .22], [1, 0]].forEach(([stop, share]) => light.addColorStop(stop, `rgb(${color} / ${share * power})`));
       return light;
     };
-    ctx.textAlign = 'center';
-    ctx.font = '500 12px "JetBrains Mono", ui-monospace, monospace';
+    const show = [];
     for (const it of flow.finds) {
       const x = it.x * fx, y = it.y * fy;
       if (y + it.reach < offset || y - it.reach > offset + height) continue;
       const near = touch ? Math.abs(y + area.top - view / 2) < view * .27 : lamp.on && Math.hypot((lamp.x - x) / (it.wide * fx + 70), (at - y) / (it.tall * fy + 70)) < 1;
       const was = found.get(it.key) || 0, share = was + ((near ? 1 : 0) - was) * (near ? .07 : .018);
       found.set(it.key, share);
+      const lit = !touch && lamp.power > .01 && Math.hypot(lamp.x - x, at - y) < it.reach + 190;
+      if (lit || share > .02) show.push({ it, share, lit, x, y });
+    }
+    if (!paper(show, fy)) return;
+    ctx.textAlign = 'center';
+    ctx.font = '500 12px "JetBrains Mono", ui-monospace, monospace';
+    for (const { it, share, lit } of show) {
       ctx.save();
       ctx.scale(fx, fy);
-      const lit = !touch && lamp.power > .01 && Math.hypot(lamp.x - x, at - y) < it.reach + 190;
-      if (it.hidden) { // a faint trace, and a clear picture for some seconds after the light
-        const seen = still ? .5 : .055 + .4 * share;
+      if (it.hidden) { // a clear picture for some seconds after the light; the faint trace is in the drawing
+        const seen = .4 * share;
         ctx.fillStyle = `rgb(${it.color} / ${seen * .22})`; ctx.fill(it.skin);
         ctx.fillStyle = `rgb(${it.color} / ${seen})`; ctx.fill(it.path);
       }
       if (lit) { ctx.fillStyle = glow(lamp.x / fx, at / fy, it.color, 190, it.light * lamp.power); ctx.fill(it.path); }
       ctx.restore();
-      if (width > 700 && share > .03 && !still) for (const [text, dx, dy] of it.words) {
+      if (width > 700 && share > .03) for (const [text, dx, dy] of it.words) {
         ctx.fillStyle = `rgb(8 14 26 / ${.7 * share})`; ctx.fillText(text, (it.x + dx) * fx + .8, (it.y + dy) * fy + 1);
         ctx.fillStyle = `rgb(240 234 220 / ${.92 * share})`; ctx.fillText(text, (it.x + dx) * fx, (it.y + dy) * fy);
       }
@@ -352,7 +384,7 @@ const descentFlow = (canvas, flowRef) => {
     // The canvas is 1.6 windows tall. It moves only when the window comes near one of its ends.
     const tall = Math.min(area.height, Math.round(view * 1.6)), scroll = -area.top;
     if (offset < 0 || tall !== height || area.width !== width || (scroll < offset && offset > 0) || (scroll + view > offset + tall && offset + tall < area.height - 1)) {
-      const ratio = Math.min(window.devicePixelRatio || 1, area.width < 700 ? 2 : 1.25);
+      const ratio = DESCENT_LIGHT_SCALE;
       offset = Math.round(Math.max(0, Math.min(area.height - tall, scroll - view * .3)));
       if (tall !== height || area.width !== width) {
         width = area.width; height = tall;
@@ -362,8 +394,8 @@ const descentFlow = (canvas, flowRef) => {
       canvas.style.transform = `translateY(${offset}px)`;
     }
     const sx = width / 1440, sy = area.height / flow.total, k = canvas.width / width, time = now / 1000;
-    ctx.setTransform(k, 0, 0, k, 0, -offset * k);
-    ctx.clearRect(0, offset, width, height);
+    soft.setTransform(k, 0, 0, canvas.height / height, 0, -offset * canvas.height / height);
+    soft.clearRect(0, offset, width, height);
     for (const bed of flow.beds) {
       const low = Math.min(...bed.top) * sy, high = Math.max(...bed.bottom) * sy;
       if (high < offset || low > offset + height) continue;
@@ -374,19 +406,19 @@ const descentFlow = (canvas, flowRef) => {
       for (let i = 0; i < 2; i++) {
         const travel = ((noise(bed.seed) + i / 2) * span + time * (30 + noise(bed.seed + .4) * 26)) % span - reach;
         const middle = bed.seed % 2 ? travel : width - travel;
-        const light = ctx.createLinearGradient(middle - reach, 0, middle + reach, 0);
+        const light = soft.createLinearGradient(middle - reach, 0, middle + reach, 0);
         [[0, 0], [.25, .3], [.5, 1], [.75, .3], [1, 0]].forEach(([at, share]) => light.addColorStop(at, `rgb(${bed.light} / ${share * bed.glow})`));
-        ctx.fillStyle = light;
-        ctx.fill(shape);
+        soft.fillStyle = light;
+        soft.fill(shape);
       }
     }
     // A soft lamp follows the mouse over the rock.
     if (lamp.power > .01) {
       const at = lamp.y - area.top, reach = 230;
-      const light = ctx.createRadialGradient(lamp.x, at, 0, lamp.x, at, reach);
+      const light = soft.createRadialGradient(lamp.x, at, 0, lamp.x, at, reach);
       [[0, 1], [.35, .55], [.7, .14], [1, 0]].forEach(([stop, share]) => light.addColorStop(stop, `rgb(196 220 244 / ${share * .15 * lamp.power})`));
-      ctx.fillStyle = light;
-      ctx.fillRect(lamp.x - reach, at - reach, 2 * reach, 2 * reach);
+      soft.fillStyle = light;
+      soft.fillRect(lamp.x - reach, at - reach, 2 * reach, 2 * reach);
     }
     finds(flow, area, view);
   };
@@ -581,43 +613,16 @@ const rise = depth(i + share, at + a) - depth(i + share, at - a);
     <React.Fragment>
       <svg className="geological-descent-art" viewBox={`0 0 ${width} ${total}`} preserveAspectRatio="none" aria-hidden="true">
         <defs>
-          {/* The photos give the grain only. The colour comes from the flat bed below them. */}
-          <filter id="descent-grey" colorInterpolationFilters="sRGB"><feColorMatrix type="saturate" values="0" /></filter>
-          <linearGradient id="descent-wrap-x">
-            {[0, .15, .5, .85, 1].map((offset, i) => <stop key={i} offset={offset} stopColor="#fff" stopOpacity={[0, .2, 1, .2, 0][i]} />)}
-          </linearGradient>
-          <linearGradient id="descent-wrap-y" x1="0" y1="0" x2="0" y2="1" href="#descent-wrap-x" />
-          <mask id="descent-wrap-mask-x" x="0" y="0" width="840" height="840" maskUnits="userSpaceOnUse"><rect width="840" height="840" fill="url(#descent-wrap-x)" /></mask>
-          <mask id="descent-wrap-mask-y" x="0" y="0" width="840" height="840" maskUnits="userSpaceOnUse"><rect width="840" height="840" fill="url(#descent-wrap-y)" /></mask>
-          {/* Shared origins keep texture continuous across beds of the same material. */}
+          {/* The photos give the grain only: each file is one grey tile with no seam. The colour comes from the flat bed below them.
+              Filters and masks inside a pattern gave the same picture, but the browser kept many large copies of it in memory. */}
           {materials.map(material => (
-            <React.Fragment key={material}>
-              <pattern id={`descent-raw-${material}`} width="840" height="840" patternUnits="userSpaceOnUse">
-                <image filter="url(#descent-grey)" href={texturesOn ? `./assets/geology-${material}.webp?v=3` : undefined} width="840" height="840" preserveAspectRatio="none" />
-              </pattern>
-              <pattern id={`descent-raw-${material}-x`} href={`#descent-raw-${material}`} patternTransform="translate(420 0)" />
-              <pattern id={`descent-raw-${material}-y`} href={`#descent-raw-${material}`} patternTransform="translate(0 420)" />
-              <pattern id={`descent-raw-${material}-xy`} href={`#descent-raw-${material}`} patternTransform="translate(420 420)" />
-              {/* Each raw image edge is covered by its continuous half-tile offset. */}
-              <pattern className="descent-material" id={`descent-rock-${material}`} width="840" height="840" patternUnits="userSpaceOnUse">
-                <g className="descent-tile">
-                  <rect width="840" height="840" fill={`url(#descent-raw-${material}-xy)`} />
-                  <rect width="840" height="840" fill={`url(#descent-raw-${material}-y)`} mask="url(#descent-wrap-mask-x)" />
-                  <g mask="url(#descent-wrap-mask-y)">
-                    <rect width="840" height="840" fill={`url(#descent-raw-${material}-x)`} />
-                    <rect width="840" height="840" fill={`url(#descent-raw-${material})`} mask="url(#descent-wrap-mask-x)" />
-                  </g>
-                </g>
-              </pattern>
-            </React.Fragment>
+            <pattern className="descent-material" key={material} id={`descent-rock-${material}`} width="840" height="840" patternUnits="userSpaceOnUse">
+              <image href={texturesOn ? `./assets/rock-${material}.webp?v=1` : undefined} width="840" height="840" preserveAspectRatio="none" />
+            </pattern>
           ))}
           {beds.map((bed, i) => <clipPath key={i} id={`descent-bed-${i}`}><path d={bed} /></clipPath>)}
-          <filter id="descent-mineral-grain">
-            <feTurbulence type="fractalNoise" baseFrequency=".55" numOctaves="3" seed="19" stitchTiles="stitch" />
-            <feColorMatrix type="saturate" values="0" />
-          </filter>
           <pattern id="descent-grain" width="160" height="160" patternUnits="userSpaceOnUse">
-            <rect width="160" height="160" filter="url(#descent-mineral-grain)" />
+            <image href={texturesOn ? './assets/rock-grain.webp?v=1' : undefined} width="160" height="160" />
           </pattern>
           <linearGradient id="descent-bridge" x1="0" y1="0" x2="0" y2="1">
             <stop stopColor="#1c2a40" /><stop offset="1" stopColor="#1c2a40" stopOpacity="0" />
@@ -697,8 +702,15 @@ const rise = depth(i + share, at + a) - depth(i + share, at - a);
         ))}
         <rect width={width} height={total} fill="url(#descent-reading-veil)" />
         <rect width={width} height="90" fill="url(#descent-bridge)" />
+        {/* The faint trace of each hidden skeleton. The light draws the clear picture (descentFlow). */}
+        {skeletons.filter(it => it.hidden).map(it => (
+          <g key={it.kind} data-skeleton-trace={it.kind} transform={`translate(${fix(it.x)} ${fix(it.y)}) rotate(${fix(it.turn)}) scale(${fix(it.size)})`} fill="rgb(240 231 208)">
+            <path d={DESCENT_SKELETONS[it.kind].skin} fillOpacity={siteReducedMotion() ? .11 : .012} />
+            <path d={DESCENT_SKELETONS[it.kind].d} fillOpacity={siteReducedMotion() ? .5 : .055} />
+          </g>
+        ))}
       </svg>
-      <div className="descent-live descent-motion" data-visible="false" aria-hidden="true"><canvas ref={canvasRef} /></div>
+      <div className="descent-live descent-motion" data-visible="false" aria-hidden="true"><canvas ref={canvasRef} /><canvas className="descent-finds" hidden /></div>
     </React.Fragment>
   );
   }, [artReady, heights, width, texturesOn]);
