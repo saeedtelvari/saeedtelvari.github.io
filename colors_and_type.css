@@ -1506,27 +1506,6 @@ body:has(#app-loader) .hero-rain-drop { animation-play-state: paused; }
   color: var(--sim-ink);
   font-family: var(--sim-font-ui);
 }
-.hero-player__controls { display: flex; align-items: center; gap: 10px; }
-.hero-player__play {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  width: 36px;
-  height: 36px;
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  background: var(--hero-accent);
-  color: #04201a;
-  cursor: pointer;
-  transition: transform 160ms var(--sim-ease);
-}
-.hero-player__play:active { transform: scale(0.95); }
-.hero-player__track { position: relative; display: block; flex: 1; min-width: 0; }
-/* The tick marks the end of injection at 30 % of the track. */
-.hero-player__injtick { position: absolute; left: 30%; top: 5px; bottom: 5px; width: 2px; border-radius: 1px; background: var(--sim-ink-faint); transform: translateX(-1px); pointer-events: none; }
-.hero-player__scrub { display: block; width: 100%; height: 20px; margin: 0; accent-color: var(--hero-accent); cursor: pointer; }
 .hero-player__small {
   display: inline-flex;
   flex: none;
@@ -1548,7 +1527,7 @@ body:has(#app-loader) .hero-rain-drop { animation-play-state: paused; }
 .hero-player__small:disabled { opacity: 0.45; cursor: default; }
 /* The 4D button looks active while a pass runs. */
 .hero-player__survey[aria-pressed="true"] { color: var(--hero-accent); border-color: color-mix(in srgb, var(--hero-accent) 55%, transparent); background: color-mix(in srgb, var(--hero-accent) 10%, transparent); cursor: default; }
-.hero-player__head { display: flex; align-items: center; gap: 2px; margin-top: 8px; }
+.hero-player__head { display: flex; align-items: center; gap: 2px; }
 .hero-player__title { flex: 1; min-width: 0; margin: 0; font: 600 13.5px/1.4 var(--sim-font-ui); }
 .hero-player__year { font-family: var(--sim-font-mono); font-weight: 500; font-variant-numeric: tabular-nums; }
 .hero-player__phase { margin-left: 4px; color: var(--sim-ink-muted); font-weight: 400; }
@@ -1629,9 +1608,6 @@ body:has(#app-loader) .hero-rain-drop { animation-play-state: paused; }
     -webkit-backdrop-filter: blur(8px);
     backdrop-filter: blur(8px);
   }
-  .hero-player__controls { width: 100%; gap: 8px; }
-  .hero-player__play { width: 32px; height: 32px; }
-  .hero-player__scrub { height: 16px; }
   .hero-player__small { height: 32px; min-width: 34px; }
   .hero-player__leak { display: inline; }
   .hero-player__bar { display: none; }

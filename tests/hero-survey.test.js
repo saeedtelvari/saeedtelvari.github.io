@@ -15,7 +15,7 @@ const readme = read('README.md');
 const block = survey.slice(survey.indexOf('// ---- hero survey helpers'), survey.indexOf('// ---- end hero survey helpers'));
 const S = new Function(`${block}
 return { HERO_SURVEY_CROSS, HERO_SURVEY_HOLD, HERO_SURVEY_FADE, HERO_SURVEY_TOTAL, HERO_SURVEY_SHOT, HERO_SURVEY_SLOW, HERO_SURVEY_UNIT,
-  HERO_SURVEY_FRAME_MS, HERO_SURVEY_FREQ, HERO_SURVEY_VEL, heroSurveyClock, heroSurveyDirection, heroSurveyHoldEnd, heroSurveyPausedTime, heroSurveyFade, heroSurveyShipX,
+  HERO_SURVEY_FRAME_MS, HERO_SURVEY_FREQ, HERO_SURVEY_VEL, heroSurveyClock, heroSurveyDirection, heroSurveyRestTime, heroSurveyFade, heroSurveyShipX,
   heroSurveyStreamer, heroSurveyLeft, heroSurveyFold, heroSurveyChipShown, heroSurveyEchoPoint, heroSurveyChipPlace, heroSurveyPlumeExtent, heroSurveyRicker,
   heroSurveyWavelet, heroSurveyScales, heroSurveyColumns, heroSurveyAmplitude, heroSurveyTile, heroSurveyPalette, heroSurveySeed, heroSurveyRandom };`)();
 
@@ -61,15 +61,13 @@ test('a pass during injection moves the year by less than 5 years', () => {
   assert.ok(year - 10 < 5);
 });
 
-test('the pass time of a paused model stops at cross plus hold, and never goes back', () => {
-  near(S.heroSurveyHoldEnd(), S.HERO_SURVEY_CROSS + S.HERO_SURVEY_HOLD);
-  assert.equal(S.heroSurveyPausedTime(1, 0.5, false), 1.5);
-  assert.equal(S.heroSurveyPausedTime(5.8, 0.5, false), S.heroSurveyHoldEnd());
-  assert.equal(S.heroSurveyPausedTime(S.heroSurveyHoldEnd(), 0.5, false), S.heroSurveyHoldEnd());
-  assert.equal(S.heroSurveyPausedTime(6.3, 0.5, false), 6.3, 'a pass in the fade stays where it is');
-  assert.equal(S.heroSurveyPausedTime(2, -1, false), 2, 'a negative step does nothing');
-  assert.equal(S.heroSurveyPausedTime(0, 0.1, true), S.heroSurveyHoldEnd(), 'reduced motion shows the image at once');
-  assert.equal(S.heroSurveyFade(S.heroSurveyHoldEnd()), 1, 'the image does not fade at the end of the hold');
+test('after the end of the run a pass crosses in real time, holds for about four seconds, fades and ends', () => {
+  let u = 0, hold = 0, t = 0;
+  for (; u < S.HERO_SURVEY_TOTAL && t < 60; t += 0.03) { if (u >= S.HERO_SURVEY_CROSS && S.heroSurveyFade(u) === 1) hold += 0.03; const next = S.heroSurveyRestTime(u, 0.03, false); assert.ok(next > u); u = next; }
+  assert.ok(Math.abs(hold - 4) < 0.15, `the hold is ${hold.toFixed(2)} s`);
+  assert.ok(t < 10, `the pass ends (${t.toFixed(1)} s)`);
+  assert.equal(S.heroSurveyRestTime(2, -1, false), 2, 'a negative step does nothing');
+  assert.ok(S.heroSurveyRestTime(0, 0.03, true) >= S.HERO_SURVEY_CROSS, 'reduced motion shows the image at once');
 });
 
 test('the passes alternate: left to right first, then right to left', () => {
@@ -449,23 +447,17 @@ test('the hero mounts the canvas only while a pass runs', () => {
   assert.match(hero, /if \(pass\.u >= HERO_SURVEY_TOTAL\) \{ surveyRef\.current = [^;]*; setSurvey\(null\); \}/);
 });
 
-test('a scrub, a restart and a replay from the end cancel the pass', () => {
-  assert.match(hero, /scrub: value => \{[^}]*cancelSurvey\(\);/);
-  assert.match(hero, /restart: \(\) => \{[^}]*cancelSurvey\(\);[^}]*surveyCount\.current = 0;/);
-  assert.match(hero, /if \(!playing && yearRef\.current >= HERO_YEARS\) \{ setYear\(0\); cancelSurvey\(\); surveyCount\.current = 0; \}/, 'a replay from the end starts the passes again left to right');
-});
-
 test('the clock multiplies the year step by the survey factor', () => {
-  assert.match(hero, /yearsPerSecond\(yearRef\.current, injectionEnd\) \* speed \* pass\.factor\)/);
-  assert.match(hero, /pass\.u \+= dt \* speed;/);
+  assert.match(hero, /yearsPerSecond\(yearRef\.current, injectionEnd\) \* pass\.factor\)/);
+  assert.match(hero, /pass\.u \+= dt;/);
   assert.match(hero, /pass\.factor = heroSurveyClock\(pass\.u\);/);
   assert.match(hero, /if \(next >= HERO_YEARS\) \{ surveyRef\.current = \{ active: false/);
 });
 
 test('the factor cuts the droplet emission of the leak flow and of the injection flow, and not the droplet speed', () => {
-  assert.match(hero, /update\(i, frame, dt \* L\.speed, dt \* L\.surveyRef\.current\.factor, /);
-  assert.match(hero, /carry \+ HERO_INJ_RATE \* speed \* dt \* emitScale/);
-  assert.match(hero, /engine\.tick\(dt, live\.current\.injecting, live\.current\.speed, live\.current\.surveyRef\.current\.factor\)/);
+  assert.match(hero, /update\(i, frame, dt, dt \* L\.surveyRef\.current\.factor, /);
+  assert.match(hero, /carry \+ HERO_INJ_RATE \* dt \* emitScale/);
+  assert.match(hero, /engine\.tick\(dt, live\.current\.injecting, live\.current\.surveyRef\.current\.factor\)/);
   assert.match(hero, /<HeroLeakFlow [^]*?surveyRef=\{surveyRef\} \/>/);
   assert.match(hero, /<HeroInjectionFlow [^>]*surveyRef=\{surveyRef\} \/>/);
 });
@@ -477,12 +469,11 @@ test('the survey loop runs at 30 fps at most and only while the hero is in view 
   assert.match(survey, /if \(!live\) \{\s*if \(engineRef\.current\) engineRef\.current\.paint\([^\n]*\n\s*return undefined;/);
 });
 
-test('while the model is paused, the survey loop owns the pass time and stops at the end of the hold', () => {
-  assert.match(survey, /if \(!playing && pass\.active\) \{\s*pass\.u = heroSurveyPausedTime\(pass\.u, dt \* speed, reduced\);/);
-  assert.match(survey, /settled = pass\.u >= heroSurveyHoldEnd\(\);/);
-  assert.match(survey, /if \(settled\) cancelAnimationFrame\(frameId\);/);
-  assert.match(survey, /\}, \[live, playing, speed\]\);/);
-  assert.match(hero, /<HeroSurvey [^>]*speed=\{speed\} \/>/);
+test('after the end of the run the survey loop owns the pass time and closes the pass', () => {
+  assert.match(survey, /if \(!playing && pass\.active\) \{\s*pass\.u = heroSurveyRestTime\(pass\.u, dt, reduced\);/);
+  assert.match(survey, /if \(pass\.u >= HERO_SURVEY_TOTAL\) \{ cancelAnimationFrame\(frameId\); onEnd\(\); return; \}/);
+  assert.match(survey, /\}, \[live, playing\]\);/);
+  assert.match(hero, /<HeroSurvey [^>]*onEnd=\{cancelSurvey\} \/>/);
   // The clock loop of the hero runs only while the model plays, so one owner holds the pass time at a time.
   assert.match(hero, /if \(!late \|\| !heroShouldTick\(\{ playing, visible, hidden \}\)\) return undefined;/);
 });
@@ -496,7 +487,6 @@ test('the 4D button: the text 4D, the name and the title, the active state, and 
   assert.match(button[1], /aria-pressed=\{surveyOn \? 'true' : 'false'\}/);
   assert.match(button[1], /disabled=\{!run\}/);
   assert.match(button[1], /onClick=\{controls\.survey\}/);
-  assert.ok(hero.indexOf('hero-player__speed') < hero.indexOf('hero-player__survey'), 'the button follows the speed button');
   assert.match(hero, /surveyOn=\{!!survey\}/);
   assert.match(css, /\.hero-player__survey\[aria-pressed="true"\] \{[^}]*var\(--hero-accent\)/);
 });
@@ -508,7 +498,7 @@ test('a running pass makes a press do nothing', () => {
 });
 
 test('the click sets only refs and state, and the image of a manual pass builds after the first painted frame', () => {
-  const start = hero.slice(hero.indexOf('const startSurvey = at'), hero.indexOf('// A pause stops the shut-in'));
+  const start = hero.slice(hero.indexOf('const startSurvey = at'), hero.indexOf('// A hero out of view stops the shut-in'));
   assert.ok(!/heroSurveyBuild|\.build\(|heroFrameAt/.test(start), 'the start function builds nothing');
   assert.match(survey, /let deferred = true;/);
   assert.match(survey, /if \(deferred\) return;/);
@@ -572,9 +562,9 @@ test('every top-level name in the survey file has the survey prefix', () => {
   for (const name of names) assert.match(name, /^(?:heroSurvey|HERO_SURVEY|HeroSurvey)/);
 });
 
-test('the README names the survey, the button and the paused hold', () => {
+test('the README names the survey, the button and the pass after the end', () => {
   assert.match(readme, /\*\*4D survey \(`HeroSurvey\.jsx`\)\.\*\*/);
   assert.match(readme, /No pass starts by itself/);
   assert.match(readme, /"4D" button/);
-  assert.match(readme, /While the model is paused, a pass runs on/);
+  assert.match(readme, /After the end of the run, a pass runs in real time/);
 });

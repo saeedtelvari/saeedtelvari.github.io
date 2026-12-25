@@ -60,15 +60,12 @@ const heroSurveyClock = u => {
 // The first pass goes left to right (1). The next goes right to left (-1), and so on.
 const heroSurveyDirection = count => (count % 2 === 0 ? 1 : -1);
 
-// The pass time at the end of the hold. A pass of a paused model runs on to this time and stays there.
-const heroSurveyHoldEnd = () => HERO_SURVEY_CROSS + HERO_SURVEY_HOLD;
-
-// The pass time of a paused model after a step of dt pass seconds. The ship finishes and the image holds. A pass in the fade stays where it is.
-// Under reduced motion the pass goes to the hold at once.
-const heroSurveyPausedTime = (u, dt, reduced) => {
-  const end = heroSurveyHoldEnd();
-  if (u >= end) return u;
-  return reduced ? end : Math.min(end, u + Math.max(0, dt));
+// The pass time after the end of the run, when the model clock has stopped. The ship crosses in real time and the image holds
+// for about four seconds. Under reduced motion the image shows at once.
+const HERO_SURVEY_REST = 0.35;
+const heroSurveyRestTime = (u, dt, reduced) => {
+  const from = reduced ? Math.max(u, HERO_SURVEY_CROSS) : u, hold = from >= HERO_SURVEY_CROSS && from < HERO_SURVEY_CROSS + HERO_SURVEY_HOLD;
+  return from + Math.max(0, dt) * (hold ? HERO_SURVEY_REST : 1);
 };
 
 // The opacity of the image: full during the cross and the hold, then a linear fade.
@@ -644,9 +641,9 @@ const heroSurveyEngine = (canvas, sectionRef, run, year, reduced) => {
 };
 
 // One canvas over the hero. The loop runs while the hero is in view and the tab is visible.
-// While the model plays, the clock owns the pass time. While the model is paused, this loop owns it: the ship finishes,
-// the image appears and holds, and the loop stops. This component reads the shared ref, so React does not render for each frame.
-const HeroSurvey = ({ sectionRef, run, surveyRef, year, playing, visible, hidden, speed }) => {
+// While the model plays, the clock owns the pass time. After the end of the run this loop owns it, and onEnd closes the pass.
+// This component reads the shared ref, so React does not render for each frame.
+const HeroSurvey = ({ sectionRef, run, surveyRef, year, playing, visible, hidden, onEnd }) => {
   const canvasRef = useRef(null);
   const engineRef = useRef(null);
   const reduced = useMemo(() => siteReducedMotion(), []);
@@ -693,18 +690,16 @@ const HeroSurvey = ({ sectionRef, run, surveyRef, year, playing, visible, hidden
       const dt = last ? Math.min(0.1, (now - last) / 1000) : 0;
       last = now;
       const pass = surveyRef.current;
-      let settled = false;
       if (!playing && pass.active) {
-        pass.u = heroSurveyPausedTime(pass.u, dt * speed, reduced);
+        pass.u = heroSurveyRestTime(pass.u, dt, reduced);
         pass.factor = heroSurveyClock(pass.u);
-        settled = pass.u >= heroSurveyHoldEnd();
+        if (pass.u >= HERO_SURVEY_TOTAL) { cancelAnimationFrame(frameId); onEnd(); return; }
       }
       if (engineRef.current) engineRef.current.paint(pass, now / 1000);
-      if (settled) cancelAnimationFrame(frameId);
     };
     frameId = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frameId);
-  }, [live, playing, speed]);
+  }, [live, playing]);
 
   return <canvas ref={canvasRef} className="hero-survey" aria-hidden="true" data-survey-year={Math.round(year)} />;
 };

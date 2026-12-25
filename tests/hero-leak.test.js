@@ -13,14 +13,13 @@ return { HERO_LEAK_PEAK_RATE, HERO_LEAK_MAX_DROPS, heroLeakRandom, heroLeakRate,
   heroLeakBuoyText, heroLeakLine, heroLeakScaleBar, heroLeakGauge, heroLeakFirstYears };`)();
 const rng = H.heroLeakRandom;
 
-test('the emission rate is 0 without flow and scales with flow, speed and migration speed', () => {
-  assert.equal(H.heroLeakRate(0, 2, 60, 1), 0);
-  assert.equal(H.heroLeakRate(1, 0, 60, 1), 0, 'no peak, no flow scale');
-  assert.equal(H.heroLeakRate(2, 2, 100, 1), H.HERO_LEAK_PEAK_RATE, 'the peak flow at 100 years per second gives the peak rate');
-  const base = H.heroLeakRate(1, 4, 30, 1);
-  assert.ok(Math.abs(H.heroLeakRate(2, 4, 30, 1) - 2 * base) < 1e-12, 'twice the flow, twice the rate');
-  assert.ok(Math.abs(H.heroLeakRate(1, 4, 30, 4) - 4 * base) < 1e-12, 'four times the speed, four times the rate');
-  assert.ok(Math.abs(H.heroLeakRate(1, 4, 60, 1) - 2 * base) < 1e-12, 'twice the years per second, twice the rate');
+test('the emission rate is 0 without flow and scales with flow and migration speed', () => {
+  assert.equal(H.heroLeakRate(0, 2, 60), 0);
+  assert.equal(H.heroLeakRate(1, 0, 60), 0, 'no peak, no flow scale');
+  assert.equal(H.heroLeakRate(2, 2, 100), H.HERO_LEAK_PEAK_RATE, 'the peak flow at 100 years per second gives the peak rate');
+  const base = H.heroLeakRate(1, 4, 30);
+  assert.ok(Math.abs(H.heroLeakRate(2, 4, 30) - 2 * base) < 1e-12, 'twice the flow, twice the rate');
+  assert.ok(Math.abs(H.heroLeakRate(1, 4, 60) - 2 * base) < 1e-12, 'twice the years per second, twice the rate');
 });
 
 test('the rise ends on the fault line at the roof height', () => {
@@ -123,8 +122,7 @@ test('the old leak marks are gone', () => {
   assert.match(css, /\.hero-contact--leaked \{ stroke: var\(--sim-glow-leaked\); \}/);
 });
 
-test('the player names the leaking fault and shows the band', () => {
-  assert.match(source, /, F\$\{leak\.fault \+ 1\} leaking/);
+test('the player names the leaking fault', () => {
   assert.match(source, /hero-player__leak">  ?· F\{leak\.fault \+ 1\} leaking/);
   assert.match(css, /\.hero-leak-readout \{ display: none; \}/, 'the card stays hidden on phones');
 });

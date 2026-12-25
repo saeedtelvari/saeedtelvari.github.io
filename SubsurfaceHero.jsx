@@ -5,7 +5,7 @@
 const { useEffect, useMemo, useRef, useState } = React;
 
 // ---- hero playback helpers (pure; tests/hero-model.test.js evaluates this block)
-const heroInitialPlayback = reducedMotion => ({ year: reducedMotion ? 400 : 0, playing: !reducedMotion });
+const heroInitialPlayback = reducedMotion => ({ year: reducedMotion ? HERO_YEARS : 0, playing: !reducedMotion });
 const heroShouldTick = ({ playing, visible, hidden }) => playing && visible && !hidden;
 const heroPhase = (year, injectionYears, ship = 'moored') => {
   if (year >= injectionYears) return 'migrating';
@@ -19,9 +19,7 @@ const HERO_SHIP_NEXT = { arriving: 'connecting', connecting: 'filling', filling:
 const heroShipStep = (ship, dt, wantMoored, seconds = HERO_SHIP_SECONDS) => {
   let { phase, p } = ship;
   if (wantMoored) {
-    // A restart reconnects a hose that is still coming off, or brings the carrier back in.
-    if (phase === 'disconnecting') { phase = 'connecting'; p = 1 - p; }
-    else if (phase === 'away' || phase === 'departing') { phase = 'arriving'; p = 0; }
+    if (phase === 'away') { phase = 'arriving'; p = 0; }
   } else if (phase === 'moored' || phase === 'filling') { phase = 'disconnecting'; p = 0; }
   else if (phase === 'connecting') { phase = 'disconnecting'; p = 1 - p; }
   else if (phase === 'arriving') return { phase: 'away', p: 1 };
@@ -31,7 +29,7 @@ const heroShipStep = (ship, dt, wantMoored, seconds = HERO_SHIP_SECONDS) => {
 };
 const heroCanAdvance = (year, injectionYears, ship) => year >= injectionYears || ship === 'moored';
 // Scrubbing is a jump in time, so the carrier jumps to where it belongs in that year.
-const heroShipFor = (year, injectionYears) => (year < injectionYears ? { phase: 'moored', p: 1 } : { phase: 'away', p: 1 });
+
 // Where the carrier is in its manoeuvre, as a sideways offset in site units at a constant size. It runs in
 // from beyond the right edge, slowing as it comes alongside, and leaves bow-first to the left, behind the
 // platform, fading into the dark.
@@ -91,8 +89,8 @@ const heroLeakRandom = seed => () => {
   return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
 };
 // Droplets per real second for one fault. The flow is relative to the peak flow of the run.
-const heroLeakRate = (flow, peak, yearsPerSecond, speed) =>
-  flow > 0 && peak > 0 ? HERO_LEAK_PEAK_RATE * Math.min(1, flow / peak) * yearsPerSecond * speed / 100 : 0;
+const heroLeakRate = (flow, peak, yearsPerSecond) =>
+  flow > 0 && peak > 0 ? HERO_LEAK_PEAK_RATE * Math.min(1, flow / peak) * yearsPerSecond / 100 : 0;
 // End of the rise: the fault line from -> to, continued up to the height riseY.
 const heroLeakRiseEnd = (from, to, riseY) => {
   const length = Math.hypot(to[0] - from[0], to[1] - from[1]);
@@ -214,21 +212,6 @@ const heroSimulateTimed = options => {
 };
 
 // ---- hero player helpers (pure; tests/hero-player.test.js evaluates this block)
-// The scrubber runs 0 to 1000. The injection years take the first 30 %, because the replay shows them slowly.
-const HERO_SCRUB_MAX = 1000;
-const HERO_SCRUB_BREAK = 300;
-const heroYearToScrub = (year, injectionYears, years) => {
-  const y = Math.max(0, Math.min(years, year));
-  if (!(injectionYears > 0) || !(injectionYears < years)) return HERO_SCRUB_MAX * y / years;
-  if (y <= injectionYears) return HERO_SCRUB_BREAK * y / injectionYears;
-  return HERO_SCRUB_BREAK + (HERO_SCRUB_MAX - HERO_SCRUB_BREAK) * (y - injectionYears) / (years - injectionYears);
-};
-const heroScrubToYear = (value, injectionYears, years) => {
-  const v = Math.max(0, Math.min(HERO_SCRUB_MAX, value));
-  if (!(injectionYears > 0) || !(injectionYears < years)) return years * v / HERO_SCRUB_MAX;
-  if (v <= HERO_SCRUB_BREAK) return injectionYears * v / HERO_SCRUB_BREAK;
-  return injectionYears + (years - injectionYears) * (v - HERO_SCRUB_BREAK) / (HERO_SCRUB_MAX - HERO_SCRUB_BREAK);
-};
 // The run time of this hero model, in browser seconds. A very short run reads "under 0.1 s".
 const heroReceiptTime = milliseconds => {
   const seconds = milliseconds / 1000;
@@ -476,6 +459,7 @@ const heroPlumePaths = ({ layer, roof, floor }, h, hMax, above = null) => {
 
 // Linear interpolation between two recorded years, so slow playback moves smoothly.
 const heroFrameAt = (run, year) => {
+  if (run.end) return run.end;
   const y0 = Math.floor(year), y1 = Math.min(run.years, y0 + 1), t = year - y0;
   const a = HeroGeology.frameOf(run, y0), b = HeroGeology.frameOf(run, y1);
   const mix = (p, q) => (t > 0 ? Float32Array.from(p, (v, i) => v + (q[i] - v) * t) : p);
@@ -487,6 +471,27 @@ const heroFrameAt = (run, year) => {
     methane: { cap: a.methane.cap + (b.methane.cap - a.methane.cap) * t, leaked: a.methane.leaked + (b.methane.leaked - a.methane.leaked) * t } };
 };
 
+// Full scale of the push bar for each fault: its largest buoyancy plus overpressure while it leaks, rounded up to a whole bar.
+// A fault that never leaks uses all years, and its seal limit, so that the whole bar stays in view.
+const heroPushScale = run => {
+  const firstLeakYears = heroLeakFirstYears(run.faultFlow, run.faults, run.years);
+  return HERO_FAULTS.map((fault, i) => {
+    const cell = heroSection.faultCells[i][0], { distance } = heroSection.leak[i], sums = [];
+    const leaks = firstLeakYears[i] >= 0;
+    for (let y = 0; y <= run.years; y++) {
+      if (!leaks || run.faultFlow[y * run.faults + i] > 0) sums.push(run.h[0][y * run.nodes + cell] * HeroGeology.BAR_PER_HEAD + HeroGeology.overpressure(distance, y, run.injectionYears));
+    }
+    if (!leaks) sums.push(heroGeology.faults[i].entryPressure);
+    return heroLeakScaleBar(sums);
+  });
+};
+// The run plays one time and stays at its end. Then only its last frame is necessary, so the arrays of all the years go.
+const heroRunEnd = run => {
+  const own = value => (ArrayBuffer.isView(value) ? value.slice() : value);
+  const end = Object.fromEntries(Object.entries(heroFrameAt(run, run.years)).map(([key, value]) => [key, own(value)]));
+  return { ...run, end, S: [], h: [], hMax: [], G: [] };
+};
+
 const SubsurfaceHero = ({ onNavigate }) => {
   const heroRef = useRef(null);
   const sectionRef = useRef(null);
@@ -495,7 +500,6 @@ const SubsurfaceHero = ({ onNavigate }) => {
   const [run, setRun] = useState(null);
   const [year, setYear] = useState(initial.year);
   const [playing, setPlaying] = useState(initial.playing);
-  const [speed, setSpeed] = useState(1);
   const [visible, setVisible] = useState(true);
   const [hidden, setHidden] = useState(() => document.hidden);
   const [exaggeration, setExaggeration] = useState(2);
@@ -539,14 +543,15 @@ const SubsurfaceHero = ({ onNavigate }) => {
   // The model runs once per page load, off the main thread when possible.
   useEffect(() => {
     const options = { years: HERO_YEARS };
+    const read = data => { const next = { ...data, pushScale: heroPushScale(data) }; setRun(initial.playing ? next : heroRunEnd(next)); };
     if (!window.Worker) {
-      const timer = setTimeout(() => setRun(heroSimulateTimed(options)), 0);
+      const timer = setTimeout(() => read(heroSimulateTimed(options)), 0);
       return () => clearTimeout(timer);
     }
     const worker = new Worker('./hero-simulation-worker.js?v=12');
     // The worker has one job. It stops after it, so its memory goes back to the computer.
-    worker.onmessage = event => { setRun(event.data); worker.terminate(); };
-    worker.onerror = () => setRun(heroSimulateTimed(options));
+    worker.onmessage = event => { read(event.data); worker.terminate(); };
+    worker.onerror = () => read(heroSimulateTimed(options));
     worker.postMessage({ geology: heroGeology, options });
     return () => worker.terminate();
   }, []);
@@ -572,7 +577,6 @@ const SubsurfaceHero = ({ onNavigate }) => {
     return () => sizes.disconnect();
   }, []);
 
-  // A scrub, a restart or the end of the run cancels a pass at once.
   const cancelSurvey = () => {
     surveyRef.current = { active: false, u: 0, factor: 1, year: 0, dir: 1 };
     setSurvey(null);
@@ -583,7 +587,7 @@ const SubsurfaceHero = ({ onNavigate }) => {
     surveyRef.current = { active: true, u: 0, factor: 1, year: at, dir: heroSurveyDirection(surveyCount.current++) };
     setSurvey({ year: at, id: surveyCount.current });
   };
-  // A pause stops the shut-in fade at once.
+  // A hero out of view stops the shut-in fade at once.
   useEffect(() => {
     if (!(late && heroShouldTick({ playing, visible, hidden })) && shutRef.current < HERO_SHUTIN_SECONDS) {
       shutRef.current = HERO_SHUTIN_SECONDS;
@@ -612,15 +616,15 @@ const SubsurfaceHero = ({ onNavigate }) => {
       if (run && heroCanAdvance(yearRef.current, injectionEnd, nextShip.phase)) {
         // The survey factor slows the model clock during a pass.
         const pass = surveyRef.current;
-        const next = Math.min(HERO_YEARS, yearRef.current + dt * HeroGeology.yearsPerSecond(yearRef.current, injectionEnd) * speed * pass.factor);
+        const next = Math.min(HERO_YEARS, yearRef.current + dt * HeroGeology.yearsPerSecond(yearRef.current, injectionEnd) * pass.factor);
         yearRef.current = next;
         setYear(next);
-        if (next >= HERO_YEARS) { surveyRef.current = { active: false, u: 0, factor: 1, year: 0, dir: 1 }; setSurvey(null); setPlaying(false); return; }
+        if (next >= HERO_YEARS) { surveyRef.current = { active: false, u: 0, factor: 1, year: 0, dir: 1 }; setSurvey(null); setPlaying(false); setRun(heroRunEnd); return; }
       }
-      // The pass time runs with the clock, so a pause, a hidden tab and a hero out of view freeze the pass.
+      // The pass time runs with the clock, so a hidden tab and a hero out of view freeze the pass.
       if (surveyRef.current.active) {
         const pass = surveyRef.current;
-        pass.u += dt * speed;
+        pass.u += dt;
         pass.factor = heroSurveyClock(pass.u);
         if (pass.u >= HERO_SURVEY_TOTAL) { surveyRef.current = { active: false, u: 0, factor: 1, year: 0, dir: 1 }; setSurvey(null); }
       }
@@ -631,33 +635,22 @@ const SubsurfaceHero = ({ onNavigate }) => {
     };
     frameId = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frameId);
-  }, [late, run, playing, speed, visible, hidden, shipSeconds]);
+  }, [late, run, playing, visible, hidden, shipSeconds]);
 
   const frame = useMemo(() => (run ? heroFrameAt(run, year) : null), [run, year]);
-  // The strongest leak of this run sets the scale of the droplet flow and of the band under the scrubber.
+  // The strongest leak of this run sets the scale of the droplet flow.
   const leakScale = useMemo(() => ({ peak: run ? run.faultFlow.reduce((max, v) => Math.max(max, v), 0) : 0 }), [run]);
   const firstLeakYears = useMemo(() => (run ? heroLeakFirstYears(run.faultFlow, run.faults, run.years) : []), [run]);
   // The methane that leaves its cap uses the same droplets, with its own flow, columns and tone.
   const gasScale = useMemo(() => (run ? { peak: run.gasFlow.reduce((max, v) => Math.max(max, v), 0), first: heroLeakFirstYears(run.gasFlow, run.faults, run.years) } : { peak: 0, first: [] }), [run]);
   const gasFrame = useMemo(() => (frame ? { faultFlow: frame.gasFlow, h: frame.g, h2: frame.g2 } : null), [frame]);
-  // Full scale of the push bar for each fault: its largest buoyancy plus overpressure while it leaks, rounded up to a whole bar.
-  // A fault that never leaks uses all years, and its seal limit, so that the whole bar stays in view.
-  const pushScale = useMemo(() => (run ? HERO_FAULTS.map((fault, i) => {
-    const cell = heroSection.faultCells[i][0], { distance } = heroSection.leak[i], sums = [];
-    const leaks = firstLeakYears[i] >= 0;
-    for (let y = 0; y <= run.years; y++) {
-      if (!leaks || run.faultFlow[y * run.faults + i] > 0) sums.push(run.h[0][y * run.nodes + cell] * HeroGeology.BAR_PER_HEAD + HeroGeology.overpressure(distance, y, run.injectionYears));
-    }
-    if (!leaks) sums.push(heroGeology.faults[i].entryPressure);
-    return heroLeakScaleBar(sums);
-  }) : []), [run, firstLeakYears]);
   const injectionYears = run ? run.injectionYears : 30;
   const leak = useMemo(() => (frame ? HeroGeology.leakReadout(heroGeology, heroSection, frame, year, injectionYears) : null), [frame, year, injectionYears]);
   // No fault leaks, but the mobile CO2 touches one at the storage roof: the card shows the fault that holds.
   const hold = useMemo(() => (frame && !leak ? heroLeakHold(HERO_FAULTS.map((fault, i) => ({
     h: frame.h[heroSection.faultCells[i][0]], distance: heroSection.leak[i].distance, entry: heroGeology.faults[i].entryPressure,
   })), year, injectionYears, HeroGeology.BAR_PER_HEAD, HeroGeology.overpressure) : null), [frame, leak, year, injectionYears]);
-  // A fault that starts to leak in playback reads "breaching" for 1.2 s. A scrub or a restart never starts it.
+  // A fault that starts to leak in playback reads "breaching" for 1.2 s.
   const [breachFault, setBreachFault] = useState(-1);
   const flowsRef = useRef(null);
   const breachTimer = useRef(0);
@@ -671,30 +664,15 @@ const SubsurfaceHero = ({ onNavigate }) => {
     breachTimer.current = setTimeout(() => setBreachFault(-1), HERO_BREACH_MS);
   }, [frame, playing]);
   useEffect(() => () => clearTimeout(breachTimer.current), []);
-  const clearBreach = () => { clearTimeout(breachTimer.current); setBreachFault(-1); };
   // CO2 is in the pipes while the carrier is connected during the injection years; its flow follows the clock.
   // After shut-in the tubing stays filled: the pulses ease to a stop, then the core goes dim.
   const shut = heroShutIn(year, injectionYears, shutSeconds);
-  const shutRate = 16 * HeroGeology.yearsPerSecond(injectionYears - 0.001, injectionYears) * speed;
+  const shutRate = 16 * HeroGeology.yearsPerSecond(injectionYears - 0.001, injectionYears);
   // Before the first year the CO2 fills the line at the speed of the pulses, so nothing jumps when the injection starts.
   const fill = year < injectionYears && ship.phase === 'filling' ? ship.p : 1;
   const flow = !run ? null : year < injectionYears ? (ship.phase === 'moored' ? heroFlowPhase(year)
     : ship.phase === 'filling' ? heroFlowPhase(year) - Math.round((1 - fill) * HERO_SHIP_SECONDS.filling * shutRate * 10) / 10 : null) : heroFlowPhase(injectionYears) + shut.travel * shutRate;
-  const jumpShip = value => {
-    shipRef.current = heroShipFor(value, injectionYears);
-    setShip(shipRef.current);
-    // A scrub sets the end state at once.
-    shutRef.current = HERO_SHUTIN_SECONDS;
-    setShutSeconds(HERO_SHUTIN_SECONDS);
-  };
   const controls = {
-    toggle: () => {
-      if (!playing && yearRef.current >= HERO_YEARS) { setYear(0); cancelSurvey(); surveyCount.current = 0; }
-      setPlaying(!playing);
-    },
-    scrub: value => { setYear(value); setPlaying(false); jumpShip(value); clearBreach(); cancelSurvey(); },
-    restart: () => { setYear(0); setPlaying(true); clearBreach(); cancelSurvey(); surveyCount.current = 0; shutRef.current = HERO_SHUTIN_SECONDS; setShutSeconds(HERO_SHUTIN_SECONDS); },
-    speed: () => setSpeed(s => (s === 1 ? 2 : s === 2 ? 4 : 1)),
     // A press starts a pass at the current year. A pass that runs, or a missing run, makes the press do nothing.
     survey: () => { if (run && !survey) startSurvey(yearRef.current); },
   };
@@ -705,21 +683,21 @@ const SubsurfaceHero = ({ onNavigate }) => {
       <Sky weather={scene} late={step >= 1} />
       <HeroSection sectionRef={sectionRef} />
       <HeroPlume frame={frame} />
-      {leakScale.peak > 0 && <HeroLeakFlow sectionRef={sectionRef} frame={frame} yearRef={yearRef} run={run} speed={speed} playing={playing} visible={visible} hidden={hidden}
+      {leakScale.peak > 0 && <HeroLeakFlow sectionRef={sectionRef} frame={frame} yearRef={yearRef} run={run} playing={playing} visible={visible} hidden={hidden}
         injectionYears={injectionYears} peak={leakScale.peak} firstYears={firstLeakYears} surveyRef={surveyRef} />}
-      {gasScale.peak > 0 && <HeroLeakFlow gas sectionRef={sectionRef} frame={gasFrame} yearRef={yearRef} run={run} speed={speed} playing={playing} visible={visible} hidden={hidden}
+      {gasScale.peak > 0 && <HeroLeakFlow gas sectionRef={sectionRef} frame={gasFrame} yearRef={yearRef} run={run} playing={playing} visible={visible} hidden={hidden}
         injectionYears={injectionYears} peak={gasScale.peak} firstYears={gasScale.first} surveyRef={surveyRef} />}
       <HeroWaterLive weather={scene} wellXPct={heroGeology.wellXPct} visible={visible} hidden={hidden} />
       <HeroOverlay />
       <HeroWell flow={flow} dim={shut.dim} fill={heroLineFill(fill, 'well')} />
       <HeroWater geology={heroGeology} faults={HERO_FAULTS} flow={flow} dim={shut.dim} fill={heroLineFill(fill, 'water')} />
-      <HeroInjectionFlow sectionRef={sectionRef} injecting={!!run && year < injectionYears && ship.phase === 'moored'} speed={speed} playing={playing} visible={visible} hidden={hidden} surveyRef={surveyRef} />
-      {survey && <HeroSurvey key={survey.id} sectionRef={sectionRef} run={run} surveyRef={surveyRef} year={survey.year} playing={playing} visible={visible} hidden={hidden} speed={speed} />}
+      <HeroInjectionFlow sectionRef={sectionRef} injecting={!!run && year < injectionYears && ship.phase === 'moored'} playing={playing} visible={visible} hidden={hidden} surveyRef={surveyRef} />
+      {survey && <HeroSurvey key={survey.id} sectionRef={sectionRef} run={run} surveyRef={surveyRef} year={survey.year} playing={playing} visible={visible} hidden={hidden} onEnd={cancelSurvey} />}
       {late && <SurfaceSite geology={heroGeology} flow={flow} hose={shut.hose} dim={shut.dim} fill={fill} cargo={heroShipCargo(year, injectionYears)} ship={ship} />}
       <HeroLabels />
-      <HeroLeakReadout frame={frame} card={leak || hold} breachFault={breachFault} pushScale={pushScale} />
+      <HeroLeakReadout frame={frame} card={leak || hold} breachFault={breachFault} pushScale={run ? run.pushScale : []} />
       <Identity onNavigate={onNavigate} />
-      <HeroPlayer year={year} playing={playing} speed={speed} frame={frame} run={run} injectionYears={injectionYears} leak={leak}
+      <HeroPlayer year={year} frame={frame} run={run} injectionYears={injectionYears} leak={leak}
         ship={ship.phase} exaggeration={exaggeration} controls={controls} weather={scene} surveyOn={!!survey} />
     </section>
   );
@@ -923,7 +901,7 @@ const heroLeakDrawDrop = (ctx, q, gas = false) => {
 };
 
 // The engine owns the droplets of each fault. React never sees them.
-// tick() moves them in real time x speed while the hero clock advances. paint() draws one still frame.
+// tick() moves them in real time while the hero clock advances. paint() draws one still frame.
 const heroLeakEngine = canvas => {
   const ctx = canvas.getContext('2d');
   const size = { w: 0, h: 0, sx: 1, sy: 1, ox: 0, oy: 0 };
@@ -1019,20 +997,20 @@ const heroLeakEngine = canvas => {
       const flow = frame.faultFlow[i] || 0;
       if (mode === 'jump') { f.rand = heroLeakRandom(7 + i); f.drops.length = 0; f.carry = 0; f.on = false; }
       if (flow <= 0) { f.drops.length = 0; f.carry = 0; f.on = false; return; }
-      const rate = heroLeakRate(flow, L.peak, HeroGeology.yearsPerSecond(year, L.injectionYears) * (L.gas ? HERO_GAS_DROPS : 1), L.speed);
+      const rate = heroLeakRate(flow, L.peak, HeroGeology.yearsPerSecond(year, L.injectionYears) * (L.gas ? HERO_GAS_DROPS : 1));
       if (!f.on) {
         f.on = true;
         if (mode === 'tick' && !f.done && !L.reduced) f.onset = 0;
         else {
           // A scrub, a restart or a reduced-motion view: no fill and no ring, and a steady stream at once.
           f.done = true;
-          for (let n = 0; n < HERO_LEAK_WARM_STEPS; n++) update(i, frame, HERO_LEAK_WARM_STEP * L.speed, HERO_LEAK_WARM_STEP, rate);
+          for (let n = 0; n < HERO_LEAK_WARM_STEPS; n++) update(i, frame, HERO_LEAK_WARM_STEP, HERO_LEAK_WARM_STEP, rate);
         }
       }
       if (mode !== 'tick') return;
       if (!f.done) { f.onset += dt; if (f.onset >= HERO_LEAK_ONSET) f.done = true; }
       // The survey factor cuts the emission: one droplet is one fixed leaked volume, and a pass runs fewer model years per second.
-      update(i, frame, dt * L.speed, dt * L.surveyRef.current.factor, f.done || f.onset > 0.45 ? rate : 0);
+      update(i, frame, dt, dt * L.surveyRef.current.factor, f.done || f.onset > 0.45 ? rate : 0);
     });
   };
 
@@ -1113,15 +1091,15 @@ const heroLeakEngine = canvas => {
 };
 
 // One canvas over the section. The loop runs only while a fault leaks, playback runs, the hero is in view and the tab is visible.
-// It reads the frame, the year, the speed and the run through refs, so React does not render for each droplet.
-const HeroLeakFlow = ({ sectionRef, frame, yearRef, run, speed, playing, visible, hidden, injectionYears, peak, firstYears, surveyRef, gas = false }) => {
+// It reads the frame, the year and the run through refs, so React does not render for each droplet.
+const HeroLeakFlow = ({ sectionRef, frame, yearRef, run, playing, visible, hidden, injectionYears, peak, firstYears, surveyRef, gas = false }) => {
   const canvasRef = useRef(null);
   const engineRef = useRef(null);
   const reduced = useMemo(() => siteReducedMotion(), []);
   const leaking = !!frame && frame.faultFlow.some(v => v > 0);
   const running = !reduced && leaking && heroShouldTick({ playing, visible, hidden });
   const live = useRef(null);
-  live.current = { frame, yearRef, run, speed, injectionYears, peak, firstYears, reduced, surveyRef, gas };
+  live.current = { frame, yearRef, run, injectionYears, peak, firstYears, reduced, surveyRef, gas };
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -1156,7 +1134,7 @@ const HeroLeakFlow = ({ sectionRef, frame, yearRef, run, speed, playing, visible
     return () => cancelAnimationFrame(frameId);
   }, [running]);
 
-  // Pause, scrub and reduced motion: one still frame whenever the frame changes.
+  // The end of the run and reduced motion: one still frame whenever the frame changes.
   useEffect(() => {
     if (!running && engineRef.current) engineRef.current.paint(live.current);
   }, [frame, run, running]);
@@ -1264,9 +1242,9 @@ const heroInjectionEngine = canvas => {
     },
     // emit is false after shut-in: no new droplets start and the live ones finish.
     // emitScale is the survey factor. It cuts the emission only, and the droplets keep their speed.
-    tick(dt, emit, speed, emitScale = 1) {
+    tick(dt, emit, emitScale = 1) {
       if (!geo) return;
-      if (emit) carry = Math.min(2, carry + HERO_INJ_RATE * speed * dt * emitScale);
+      if (emit) carry = Math.min(2, carry + HERO_INJ_RATE * dt * emitScale);
       while (emit && carry >= 1 && drops.length < HERO_INJ_MAX) { drops.push(heroInjSpawn(rand, geo.ys, geo.cx)); carry -= 1; }
       for (let n = drops.length - 1; n >= 0; n--) {
         const p = drops[n];
@@ -1288,7 +1266,7 @@ const heroInjectionEngine = canvas => {
 
 // The loop runs only while CO2 flows, playback runs, the hero is in view, the tab is visible and motion is allowed.
 // After shut-in it runs on until the live droplets have finished, and then it stops.
-const HeroInjectionFlow = ({ sectionRef, injecting, speed, playing, visible, hidden, surveyRef }) => {
+const HeroInjectionFlow = ({ sectionRef, injecting, playing, visible, hidden, surveyRef }) => {
   const canvasRef = useRef(null);
   const engineRef = useRef(null);
   const reduced = useMemo(() => siteReducedMotion(), []);
@@ -1296,7 +1274,7 @@ const HeroInjectionFlow = ({ sectionRef, injecting, speed, playing, visible, hid
   const canRun = !reduced && heroShouldTick({ playing, visible, hidden });
   const go = canRun && (injecting || tail);
   const live = useRef(null);
-  live.current = { injecting, speed, surveyRef };
+  live.current = { injecting, surveyRef };
 
   useEffect(() => {
     const engine = heroInjectionEngine(canvasRef.current);
@@ -1314,7 +1292,7 @@ const HeroInjectionFlow = ({ sectionRef, injecting, speed, playing, visible, hid
   }, []);
 
   useEffect(() => { if (injecting && !reduced) setTail(true); }, [injecting, reduced]);
-  // No flow and no loop: a scrub, a restart or a pause after shut-in leaves no stale droplets.
+  // No flow and no loop: a hero out of view after shut-in leaves no stale droplets.
   useEffect(() => {
     if (!go && !injecting && engineRef.current) { engineRef.current.clear(); setTail(false); }
   }, [go, injecting]);
@@ -1331,7 +1309,7 @@ const HeroInjectionFlow = ({ sectionRef, injecting, speed, playing, visible, hid
       last = now;
       const engine = engineRef.current;
       if (!engine) return;
-      engine.tick(dt, live.current.injecting, live.current.speed, live.current.surveyRef.current.factor);
+      engine.tick(dt, live.current.injecting, live.current.surveyRef.current.factor);
       if (!live.current.injecting && !engine.count()) { cancelAnimationFrame(frameId); setTail(false); }
     };
     frameId = requestAnimationFrame(tick);
@@ -1404,9 +1382,9 @@ const HeroLeakReadout = ({ frame, card, breachFault, pushScale }) => {
 };
 
 /* =====================================================
-   Player — controls, the CO2 inventory and the scale note
+   Player — the year, the 4D button, the CO2 inventory and the notes
    ===================================================== */
-const HeroPlayer = ({ year, playing, speed, frame, run, injectionYears, leak, ship, exaggeration, controls, weather, surveyOn }) => {
+const HeroPlayer = ({ year, frame, run, injectionYears, leak, ship, exaggeration, controls, weather, surveyOn }) => {
   // The run time is known once per run. toLocaleString is slow, so the text is not built on every frame.
   const receipt = useMemo(() => (run && run.computeMs > 0 ? heroReceiptText(run.years, run.computeMs) : null), [run]);
   const done = year >= HERO_YEARS;
@@ -1419,24 +1397,9 @@ const HeroPlayer = ({ year, playing, speed, frame, run, injectionYears, leak, sh
   // The notes on the model and the weather open above the player, so the buttons do not move.
   const [info, setInfo] = useState(false);
   return (
-    <div className="hero-player" role="group" aria-label="Live model controls">
-      <div className="hero-player__controls">
-        <button type="button" className="hero-player__play" onClick={controls.toggle} aria-label={playing ? 'Pause simulation' : 'Play simulation'}>
-          <Icon name={playing ? 'pause' : 'play'} size={14} />
-        </button>
-        <span className="hero-player__track">
-          <input className="hero-player__scrub" type="range" min="0" max={HERO_SCRUB_MAX} step="1" value={Math.round(heroYearToScrub(year, injectionYears, HERO_YEARS))}
-            aria-label="Simulation year" aria-valuetext={`Year ${shownYear}, ${phase}${leak ? `, F${leak.fault + 1} leaking` : ''}`}
-            onChange={event => controls.scrub(heroScrubToYear(parseFloat(event.target.value), injectionYears, HERO_YEARS))} />
-          <i className="hero-player__injtick" aria-hidden="true" />
-        </span>
-        <button type="button" className="hero-player__small" onClick={controls.restart} aria-label="Restart simulation">
-          <Icon name="restart" size={15} />
-        </button>
-      </div>
+    <div className="hero-player" role="group" aria-label="Live model">
       <div className="hero-player__head">
         <p className="hero-player__title">Year <span className="hero-player__year">{shownYear}</span> <span className="hero-player__phase">{phase}</span>{leak && <span className="hero-player__leak"> · F{leak.fault + 1} leaking</span>}</p>
-        <button type="button" className="hero-player__small hero-player__speed" onClick={controls.speed} aria-label={`${speed}× playback speed`}>{speed}×</button>
         <button type="button" className="hero-player__small hero-player__survey" onClick={controls.survey} disabled={!run}
           aria-pressed={surveyOn ? 'true' : 'false'} aria-label="Run a 4D seismic survey" title="Run a 4D seismic survey">4D</button>
         <button type="button" className="hero-player__small hero-player__about" onClick={() => setInfo(!info)} aria-expanded={info} aria-controls="hero-player-info"

@@ -181,7 +181,7 @@ test('the hero mounts the heavy scenery in a second step, as a transition', () =
 
 test('the clock waits for the platform, because a per-frame update would restart the transition', () => {
   assert.match(hero, /if \(!late \|\| !heroShouldTick\(\{ playing, visible, hidden \}\)\) return undefined;/);
-  assert.match(hero, /\[late, run, playing, speed, visible, hidden, shipSeconds\]/);
+  assert.match(hero, /\[late, run, playing, visible, hidden, shipSeconds\]/);
 });
 
 test('the weather reaches the sky through custom properties, so the big sky parts do not build again', () => {

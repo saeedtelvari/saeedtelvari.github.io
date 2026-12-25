@@ -1,4 +1,4 @@
-// The player and the fault card of the hero: the scrubber map, the badge, the end state and the card states.
+// The player and the fault card of the hero: the one run, the badge, the end state and the card states.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -8,32 +8,26 @@ const source = fs.readFileSync(path.join(__dirname, '..', 'SubsurfaceHero.jsx'),
 const css = fs.readFileSync(path.join(__dirname, '..', 'colors_and_type.css'), 'utf8');
 const between = (a, b) => source.slice(source.indexOf(a), source.indexOf(b));
 const P = new Function(`${between('// ---- hero player helpers', '// ---- end hero player helpers')}
-return { HERO_SCRUB_MAX, HERO_SCRUB_BREAK, heroYearToScrub, heroScrubToYear, heroReceiptTime, heroReceiptText };`)();
+return { heroReceiptTime, heroReceiptText };`)();
 const L = new Function(`${between('// ---- hero leak helpers', '// ---- end hero leak helpers')}
 return { heroLeakLine, heroLeakHold, heroLeakMode, heroLeakTitle, heroLeakStarted, heroLeakGauge, HERO_BREACH_MS };`)();
 
-test('the scrubber maps the injection years to the first 30 % and round trips', () => {
-  assert.equal(P.heroYearToScrub(0, 30, 2000), 0);
-  assert.equal(P.heroYearToScrub(30, 30, 2000), 300, 'the break is at 30 %');
-  assert.equal(P.heroYearToScrub(2000, 30, 2000), 1000);
-  assert.equal(P.heroYearToScrub(15, 30, 2000), 150);
-  assert.equal(P.heroScrubToYear(300, 30, 2000), 30);
-  assert.equal(P.heroScrubToYear(1000, 30, 2000), 2000);
-  for (const year of [0, 7, 29.5, 30, 31, 45, 600, 1999, 2000]) {
-    const back = P.heroScrubToYear(P.heroYearToScrub(year, 30, 2000), 30, 2000);
-    assert.ok(Math.abs(back - year) < 1e-9, `year ${year}: ${back}`);
-  }
-  assert.equal(P.heroYearToScrub(5000, 30, 2000), 1000, 'the year is clamped');
-  assert.equal(P.heroScrubToYear(-5, 30, 2000), 0);
-  assert.equal(P.heroYearToScrub(1000, 0, 2000), 500, 'no injection, a straight line');
+test('the model runs one time and has no replay controls', () => {
+  assert.doesNotMatch(source, /hero-player__(play|scrub|speed|track|injtick)|setSpeed|Restart simulation/);
+  assert.doesNotMatch(css, /hero-player__(play|scrub|track|injtick|controls)/);
+  assert.equal((source.match(/setPlaying\(/g) || []).length, 1, 'only the end of the run stops it');
 });
 
-test('the scrubber input and the tick use the scrub space', () => {
-  assert.match(source, /max=\{HERO_SCRUB_MAX\}/);
-  assert.match(source, /value=\{Math\.round\(heroYearToScrub\(year, injectionYears, HERO_YEARS\)\)\}/);
-  assert.match(source, /controls\.scrub\(heroScrubToYear\(parseFloat\(event\.target\.value\), injectionYears, HERO_YEARS\)\)/);
-  assert.match(source, /aria-valuetext=\{`Year \$\{shownYear\}, \$\{phase\}\$\{leak \? `, F\$\{leak\.fault \+ 1\} leaking` : ''\}`\}/, 'the spoken value stays in years');
-  assert.match(css, /\.hero-player__injtick \{[^}]*left: 30%/);
+test('at the end only the last frame stays in memory, and it is the same picture', () => {
+  const years = 3, nodes = 2, faults = 1, all = () => [0, 1].map(k => Float32Array.from({ length: (years + 1) * nodes }, (_, i) => i + 10 * k));
+  const run = { years, nodes, faults, S: all(), h: all(), hMax: all(), G: all(), faultFlow: new Float32Array(4).fill(2), gasFlow: new Float32Array(4), inventory: new Float64Array(16).fill(5), methane: new Float64Array(8), pushScale: [1] };
+  const E = new Function('HeroGeology', `${source.match(/const heroFrameAt = [\s\S]*?\n};/)[0]}\n${source.match(/const heroRunEnd = [\s\S]*?\n};/)[0]}\nreturn { heroFrameAt, heroRunEnd };`)(require('../hero-geology.js'));
+  const before = E.heroFrameAt(run, years), end = E.heroRunEnd(run), after = E.heroFrameAt(end, years);
+  assert.deepEqual(after, before);
+  for (const key of ['S', 'h', 'hMax', 'G']) assert.equal(end[key].length, 0, `${key} is free`);
+  for (const key of ['h', 'hMax', 'h2', 'g', 'g2']) assert.equal(after[key].buffer.byteLength, nodes * 4, `${key} does not hold the old array`);
+  assert.deepEqual(end.pushScale, [1]);
+  assert.match(source, /setPlaying\(false\); setRun\(heroRunEnd\); return;/);
 });
 
 test('the end state reads "complete" and shows the simulator link only at the end', () => {
@@ -108,9 +102,7 @@ test('a breach starts only from playback', () => {
   assert.deepEqual(L.heroLeakStarted([0, 0], [0, 1]), [1]);
   assert.deepEqual(L.heroLeakStarted([0, 1], [0, 2]), [], 'a fault that already leaks does not start');
   assert.deepEqual(L.heroLeakStarted(null, [0, 0]), []);
-  assert.match(source, /flows && playing \? heroLeakStarted\(flowsRef\.current, flows\) : \[\]/, 'a paused scrub never starts it');
-  assert.match(source, /scrub: value => \{[^}]*clearBreach\(\)/);
-  assert.match(source, /restart: \(\) => \{[^}]*clearBreach\(\)/);
+  assert.match(source, /flows && playing \? heroLeakStarted\(flowsRef\.current, flows\) : \[\]/, 'only the run starts it');
 });
 
 test('the bar has labels and a scale for a fault that never leaks', () => {

@@ -46,14 +46,6 @@ test('the CV PDF is off the site until its print layout is fixed, and the Contac
   assert.match(read('HomeSections.jsx'), /<p className="contact__cv"><a href="\.\/cv\.html">CV<\/a><\/p>/);
 });
 
-test('the speed button name contains its visible text', () => {
-  const hero = read('SubsurfaceHero.jsx');
-  const button = hero.match(/hero-player__speed"[^>]*aria-label=\{`([^`]*)`\}>([^<]*)</);
-  assert.ok(button, 'the speed button was found');
-  assert.equal(button[2], '{speed}×');
-  assert.ok(button[1].includes('${speed}×'), `the name "${button[1]}" starts with the visible text`);
-});
-
 test('the BibTeX of the VE paper is an @article entry with the journal, the DOI and the year', () => {
   const sandbox = new Function(`${read('site-content.js')}\nreturn SITE_PUBLICATIONS;`);
   const paper = sandbox().find(pub => pub.id === 've-depleted-gas-2026');

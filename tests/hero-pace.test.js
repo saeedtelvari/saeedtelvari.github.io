@@ -69,7 +69,7 @@ test('each live loop follows the pace, and the stars are not there by day', () =
 
 test('the art keeps its memory small', () => {
   const hero = read('SubsurfaceHero.jsx'), descent = read('GeologicalDescent.jsx');
-  assert.match(hero, /setRun\(event\.data\); worker\.terminate\(\);/, 'the worker stops after its run');
+  assert.match(hero, /read\(event\.data\); worker\.terminate\(\);/, 'the worker stops after its run');
   assert.match(descent, /DESCENT_LIGHT_SCALE = 1 \/ 3/);
   assert.doesNotMatch(descent, /feTurbulence|descent-wrap-mask/, 'no filter and no mask in a pattern');
   for (const rock of ['sandstone', 'limestone', 'shale', 'siltstone', 'dolomite', 'basement', 'grain']) assert.ok(fs.statSync(path.join(__dirname, `../assets/rock-${rock}.webp`)).size < 90000);
