@@ -468,7 +468,7 @@ const GeologicalDescent = ({ children }) => {
   const canvasRef = React.useRef(null);
 
   React.useEffect(() => {
-    if (!artReady || !canvasRef.current) return undefined;
+    if (!artReady || !canvasRef.current || siteLite) return undefined; // a phone has no canvas over the rock
     return descentFlow(canvasRef.current, flowRef);
   }, [artReady]);
 
@@ -615,7 +615,7 @@ const rise = depth(i + share, at + a) - depth(i + share, at - a);
         <defs>
           {/* The photos give the grain only: each file is one grey tile with no seam. The colour comes from the flat bed below them.
               Filters and masks inside a pattern gave the same picture, but the browser kept many large copies of it in memory. */}
-          {materials.map(material => (
+          {!siteLite && materials.map(material => (
             <pattern className="descent-material" key={material} id={`descent-rock-${material}`} width="840" height="840" patternUnits="userSpaceOnUse">
               <image href={texturesOn ? `./assets/rock-${material}.webp?v=1` : undefined} width="840" height="840" preserveAspectRatio="none" />
             </pattern>
@@ -654,9 +654,9 @@ const rise = depth(i + share, at + a) - depth(i + share, at - a);
         {rocks.map((name, i) => (
           <g key={i}>
             <path data-bed={i} data-rock={name} d={beds[i]} fill={colors[i]} />
-            {name !== 'salt' && <path className="descent-rock" d={beds[i]} fill={`url(#descent-rock-${photo[name] || name})`} />}
+            {name !== 'salt' && !siteLite && <path className="descent-rock" d={beds[i]} fill={`url(#descent-rock-${photo[name] || name})`} />}
             <path d={beds[i]} fill="url(#descent-bed-light)" />
-            <path d={beds[i]} fill="url(#descent-grain)" opacity={name === 'sandstone' || name === 'siltstone' || name === 'conglomerate' ? '.09' : '.04'} />
+            {!siteLite && <path d={beds[i]} fill="url(#descent-grain)" opacity={name === 'sandstone' || name === 'siltstone' || name === 'conglomerate' ? '.09' : '.04'} />}
             <g clipPath={`url(#descent-bed-${i})`} fill="none">{inner(name, i)}</g>
           </g>
         ))}
@@ -705,12 +705,12 @@ const rise = depth(i + share, at + a) - depth(i + share, at - a);
         {/* The faint trace of each hidden skeleton. The light draws the clear picture (descentFlow). */}
         {skeletons.filter(it => it.hidden).map(it => (
           <g key={it.kind} data-skeleton-trace={it.kind} transform={`translate(${fix(it.x)} ${fix(it.y)}) rotate(${fix(it.turn)}) scale(${fix(it.size)})`} fill="rgb(240 231 208)">
-            <path d={DESCENT_SKELETONS[it.kind].skin} fillOpacity={siteReducedMotion() ? .11 : .012} />
-            <path d={DESCENT_SKELETONS[it.kind].d} fillOpacity={siteReducedMotion() ? .5 : .055} />
+            <path d={DESCENT_SKELETONS[it.kind].skin} fillOpacity={siteLite || siteReducedMotion() ? .11 : .012} />
+            <path d={DESCENT_SKELETONS[it.kind].d} fillOpacity={siteLite || siteReducedMotion() ? .5 : .055} />
           </g>
         ))}
       </svg>
-      <div className="descent-live descent-motion" data-visible="false" aria-hidden="true"><canvas ref={canvasRef} /><canvas className="descent-finds" hidden /></div>
+      <div className="descent-live descent-motion" data-visible="false" aria-hidden="true">{!siteLite && <><canvas ref={canvasRef} /><canvas className="descent-finds" hidden /></>}</div>
     </React.Fragment>
   );
   }, [artReady, heights, width, texturesOn]);

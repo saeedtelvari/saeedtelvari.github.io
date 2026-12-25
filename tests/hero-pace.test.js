@@ -6,7 +6,7 @@ const path = require('node:path');
 const read = name => fs.readFileSync(path.join(__dirname, '..', name), 'utf8').replace(/\r\n/g, '\n');
 const make = () => {
   const root = { dataset: {} };
-  return { root, ...new Function('document', `${read('HeroPace.js')}\nreturn { heroPace, heroPaceSet, heroPaceJudge, HERO_PACE_FRAME_MS };`)({ documentElement: root }) };
+  return { root, ...new Function('document', `const siteLite = 0;\n${read('HeroPace.js')}\nreturn { heroPace, heroPaceSet, heroPaceJudge, HERO_PACE_FRAME_MS };`)({ documentElement: root }) };
 };
 // Feeds frames of a fixed length for some seconds and gives the last level.
 const play = (judge, clock, ms, seconds) => {

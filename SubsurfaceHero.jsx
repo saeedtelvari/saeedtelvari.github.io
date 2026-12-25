@@ -808,7 +808,7 @@ const HeroRockDetail = React.memo(({ wide, tall }) => {
   return <g data-layer="geology-texture">
     <defs>
       {/* Each file is one grey tile with no seam, the same as in the rock below (GeologicalDescent.jsx). */}
-      {[...new Set(Object.values(photo))].map(name => (
+      {!siteLite && [...new Set(Object.values(photo))].map(name => (
         <pattern key={name} id={`hero-photo-${name}`} width="840" height="840" patternUnits="userSpaceOnUse" patternTransform={`scale(${ux} ${uy})`}>
           <image href={`./assets/rock-${name}.webp?v=1`} width="840" height="840" preserveAspectRatio="none" />
         </pattern>
@@ -824,7 +824,7 @@ const HeroRockDetail = React.memo(({ wide, tall }) => {
           <g key={bed.key} clipPath={`url(#hero-bed-${bed.key})`} data-rock={bed.rock}>
             {/* The tone is in the same group as the photo, so the photo blends with it. */}
             <path d={bed.d} fill={bed.fill} />
-            <path d={bed.clip} fill={`url(#hero-photo-${photo[bed.rock]})`} className="hero-bed-photo" />
+            {!siteLite && <path d={bed.clip} fill={`url(#hero-photo-${photo[bed.rock]})`} className="hero-bed-photo" />}
             {heroBedMarks(bed, bed.seed, wide, tall).map((mark, i) => <path key={i} d={mark.d} fill={mark.fill || 'none'} fillOpacity={mark.fill ? mark.opacity : undefined}
               stroke={mark.stroke} strokeOpacity={mark.stroke ? mark.opacity : undefined} strokeWidth={mark.width} strokeDasharray={mark.dash} vectorEffect="non-scaling-stroke" />)}
             <path d={`M${heroTrace(line(bed.floor))}`} className="hero-bed-shade" vectorEffect="non-scaling-stroke" />

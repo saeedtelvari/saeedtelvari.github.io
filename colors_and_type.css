@@ -1661,6 +1661,14 @@ body:has(#app-loader) .hero-rain-drop { animation-play-state: paused; }
 :root[data-pace="2"] .hero-cloud { opacity: 1; }
 :root[data-pace="2"] :is(.hero-cloud--late, .hero-rain) { display: none; }
 :root[data-pace="2"] .hero-bed-photo { display: none; }
+/* The light version for phones (SiteLite.js): no blur, no filter and no moving layer in the sky. The still version has no motion. */
+:root[data-lite] * { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+:root[data-lite] .app-header--site.is-scrolled .app-header__bar { background: #0f1722; }
+:root[data-lite] .hero-svg--plume, :root[data-lite] .hero-svg--plume * { filter: none !important; }
+:root[data-lite] :is(.hero-cloud, .hero-snow-sheet, .hero-rotor) { animation: none !important; }
+:root[data-lite] .hero-cloud { opacity: 1; }
+:root[data-lite] :is(.hero-cloud--late, .hero-rain) { display: none; }
+:root[data-lite="2"] *, :root[data-lite="2"] *::before, :root[data-lite="2"] *::after { animation: none !important; transition: none !important; }
 
 /* =====================================================
    ACCESSIBILITY & FOCUS RINGS

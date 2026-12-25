@@ -32,7 +32,8 @@ const siteLegacyTarget = hash => ({
 // ---- end navigation helpers
 
 const siteHref = id => (SITE_NAV_ITEMS.find(item => item.id === id) || { href: './index.html' }).href;
-const siteReducedMotion = () => !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+// The still version for a phone after a crash has no motion too.
+const siteReducedMotion = () => siteLite === 2 || !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
 
 const siteScrollTo = id => {
   const behavior = siteReducedMotion() ? 'auto' : 'smooth';

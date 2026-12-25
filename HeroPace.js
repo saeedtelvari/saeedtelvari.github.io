@@ -45,3 +45,5 @@ const heroPaceWatch = () => {
   frame = requestAnimationFrame(tick);
   return () => cancelAnimationFrame(frame);
 };
+// A phone starts at level 1, and its still version at level 2.
+if (siteLite) heroPaceSet(siteLite);
