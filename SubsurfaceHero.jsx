@@ -203,6 +203,7 @@ const heroPercentText = (value, total) => {
 };
 
 const HERO_YEARS = 2000;
+const HERO_CLOCK_FRAME_MS = 30;
 
 // The main-thread fallback times the run like the worker does. computeMs is in milliseconds.
 const heroSimulateTimed = options => {
@@ -507,6 +508,7 @@ const SubsurfaceHero = ({ onNavigate }) => {
   useEffect(() => {
     if (step < 1) React.startTransition(() => setStep(step + 1));
   }, [step]);
+  useEffect(() => (late && !siteReducedMotion() ? heroPaceWatch() : undefined), [late]);
   // The first paint never waits for the network. The hero starts with the cache or the typical night, then applies the live weather.
   const [weather, setWeather] = useState(() => heroWeatherInitial(window));
   // The daylight follows the clock at the North Sea point: the first paint already has the right light.
@@ -594,7 +596,9 @@ const SubsurfaceHero = ({ onNavigate }) => {
     if (!late || !heroShouldTick({ playing, visible, hidden })) return undefined;
     let frameId = 0, last = 0;
     const tick = now => {
-      const dt = last ? Math.min(0.1, (now - last) / 1000) : 0;
+      // Each step draws the whole section again, so the clock makes 30 steps per second at most.
+      if (last && now - last < Math.max(HERO_CLOCK_FRAME_MS, heroPace.ms)) { frameId = requestAnimationFrame(tick); return; }
+      const dt = last ? Math.min(0.2, (now - last) / 1000) : 0;
       last = now;
       const injectionEnd = run ? run.injectionYears : 30;
       const injecting = yearRef.current < injectionEnd;
@@ -1143,6 +1147,7 @@ const HeroLeakFlow = ({ sectionRef, frame, yearRef, run, speed, playing, visible
       frameId = requestAnimationFrame(tick);
       // The loop draws at 30 fps at most: a smaller canvas upload for the same look.
       if (last && now - last < HERO_LEAK_FRAME_MS) return;
+      if (last && now - last < heroPace.ms) return;
       const dt = last ? Math.min(0.1, (now - last) / 1000) : 0;
       last = now;
       if (engineRef.current) engineRef.current.tick(live.current, dt);
@@ -1321,6 +1326,7 @@ const HeroInjectionFlow = ({ sectionRef, injecting, speed, playing, visible, hid
       frameId = requestAnimationFrame(tick);
       // The loop draws at 30 fps at most.
       if (last && now - last < HERO_LEAK_FRAME_MS) return;
+      if (last && now - last < heroPace.ms) return;
       const dt = last ? Math.min(0.1, (now - last) / 1000) : 0;
       last = now;
       const engine = engineRef.current;
@@ -1495,7 +1501,7 @@ const Sky = ({ weather = HERO_WEATHER_DEFAULT, late = true } = {}) => {
       position: 'absolute', inset: 0, opacity: 'calc(1 - var(--wx-light, 0))',
       background: 'radial-gradient(ellipse at 95.5% 28%, rgba(159,183,209,0.1), transparent 52%)',
     }}/>
-    {late && <SkyBack moonPath={moonPath} source={sky ? sky.source : 'moon'} cirrus={cloudHigh * (1 - closed) > 0.05} />}
+    {late && <SkyBack stars={vars['--wx-stars'] > 0} moonPath={moonPath} source={sky ? sky.source : 'moon'} cirrus={cloudHigh * (1 - closed) > 0.05} />}
     {/* A dark left veil protects the identity. By day it is a deeper blue or grey of the same sky. */}
     <div className="hero-veil" />
     {late && <SkyFront weather={weather} rain={rain} snow={snow} />}
@@ -1505,9 +1511,10 @@ const Sky = ({ weather = HERO_WEATHER_DEFAULT, late = true } = {}) => {
 
 // Stars, sun, moon, clouds, overcast deck and fog. They mount in the second step, after the first paint.
 // data-light marks the disc that lights the sea: the sea reads the place of its light path from it.
-const SkyBack = ({ moonPath, source = 'moon', cirrus = false }) => (
+const SkyBack = ({ moonPath, source = 'moon', cirrus = false, stars = true }) => (
   <>
-    <SkyStars />
+    {/* No stars by day: 16 of them twinkle, and each one is a layer that the browser must handle at each frame. */}
+    {stars && <SkyStars />}
     <div className="hero-sunglow" />
     <div className="hero-moon" data-light={source === 'moon' ? 'on' : undefined} style={{ opacity: 'var(--wx-moon-op)' }}><SkyMoon moonPath={moonPath} /></div>
     <div className="hero-sun" data-light={source === 'sun' ? 'on' : undefined} />

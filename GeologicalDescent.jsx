@@ -390,10 +390,13 @@ const descentFlow = (canvas, flowRef) => {
     }
     finds(flow, area, view);
   };
+  let place = -1;
   const tick = now => {
     frame = requestAnimationFrame(tick);
-    if (now - last < 32 || box.dataset.visible !== 'true') return;
-    last = now;
+    if (now - last < Math.max(32, heroPace.ms) || box.dataset.visible !== 'true') return;
+    // On the slowest computers the light in the beds stands still. It draws again only for a scroll or for the mouse.
+    if (heroPace.level === 2 && !lamp.on && lamp.power < .01 && window.scrollY === place) return;
+    last = now; place = window.scrollY;
     lamp.x += (lamp.tx - lamp.x) * .16; lamp.y += (lamp.ty - lamp.y) * .16;
     lamp.power += ((lamp.on ? 1 : 0) - lamp.power) * .08;
     draw(now);
@@ -469,7 +472,8 @@ const GeologicalDescent = ({ children }) => {
     measure();
     const visibility = new IntersectionObserver(entries => {
       entries.forEach(entry => { entry.target.dataset.visible = String(entry.isIntersecting); });
-    });
+    // The rock starts at the lower edge of the first window. An edge that only touches the window does not count.
+    }, { rootMargin: '0px 0px -8px 0px' });
     root.querySelectorAll('.descent-motion').forEach(element => visibility.observe(element));
     liveRef.current = { root, measure, visibility };
     const textures = new IntersectionObserver(([entry]) => {

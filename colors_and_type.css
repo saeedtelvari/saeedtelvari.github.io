@@ -358,9 +358,11 @@ code, kbd, .mono {
 }
 .descent-live canvas { display: block; width: 100%; }
 /* The fossils in the rock. A slow light goes over them. */
-.descent-fossil { fill: rgba(219, 232, 244, .07); stroke: #dbe8f4; stroke-width: 1.1; stroke-linecap: round; stroke-linejoin: round; opacity: .42; animation: descentFossil 14s ease-in-out var(--wait, 0s) infinite alternate; }
+.descent-fossil { fill: rgba(219, 232, 244, .07); stroke: #dbe8f4; stroke-width: 1.1; stroke-linecap: round; stroke-linejoin: round; opacity: .42; }
+/* The light moves only while the rock is in view. */
+.geological-descent:has(.descent-live[data-visible="true"]) .descent-fossil { animation: descentFossil 14s ease-in-out var(--wait, 0s) infinite alternate; }
 @keyframes descentFossil { from { opacity: .3; } to { opacity: .62; } }
-@media (prefers-reduced-motion: reduce) { .descent-fossil { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .geological-descent .descent-fossil { animation: none !important; } }
 
 /* =====================================================
    SECTIONS — sheets over the descent. Each sheet has the colour of the rock behind it
@@ -946,7 +948,7 @@ body:has(#app-loader) .hero-rain-drop { animation-play-state: paused; }
 }
 
 .hero-reveal {
-  animation: heroTextReveal 700ms var(--ease-emil-out) both;
+  animation: heroTextReveal 700ms var(--ease-emil-out) backwards;
 }
 
 /* The pre-React shell is the same night sky, so the entrance starts at mount and plays
@@ -990,7 +992,7 @@ body:has(#app-loader) .hero-rain-drop { animation-play-state: paused; }
   background-clip: text;
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
-  animation: heroNameReveal 900ms var(--ease-emil-out) var(--name-delay) both;
+  animation: heroNameReveal 900ms var(--ease-emil-out) var(--name-delay) backwards;
 }
 
 .hero-name-ink::before,
@@ -1647,6 +1649,16 @@ body:has(#app-loader) .hero-rain-drop { animation-play-state: paused; }
 .hero-scene[data-visible="false"] *,
 .hero-scene[data-visible="false"] *::before,
 .hero-scene[data-visible="false"] *::after { animation-play-state: paused !important; }
+/* A slow computer (HeroPace.js). A paused animation keeps its layer, so these rules remove the animation.
+   Level 1 stops the movements inside the drawings and the twinkle of the stars.
+   Level 2 stops all ambient motion and removes the photo grain, which must blend with the rock. */
+:root:is([data-pace="1"], [data-pace="2"]) :is(.hero-scene, .geological-descent) svg *,
+:root:is([data-pace="1"], [data-pace="2"]) :is(.hero-water__light, .hero-water__ping, .hero-bed-crab),
+:root:is([data-pace="1"], [data-pace="2"]) .hero-star-twinkle::before,
+:root[data-pace="2"] :is(.hero-cloud, .hero-snow-sheet, .hero-rotor) { animation: none !important; }
+:root[data-pace="2"] .hero-cloud { opacity: 1; }
+:root[data-pace="2"] :is(.hero-cloud--late, .hero-rain) { display: none; }
+:root[data-pace="2"] .hero-bed-photo { display: none; }
 
 /* =====================================================
    ACCESSIBILITY & FOCUS RINGS

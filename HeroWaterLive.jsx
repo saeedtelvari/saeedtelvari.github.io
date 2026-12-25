@@ -429,14 +429,14 @@ const HeroWaterLive = ({ weather, wellXPct, visible, hidden }) => {
     const fit = () => {
       const { width, height } = canvas.getBoundingClientRect();
       if (!width || height <= HERO_WATER_SPRAY) return;
-      engine.resize(width, height - HERO_WATER_SPRAY, Math.min(2, window.devicePixelRatio || 1));
+      engine.resize(width, height - HERO_WATER_SPRAY, Math.min(heroPace.level ? 1 : 2, window.devicePixelRatio || 1));
       engine.paint(live.current.params, timeRef.current, live.current.wellXPct);
     };
     fit();
-    if (!('ResizeObserver' in window)) return () => { engineRef.current = null; };
-    const sizes = new ResizeObserver(fit);
-    sizes.observe(canvas);
-    return () => { sizes.disconnect(); engineRef.current = null; };
+    heroPace.listeners.add(fit);
+    const sizes = 'ResizeObserver' in window ? new ResizeObserver(fit) : null;
+    if (sizes) sizes.observe(canvas);
+    return () => { heroPace.listeners.delete(fit); if (sizes) sizes.disconnect(); engineRef.current = null; };
   }, []);
 
   useEffect(() => {
@@ -445,6 +445,7 @@ const HeroWaterLive = ({ weather, wellXPct, visible, hidden }) => {
     const tick = now => {
       frameId = requestAnimationFrame(tick);
       if (last && now - last < HERO_WATER_FRAME_MS) return;
+      if (last && now - last < heroPace.ms) return;
       const dt = last ? Math.min(0.1, (now - last) / 1000) : 0;
       last = now;
       timeRef.current += dt;

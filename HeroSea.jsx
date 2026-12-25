@@ -428,7 +428,7 @@ const heroSeaDriver = (program, canvas) => {
   };
   const loop = now => {
     frame = raf(loop);
-    if (now - last < HERO_SEA_FRAME_MS - 1) return;
+    if (now - last < Math.max(HERO_SEA_FRAME_MS, params.frameMs || 0) - 1) return;
     last = now;
     draw(now);
   };
@@ -548,15 +548,15 @@ const HeroSea = ({ weather = HERO_WEATHER_DEFAULT }) => {
 
     // The size in device pixels, the moon position and the weather, for the shader.
     const measure = () => {
-      const scale = Math.min(HERO_SEA_DPR_CAP, window.devicePixelRatio || 1);
+      const scale = Math.min(heroPace.level ? 1 : HERO_SEA_DPR_CAP, window.devicePixelRatio || 1);
       const width = wrap.clientWidth, height = wrap.clientHeight, now = weatherRef.current;
       return {
-        scale, width: Math.max(1, Math.round(width * scale)), height: Math.max(1, Math.round(height * scale)),
+        frameMs: heroPace.ms, scale, width: Math.max(1, Math.round(width * scale)), height: Math.max(1, Math.round(height * scale)),
         moonX: width ? heroSeaMoonX(wrap) / width : 0.955, wind: now.wind, moon: now.moon, fog: Math.max(now.fog || 0, now.haze || 0), tones: now.tones, light: heroSeaLight(now), ...heroSeaSwell(now),
       };
     };
     // The loop runs only while the hero is on screen, the tab is visible and motion is allowed.
-    const wantRun = () => onScreen && !document.hidden && !reduceQuery.matches;
+    const wantRun = () => onScreen && heroPace.level < 2 && !document.hidden && !reduceQuery.matches;
     const fail = () => { if (!cancelled) setMode('svg'); };
 
     // The program is ready. Watch the page and fade the canvas in.
@@ -565,6 +565,8 @@ const HeroSea = ({ weather = HERO_WEATHER_DEFAULT }) => {
       const update = () => target.run(wantRun());
       document.addEventListener('visibilitychange', update);
       reduceQuery.addEventListener('change', update);
+      const pace = () => { target.set(measure(), true); update(); };
+      heroPace.listeners.add(pace);
       const observer = 'IntersectionObserver' in window ? new IntersectionObserver(([entry]) => {
         onScreen = entry.isIntersecting;
         update();
@@ -580,6 +582,7 @@ const HeroSea = ({ weather = HERO_WEATHER_DEFAULT }) => {
       teardown = () => {
         document.removeEventListener('visibilitychange', update);
         reduceQuery.removeEventListener('change', update);
+        heroPace.listeners.delete(pace);
         if (observer) observer.disconnect();
         if (sizes) sizes.disconnect();
         free();

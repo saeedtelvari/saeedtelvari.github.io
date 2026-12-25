@@ -134,7 +134,7 @@ test('the loop runs at 30 fps at most, only while the hero is in view and the ta
   assert.match(source, /heroShouldTick\(\{ playing: true, visible, hidden \}\)/);
   assert.match(source, /if \(!running\) return undefined;/);
   assert.match(source, /return \(\) => cancelAnimationFrame\(frameId\)/);
-  assert.match(source, /Math\.min\(2, window\.devicePixelRatio \|\| 1\)/);
+  assert.match(source, /Math\.min\(heroPace\.level \? 1 : 2, window\.devicePixelRatio \|\| 1\)/);
   assert.match(source, /new ResizeObserver\(fit\)/);
   assert.match(source, /ctx\.clearRect\(0, -HERO_WATER_SPRAY, width, height \+ HERO_WATER_SPRAY\)/);
 });
