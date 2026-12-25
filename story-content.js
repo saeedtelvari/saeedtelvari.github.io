@@ -54,7 +54,7 @@ const SITE_STORY = {
     ],
     ve: [
       'Gas is lighter than brine. Both the CO₂ and the methane rise to the top of each column.',
-      'The rock stays 3D, but the vertical cells go. VE solves one value per column, the plume thickness *h*, so it runs up to 100× faster.',
+      'The rock stays 3D, but the vertical cells go. VE solves one value per column, the plume thickness *h*, so it runs about two orders of magnitude faster.',
     ],
     live: ['This VE model runs in your browser.'],
   },

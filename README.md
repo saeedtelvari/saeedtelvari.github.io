@@ -13,7 +13,7 @@ React 18 (UMD) components. Babel precompiles them into three bundles. There are 
 
 1. **Homepage (`index.html`).** This is the restored earlier design. The tag `homepage-archive-2026-10` keeps the original.
    - **Hero (`SubsurfaceHero.jsx`).** A moonlit offshore platform above a live vertical-equilibrium (VE) section of CO₂ injected into a faulted saline aquifer. It has two buttons: "Open the VE simulator" (primary) and "How VE models work" (the story page).
-     - **Source of the claim.** "Up to 100× faster" links to the paper card (`#pub-ve-depleted-gas-2026`), as "(paper, 2026)".
+     - **Source of the claim.** "About two orders of magnitude faster" (the wording of the published paper, not "100×") links to the paper card (`#pub-ve-depleted-gas-2026`), as "(paper, 2026)".
      - **Text.** The top section is short on purpose: one sentence and a small player. The sections below keep their full text. Publications show the two latest papers first, and a button opens the others.
      - **Colour with depth.** Each section has the colour of the rock behind it: sea blue, green slate, plum shale and indigo (`DESCENT_ZONES` in `GeologicalDescent.jsx` and `--sec*` in `colors_and_type.css`). A canvas moves a slow, soft light through each bed.
      - **One art style.** The sky, the sea, the platform and the carrier follow the same rules: one navy palette; crisp man-made shapes and soft nature; three stroke weights; light on water is always short horizontal dashes; moonlight from the upper right; slow motion only, still under reduced motion.

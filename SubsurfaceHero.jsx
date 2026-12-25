@@ -2066,7 +2066,7 @@ const Identity = React.memo(({ onNavigate }) => (
     <p className="hero-role hero-reveal">PhD candidate, Heriot-Watt University</p>
     <HeroName variant="contour" />
     <p className="hero-summary hero-reveal">
-      I build fast models of CO<sub>2</sub> storage in depleted gas fields, up to 100× faster than full 3D{' '}
+      I build fast models of CO<sub>2</sub> storage in depleted gas fields, about two orders of magnitude faster than full 3D{' '}
       (<a className="hero-summary__source" href="#pub-ve-depleted-gas-2026" onClick={event => onNavigate && onNavigate('publications', event)}>paper, 2026</a>).
     </p>
     <div className="hero-actions hero-reveal">

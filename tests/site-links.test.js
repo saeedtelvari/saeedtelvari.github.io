@@ -183,7 +183,7 @@ test('the case-study wording of today and the true no-script text stay in the re
   const sections = read('HomeSections.jsx');
   assert.match(sections, /at field scale/);
   assert.doesNotMatch(sections, /28-case/);
-  assert.match(read('index.html'), /They reproduce compositional simulations, with speed-ups of up to 100× \(paper, 2026\)\./);
+  assert.match(read('index.html'), /They reproduce compositional simulations, about two orders of magnitude faster \(paper, 2026\)\./);
   // The loader repeats the hero summary. Only the no-script text must keep the true wording.
   assert.doesNotMatch(read('index.html').split('<noscript>').pop(), /faster than full 3D compositional models/);
 });

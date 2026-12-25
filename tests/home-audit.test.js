@@ -17,8 +17,8 @@ test('the hero summary links to the id of the paper card', () => {
   assert.ok(paper, 'the paper has a publication id');
   assert.equal(link[1], `pub-${paper[1]}`);
   assert.match(sections, /id=\{`pub-\$\{pub\.id\}`\}/, 'each publication card gets the id pub-<id>');
-  assert.match(hero, /up to 100× faster than full 3D/);
-  assert.match(read('index.html'), /up to 100× \(paper, 2026\)/);
+  assert.match(hero, /about two orders of magnitude faster than full 3D/);
+  assert.match(read('index.html'), /about two orders of magnitude faster \(paper, 2026\)/);
 });
 
 test('the top section stays short, and the publications show the two latest papers first', () => {
@@ -32,9 +32,9 @@ test('the top section stays short, and the publications show the two latest pape
   const plain = html => html.replace(/<[^>]*>/g, ' ').replace(/\{' '\}/g, ' ').replace(/\s+/g, ' ').trim();
   const hero = read('SubsurfaceHero.jsx').match(/<p className="hero-summary[^>]*>([\s\S]*?)<\/p>/)[1];
   const loader = read('index.html').match(/<p class="hero-summary">([\s\S]*?)<\/p>/)[1];
-  assert.match(plain(hero), /^I build fast models of CO 2 storage in depleted gas fields, up to 100× faster than full 3D/);
+  assert.match(plain(hero), /^I build fast models of CO 2 storage in depleted gas fields, about two orders of magnitude faster than full 3D/);
   assert.ok(words(plain(hero)) <= 28, 'the hero has one sentence');
-  assert.match(plain(loader), /^I build fast models of CO 2 storage in depleted gas fields, up to 100× faster than full 3D/, 'the loader shows the same text');
+  assert.match(plain(loader), /^I build fast models of CO 2 storage in depleted gas fields, about two orders of magnitude faster than full 3D/, 'the loader shows the same text');
   assert.doesNotMatch(read('SubsurfaceHero.jsx') + read('colors_and_type.css'), /hero-doors/);
 });
 
