@@ -18,7 +18,6 @@ https.get('https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.5/babel.
     //   story-bundle.js      The story. Only ve-story.html loads it, before bundle.js.
     //   simulator-bundle.js  The simulator. Only simulator.html loads it, before bundle.js.
     const files = [
-      'SiteLite.js',
       'Primitives.jsx',
       'site-content.js',
       'Header.jsx',
@@ -26,7 +25,6 @@ https.get('https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.5/babel.
       'hero-geology.js',
       'HeroTransfer.js', 'HeroLight.js',
       'HeroWeather.js',
-      'HeroPace.js',
       'HeroWaves.js',
       'HeroSea.jsx',
       'HeroWater.jsx',
@@ -34,7 +32,7 @@ https.get('https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.5/babel.
       'HeroWaterLife.js',
       'HeroSurvey.jsx',
       'SubsurfaceHero.jsx',
-      'GeologicalBones.js', 'GeologicalDescent.jsx',
+      'GeologicalDescent.jsx',
       'HomeSections.jsx',
       'CVPage.jsx',
       'App.jsx'
@@ -52,7 +50,7 @@ https.get('https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.5/babel.
       'StoryPage.jsx'
     ];
     // hackathon-bundle.js  The GeoHackathon page. Only geohackathon.html loads it, before bundle.js.
-    const hackathonFiles = ['HackathonPage.jsx', 'HackathonAgent.jsx'];
+    const hackathonFiles = ['hackathon-data.js', 'HackathonPage.jsx', 'HackathonAgent.jsx', 'HackathonBuilder.jsx'];
     const simulatorFiles = ['ve2d-model.js', 'sim-block3d.js', 'GuidePage.jsx', 'SimCharts.jsx', 'SimViews.jsx', 'SimFirstRun.jsx', 'SimReport.jsx', 'SimulatorPage.jsx'];
 
     // The site bundle and the story bundle drop the comments and the extra white space. The sources keep both.

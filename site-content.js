@@ -121,7 +121,7 @@ const SITE_PROJECTS = [
   {
     id: 'simulator',
     title: 'VE simulator',
-    body: 'A vertical-equilibrium model of CO₂ storage that runs in your browser. It shows how the plume moves, traps and leaks at faults. It is a teaching model of a saline aquifer. The depleted-gas model is in the 2026 paper.',
+    body: 'A vertical-equilibrium simulator of CO₂ plume migration, structural, residual and dissolution trapping, fault leakage and pressure build-up in a saline aquifer, in SI units with a visible mass balance and an uncertainty study. It runs in the browser. It is a teaching model of a saline aquifer. The depleted-gas model is in the 2026 paper.',
     links: [
       { label: 'Open the VE simulator', href: './simulator.html' },
       { label: 'Read the method', href: './simulator.html#method' },
@@ -133,18 +133,18 @@ const SITE_PROJECTS = [
     id: 'geohackathon',
     title: 'GeoHackathon 2026: an AI agent for geothermal design',
     meta: 'Joint third place',
-    body: 'An LLM agent on GEMINI, the open-source geothermal suite of TNO, plans a plant that heats and cools a district. A simulator supplies every number, and a physics gate checks every run.',
+    body: 'An LLM agent on top of GEMINI, the open-source geothermal suite of TNO, designs a deep-geothermal plant that heats and cools a district on every day of the year. A deterministic simulator supplies every number, and a physics gate checks every run. The submitted plant: 2 doublets at 3.2 km, €36.35/MWh and 84 % less CO₂ than gas.',
     links: [
       { label: 'See the showcase', href: './geohackathon.html' },
       { label: 'Read the GEMINI pull request', href: 'https://github.com/GEMINI-Digital-Twin/gemini-geothermal-suite-open/pull/68' },
     ],
-    image: { src: './assets/project-geohackathon.webp?v=2', width: 640, height: 360,
-      alt: 'The submitted geothermal plant in section: two pairs of deep wells under a district.' },
+    image: { src: './assets/project-geohackathon.webp', width: 640, height: 360,
+      alt: 'The submitted geothermal plant in section: two doublets from a district down to a reservoir at 3.2 km.' },
   },
   {
     id: 'fault-detection',
     title: '3D fault detection for MRST',
-    body: 'Extended a 2D tool to 3D. It finds the fault faces on Cartesian and unstructured grids.',
+    body: 'Extended a 2D tool to 3D. It finds fault faces with signed distance fields on Cartesian and unstructured grids, and members of the MuPhi group use it.',
   },
 ];
 
@@ -186,7 +186,6 @@ const SITE_CV = {
   volunteer: [
     { date: '2025', title: 'Webmaster, SPE Heriot-Watt University Student Chapter', place: 'SPE officer certificate of appreciation. The chapter won the 2026 SPE Regional Outstanding Student Chapter Award' },
     { date: 'May 2026', title: 'Conference volunteer, InterPore2026', place: 'Technical session support, Nantes' },
-    { date: '', title: 'Website contributor', place: 'SET-IT research community and MuPhi Research Group' },
   ],
   training: [
     { date: 'Sep 2026', title: 'SLB Intersect CCS training', place: 'Five-day course' },
