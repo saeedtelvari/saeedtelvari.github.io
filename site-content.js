@@ -121,7 +121,7 @@ const SITE_PROJECTS = [
   {
     id: 'simulator',
     title: 'VE simulator',
-    body: 'A vertical-equilibrium simulator of CO₂ plume migration, structural, residual and dissolution trapping, fault leakage and pressure build-up in a saline aquifer, in SI units with a visible mass balance and an uncertainty study. It runs in the browser. It is a teaching model of a saline aquifer. The depleted-gas model is in the 2026 paper.',
+    body: 'A vertical-equilibrium model of CO₂ storage that runs in your browser. It shows how the plume moves, traps and leaks at faults. It is a teaching model of a saline aquifer. The depleted-gas model is in the 2026 paper.',
     links: [
       { label: 'Open the VE simulator', href: './simulator.html' },
       { label: 'Read the method', href: './simulator.html#method' },
@@ -133,18 +133,18 @@ const SITE_PROJECTS = [
     id: 'geohackathon',
     title: 'GeoHackathon 2026: an AI agent for geothermal design',
     meta: 'Joint third place',
-    body: 'An LLM agent on top of GEMINI, the open-source geothermal suite of TNO, designs a deep-geothermal plant that heats and cools a district on every day of the year. A deterministic simulator supplies every number, and a physics gate checks every run. The submitted plant: 2 doublets at 3.2 km, €36.35/MWh and 84 % less CO₂ than gas.',
+    body: 'An LLM agent on GEMINI, the open-source geothermal suite of TNO, plans a plant that heats and cools a district. A simulator supplies every number, and a physics gate checks every run.',
     links: [
       { label: 'See the showcase', href: './geohackathon.html' },
       { label: 'Read the GEMINI pull request', href: 'https://github.com/GEMINI-Digital-Twin/gemini-geothermal-suite-open/pull/68' },
     ],
     image: { src: './assets/project-geohackathon.webp', width: 640, height: 360,
-      alt: 'The submitted geothermal plant in section: two doublets from a district down to a reservoir at 3.2 km.' },
+      alt: 'The submitted geothermal plant in section: two pairs of deep wells under a district.' },
   },
   {
     id: 'fault-detection',
     title: '3D fault detection for MRST',
-    body: 'Extended a 2D tool to 3D. It finds fault faces with signed distance fields on Cartesian and unstructured grids, and members of the MuPhi group use it.',
+    body: 'Extended a 2D tool to 3D. It finds the fault faces on Cartesian and unstructured grids.',
   },
 ];
 
@@ -162,15 +162,11 @@ const SITE_CV = {
   ],
   experience: [
     { date: '2024 – present', title: 'Doctoral research: vertical-equilibrium modelling', place: 'Institute of GeoEnergy Engineering, Heriot-Watt University',
-      details: ['Reduced-order models of CO₂–methane–brine migration in depleted gas reservoirs, for screening, uncertainty analysis and field-scale forecasting.'] },
-    { date: '2026', title: 'Field-scale VE case study', place: 'European CO₂ storage project',
-      details: ['VE models for a field-scale case study of depleted gas fields.'] },
+      details: ['Fast models of CO₂–methane–brine flow in depleted gas reservoirs, with a field-scale case study for a European storage project.'] },
     { date: '', title: '3D fault-detection tool for MRST', place: 'MuPhi research group, Heriot-Watt University',
-      details: ['Extended a 2D code to 3D; it finds fault faces with signed distance fields on Cartesian and unstructured grids and is used by members of the MuPhi group.'] },
-    { date: '2022 – 2026', title: 'Machine-learning permeability upscaling', place: 'Amirkabir University of Technology',
-      details: ['CNN workflows that estimate effective permeability from heterogeneous fine-scale reservoir models.'] },
-    { date: '2021 – 2023', title: 'Two-phase flow prediction for digital sandstones', place: 'Amirkabir University of Technology',
-      details: ['3D convolutional neural networks that predict relative permeability and capillary pressure from digital-rock images.'] },
+      details: ['Extended a 2D code to 3D for Cartesian and unstructured grids.'] },
+    { date: '2021 – 2026', title: 'Machine learning for rock and reservoir properties', place: 'Amirkabir University of Technology',
+      details: ['3D convolutional networks for permeability upscaling and for two-phase flow in digital sandstones.'] },
   ],
   presentations: [
     { date: 'Sep 2026', title: 'A Compositional Vertical Equilibrium Model for CO₂ Storage in Depleted Gas Reservoirs', place: 'Oral, 9th InterPore UK Chapter Conference, Edinburgh' },
@@ -179,23 +175,22 @@ const SITE_CV = {
     { date: 'Oct 2025', title: 'Three-Phase VE Simulation of CO₂–Methane–Brine Flow in Reservoirs', place: 'Poster, Sixth EAGE Global Energy Transition Conference (GET 2025), Rotterdam' },
   ],
   teaching: [
-    { date: '2026 – 2027', title: 'Demonstrator, MSc Petroleum Engineering', place: 'Heriot-Watt University, Edinburgh',
-      details: ['Formation Evaluation labs (Nov 2026); Production Technology PipeSim tutorials (Jan – Feb 2027)'] },
-    { date: 'Feb – Apr 2026', title: 'Co-organiser and lead instructor, MATLAB/MRST workshop series', place: 'SET-IT, Heriot-Watt University',
-      details: ['Led “Simulator Development with MRST’s Rapid Prototyping Framework” for IGE PhD students and postdocs'] },
-    { date: 'MSc', title: 'Teaching assistant', place: 'Amirkabir University of Technology, Tehran',
-      details: ['Advanced Naturally Fractured Reservoirs; Advanced Enhanced Oil Recovery (Eclipse and Petrel tutorials)'] },
+    { date: '2026 – 2027', title: 'Demonstrator, MSc Petroleum Engineering', place: 'Heriot-Watt University. Formation Evaluation labs and PipeSim tutorials' },
+    { date: 'Feb – Apr 2026', title: 'Co-organiser and lead instructor, MATLAB/MRST workshop series', place: 'SET-IT, Heriot-Watt University' },
+    { date: 'MSc', title: 'Teaching assistant', place: 'Amirkabir University of Technology. Fractured Reservoirs; Enhanced Oil Recovery' },
   ],
   service: [
-    { date: 'Sep 2026', title: 'Session co-chair, 9th InterPore UK Chapter Conference', place: 'Session 1: Multiphase Phenomena, with Dr Sarah Perez, Edinburgh' },
-    { date: '2026', title: 'Co-reviewer, Geophysical Research Letters', place: 'Manuscript review with Prof. Florian Doster' },
-    { date: 'May 2026', title: 'Conference volunteer, InterPore2026', place: 'Technical session support for minisymposia MS05 and MS08, Nantes' },
-    { date: '2025', title: 'Webmaster, SPE Heriot-Watt University Student Chapter', place: 'SPE officer certificate of appreciation; the chapter won the 2026 SPE Regional Outstanding Student Chapter Award' },
-    { date: '', title: 'Web contributor', place: 'SET-IT research community and MuPhi Research Group websites' },
+    { date: 'Sep 2026', title: 'Session co-chair, 9th InterPore UK Chapter Conference', place: 'Multiphase Phenomena, Edinburgh' },
+    { date: '2026', title: 'Co-reviewer, Geophysical Research Letters', place: 'With Prof. Florian Doster' },
+  ],
+  volunteer: [
+    { date: '2025', title: 'Webmaster, SPE Heriot-Watt University Student Chapter', place: 'SPE officer certificate of appreciation. The chapter won the 2026 SPE Regional Outstanding Student Chapter Award' },
+    { date: 'May 2026', title: 'Conference volunteer, InterPore2026', place: 'Technical session support, Nantes' },
+    { date: '', title: 'Website contributor', place: 'SET-IT research community and MuPhi Research Group' },
   ],
   training: [
     { date: 'Sep 2026', title: 'SLB Intersect CCS training', place: 'Five-day course' },
-    { date: 'Mar 2026', title: 'CMG Carbon Capture Underground Storage Modelling', place: 'Certificate of achievement, CMG CO₂ storage workshop' },
+    { date: 'Mar 2026', title: 'CMG CO₂ storage modelling workshop', place: 'Certificate of achievement' },
   ],
   skills: [
     ['Programming', 'Python, MATLAB, Julia, Rust, LaTeX'],
@@ -207,7 +202,7 @@ const SITE_CV = {
   recognition: [
     { date: '2024 – present', title: 'James Watt Scholarship', place: 'Full PhD funding, Heriot-Watt University' },
     { date: '2026', title: 'Runner-up, SPE Aberdeen Section Student Bursary', place: '£1,000 awarded' },
-    { date: '2026', title: 'Joint third place, SPE GeoHackathon 2026 (solo team)', place: 'LLM agent for geothermal heating and cooling design on GEMINI' },
+    { date: '2026', title: 'Joint third place, SPE GeoHackathon 2026 (solo team)', place: 'LLM agent for geothermal design' },
     { date: '2026', title: 'Team runner-up, EAGE “The Energy–AI Nexus” Hackathon', place: 'EAGE Annual 2026, Aberdeen' },
     { date: '', title: 'National undergraduate scholarship', place: 'Full tuition waiver' },
   ],

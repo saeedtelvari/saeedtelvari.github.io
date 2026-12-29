@@ -35,7 +35,7 @@ const CVPublications = () => (
               <React.Fragment key={name}>{i > 0 && ', '}{name === 'Telvari, S.' ? <strong>{name}</strong> : name}</React.Fragment>
             ))}
           </p>
-          <p className="cv-detail">{pub.venue}. {pub.status}. DOI <a href={pub.url}>{pub.doi}</a></p>
+          <p className="cv-detail">{pub.venue}. DOI <a href={pub.url}>{pub.doi}</a></p>
         </div>
       </div>
     ))}
@@ -114,7 +114,8 @@ const CVPage = () => (
     </CVSheet>
     <CVSheet tone="deep">
       <CVSection id="teaching" title="Teaching"><CVRows items={SITE_CV.teaching} /></CVSection>
-      <CVSection id="service" title="Service and leadership"><CVRows items={SITE_CV.service} /></CVSection>
+      <CVSection id="service" title="Service"><CVRows items={SITE_CV.service} /></CVSection>
+      <CVSection id="volunteer" title="Volunteer experience"><CVRows items={SITE_CV.volunteer} /></CVSection>
       <CVSection id="training" title="Professional training"><CVRows items={SITE_CV.training} /></CVSection>
       <CVSection id="skills" title="Skills">
         <dl className="cv-skills">

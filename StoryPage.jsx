@@ -21,7 +21,7 @@ const StoryEnd = () => (
       <figure className="story-end__plate">
         <img src="./assets/story-plate.webp" width="1000" height="750" loading="lazy" decoding="async"
           alt="An old survey plate: a cross-section of a sea basin with tilted rock layers, a dome, and a blue patch of trapped CO₂ under the dome." />
-        <figcaption>A survey plate for a modern question. Illustration, AI-generated and schematic.</figcaption>
+        <figcaption>Illustration, AI-generated.</figcaption>
       </figure>
     </div>
   </section>

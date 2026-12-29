@@ -332,17 +332,34 @@ code, kbd, .mono {
 }
 
 @media print {
-  @page { margin: 16mm; }
+  @page { size: A4; margin: 12mm 14mm; }
   .cv-page .geological-descent,
   .cv-page .sheet { background: none !important; }
   .cv-page .geological-descent-art,
   .cv-page .descent-live,
   .cv-page .sheet__strata,
   .cv-sea { display: none !important; }
-  .cv-page .section-panel { padding: 0 0 28px !important; }
+  .cv-page .section-panel { padding: 0 0 8px !important; }
   .cv-page .sheet { max-width: none; padding: 0 !important; overflow: visible; border: 0; border-radius: 0; box-shadow: none; }
-  .cv-page .cv-head { max-width: none; padding: 0 0 20px; border-bottom: 1px solid; }
-  .cv .cv-entry { padding-left: 0; border-left: 0; }
+  .cv-page .cv-head { max-width: none; margin-bottom: 10px; padding: 0 0 8px; border-bottom: 1px solid; }
+  .cv-page .cv-mark { width: 44px; height: 44px; }
+  .cv h1 { font-size: 24px; }
+  .cv .cv-role { margin: 2px 0 6px; font-size: 12px; }
+  .cv-contact { gap: 2px 14px; max-width: none; font-size: 10px; }
+  .cv h2 { margin: 0 0 5px; font-size: 13.5px; }
+  .cv-section + .cv-section { margin-top: 8px; padding-top: 8px; }
+  .cv-row { grid-template-columns: 92px minmax(0, 1fr); gap: 10px; }
+  .cv-date { padding: 0; font-size: 9.5px; line-height: 1.5; }
+  .cv .cv-entry h3 { font-size: 11px; line-height: 1.35; }
+  .cv .cv-place,
+  .cv .cv-detail { margin: 0; font-size: 10px; line-height: 1.4; }
+  .cv .cv-interests { max-width: none; font-size: 10.5px; line-height: 1.45; }
+  .cv .cv-detail,
+  .cv .cv-place { max-width: none; }
+  .cv-skills { gap: 2px; font-size: 10px; line-height: 1.4; }
+  .cv-skills div { grid-template-columns: 110px minmax(0, 1fr); gap: 10px; }
+  .cv .cv-entry,
+  .cv-row:last-child .cv-entry { padding: 0 0 5px; border-left: 0; }
   .cv .cv-entry::before { display: none; }
   .cv,
   .cv * { color: #111 !important; }
