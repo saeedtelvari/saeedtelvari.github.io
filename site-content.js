@@ -146,6 +146,16 @@ const SITE_PROJECTS = [
       alt: 'The submitted geothermal plant in section: two doublets from a district down to a reservoir at 3.2 km.' },
   },
   {
+    id: 'storage-map',
+    title: 'Map of CO₂ storage sites',
+    body: 'An interactive world map of CO₂ storage sites and pilots, from public data. It shows the status, the rock and the depth of each site, with its source.',
+    links: [
+      { label: 'Open the map', href: './storage-map.html' },
+    ],
+    image: { src: './assets/project-storage-map.webp', width: 640, height: 360,
+      alt: 'World map with marks for CO₂ storage sites, coloured by the type of rock.' },
+  },
+  {
     id: 'fault-detection',
     title: '3D fault detection for MRST',
     body: 'Extended a 2D tool to 3D. It finds fault faces with signed distance fields on Cartesian and unstructured grids, and members of the MuPhi group use it.',

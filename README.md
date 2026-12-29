@@ -85,13 +85,14 @@ The spec is `docs/superpowers/specs/2026-10-25-homepage-story-design.md`.
 
 ## Bundles and page load
 
-`node build.js` makes four bundles. A page loads only the bundles that it needs.
+`node build.js` makes five bundles. A page loads only the bundles that it needs.
 
 | Bundle | Source files | Loaded by |
 | --- | --- | --- |
 | `bundle.js` | `Primitives.jsx`, `site-content.js`, `Header.jsx`, `Footer.jsx`, `hero-geology.js`, `HeroTransfer.js`, `HeroLight.js`, `HeroWeather.js`, `HeroPace.js`, `HeroWaves.js`, `HeroSea.jsx`, `SubsurfaceHero.jsx`, `GeologicalBones.js`, `GeologicalDescent.jsx`, `HomeSections.jsx`, `CVPage.jsx`, `App.jsx` | All four pages. It is last on each page. |
 | `story-bundle.js` | `story-content.js`, `ve2d-model.js`, `story-geometry.js`, `StoryStage.jsx`, `StoryChapters.jsx`, `StoryEarth.jsx`, `StoryFields.jsx`, `StoryRock.jsx`, `StoryBlock.jsx`, `StoryPage.jsx` | `ve-story.html` only, before `bundle.js`. |
 | `hackathon-bundle.js` | `hackathon-data.js`, `HackathonPage.jsx`, `HackathonAgent.jsx`, `HackathonBuilder.jsx` | `geohackathon.html` only, before `bundle.js`. |
+| `storage-map-bundle.js` | `StorageMapPage.jsx` | `storage-map.html` only, before `bundle.js`. |
 | `simulator-bundle.js` | `ve2d-model.js`, `sim-block3d.js`, `GuidePage.jsx`, `SimCharts.jsx`, `SimViews.jsx`, `SimFirstRun.jsx`, `SimReport.jsx`, `SimulatorPage.jsx` | `simulator.html` only, before `bundle.js`. |
 
 `bundle.js` and `story-bundle.js` have no comments and no extra white space. `index.html` does not load `story-bundle.js`, `story.css`, the story JSON files or `land-110m.json`. `App.jsx` works on a page where `story-bundle.js` is absent.
@@ -101,6 +102,7 @@ The spec is `docs/superpowers/specs/2026-10-25-homepage-story-design.md`.
 - `colors_and_type.css` is the dark look. The homepage, the CV, the simulator and the shared header and footer use it.
 - `story.css` is style C. Only `ve-story.html` loads it, after `colors_and_type.css`, and only that page has the class `site-c` on `<html>`. Rules that change a shared part (body, buttons, skip link, header, footer) start with `.site-c`, so they override the dark rules on that page only. The story rules have names that no other page uses.
 - `hackathon.css` is the GeoHackathon page only. It loads after `colors_and_type.css`, uses the dark tokens and has only `hk-` classes.
+- `storage-map.css` is the storage map page only. It loads after `colors_and_type.css` and has only `smap-` classes, except the header name.
 - `tests/site-style.test.js` pins the border between the two files and keeps the shared rules unchanged.
 
 ## Repository structure
@@ -192,6 +194,20 @@ To make a CV PDF for a check of the print layout (it needs a fresh `bundle.js`; 
 ```bash
 node tools/cv-pdf.js
 ```
+
+## Update the storage map
+
+Do this every 6 to 12 months. `storage-map.html` reads `assets/co2-storage-sites.json` directly, so an update needs no build.
+
+1. Run `node tools/check-storage-sites.js`. It lists the entries that are older than 6 months, with their sources.
+2. Open the newest Global Status of CCS report and the source of each listed entry.
+3. Change `status`, `since`, `note` and `storedTonnes` where the source has new data. Write the new source and its date.
+4. Set `checked` of each entry that you compared to the date of today.
+5. Add new sites at the end of the file. Copy an entry and change each field.
+6. Set `updated` at the top of the file to the date of today.
+7. Run the checker again, and `node --test tests/storage-map.test.js`.
+
+The `readme` lines in the data file explain the fields. For a North Sea project that is also in `tools/north-sea-projects.json`, change both files. Use project names, not company names.
 
 ## Update the ppm value
 

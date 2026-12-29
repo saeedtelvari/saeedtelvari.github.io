@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en" class="site-atlas">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CO₂ storage sites and pilots: an interactive map</title>
+  <meta name="description" content="An interactive world map of CO₂ storage sites and pilots from public data: status, rock type, depth and source for each site.">
+  <link rel="canonical" href="https://saeedtelvari.github.io/storage-map.html">
+  <meta name="theme-color" content="#edf2f1">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="CO₂ storage sites and pilots: an interactive map">
+  <meta property="og:description" content="Status, rock type, depth and source for each site, from public data.">
+  <meta property="og:url" content="https://saeedtelvari.github.io/storage-map.html">
+  <meta property="og:image" content="https://saeedtelvari.github.io/assets/social-card-storage-map.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="World map with marks for CO₂ storage sites, coloured by the type of rock">
+  <meta name="twitter:card" content="summary_large_image">
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebPage","name":"CO₂ storage sites and pilots: an interactive map","url":"https://saeedtelvari.github.io/storage-map.html","about":["Carbon dioxide storage","Saline aquifers","Depleted gas fields"]}</script>
+  <link rel="preconnect" href="https://unpkg.com" crossorigin>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..100,400..700&display=swap" onload="this.onload=null;this.rel='stylesheet'">
+  <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..100,400..700&display=swap"></noscript>
+  <link rel="stylesheet" href="./colors_and_type.css?v=71">
+  <link rel="stylesheet" href="./storage-map.css?v=1">
+  <link rel="icon" href="./favicon.ico?v=2" sizes="48x48">
+  <link rel="icon" href="./assets/logo-s.svg?v=1" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="./assets/apple-touch-icon.png?v=2">
+  <script defer src="https://unpkg.com/react@18.3.1/umd/react.production.min.js"></script>
+  <script defer src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js"></script>
+  <script defer src="./storage-map-bundle.js?v=1"></script>
+  <script defer src="./bundle.js?v=80"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; }
+    body { background: #edf2f1; color: #18272c; overflow-x: hidden; }
+  </style>
+</head>
+<body>
+  <div id="root" data-page="storage-map"></div>
+  <noscript>
+    <main style="max-width:760px;margin:0 auto;padding:48px 24px;font-family:Archivo,system-ui,sans-serif;line-height:1.7">
+      <h1 style="font-family:Archivo,system-ui,sans-serif">CO₂ storage sites and pilots</h1>
+      <p>This page is an interactive map and needs JavaScript. The <a href="./assets/co2-storage-sites.json">site data</a> is a plain file with a source for each site.</p>
+    </main>
+  </noscript>
+</body>
+</html>
