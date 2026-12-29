@@ -18806,7 +18806,6 @@
         1636
       ],
       "rateMt": 3.5,
-      "capacityMt": 104.5,
       "note": "Five wells planned near Sulphur Springs in northeast Texas. The state reviews the application of June 2025.",
       "source": {
         "name": "Railroad Commission of Texas",
@@ -18814,9 +18813,9 @@
         "date": "2026-12-07"
       },
       "sizeSource": {
-        "name": "Oil and Gas Watch",
-        "url": "https://oilandgaswatch.org/facility/rec_d19frj8oqolumqvdfg2g",
-        "date": "2025"
+        "name": "Environmental Integrity Project",
+        "url": "https://environmentalintegrity.org/wp-content/uploads/2025/12/Fact-sheet-TX-CCS-12.11.25.pdf",
+        "date": "2025-12"
       },
       "checked": "2026-12-29"
     },
