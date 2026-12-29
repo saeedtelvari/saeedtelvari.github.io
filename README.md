@@ -102,7 +102,8 @@ The spec is `docs/superpowers/specs/2026-10-25-homepage-story-design.md`.
 - `colors_and_type.css` is the dark look. The homepage, the CV, the simulator and the shared header and footer use it.
 - `story.css` is style C. Only `ve-story.html` loads it, after `colors_and_type.css`, and only that page has the class `site-c` on `<html>`. Rules that change a shared part (body, buttons, skip link, header, footer) start with `.site-c`, so they override the dark rules on that page only. The story rules have names that no other page uses.
 - `hackathon.css` is the GeoHackathon page only. It loads after `colors_and_type.css`, uses the dark tokens and has only `hk-` classes.
-- `storage-map.css` is the storage map page only. It loads after `colors_and_type.css` and has only `smap-` classes, except the header name.
+- `storage-map.css` is the storage map page only. That page is light, with the class `site-atlas` on `<html>`. The file loads after `colors_and_type.css` and has only `smap-` classes and `.site-atlas` rules.
+- `assets/land-europe.json` is the finer coast of Europe for that map. It loads when the user zooms in. `tools/land-europe.js` makes it.
 - `tests/site-style.test.js` pins the border between the two files and keeps the shared rules unchanged.
 
 ## Repository structure

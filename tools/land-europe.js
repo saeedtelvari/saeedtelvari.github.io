@@ -15,10 +15,19 @@ const decode = topology => {
     return arc.map(([dx, dy]) => { x += dx; y += dy; return [x * scale[0] + translate[0], y * scale[1] + translate[1]]; });
   });
   const rings = [];
-  const addRing = indexes => rings.push(indexes.flatMap((index, k) => {
+  // A ring that crosses the date line runs on without a jump. A jump gives false lines across Europe.
+  const unwrap = ring => {
+    let turn = 0;
+    return ring.map(([lon, lat], k) => {
+      const jump = k ? lon - ring[k - 1][0] : 0;
+      if (Math.abs(jump) > 180) turn -= Math.sign(jump) * 360;
+      return [lon + turn, lat];
+    });
+  };
+  const addRing = indexes => rings.push(unwrap(indexes.flatMap((index, k) => {
     const points = index < 0 ? arcs[~index].slice().reverse() : arcs[index];
     return k ? points.slice(1) : points;
-  }));
+  })));
   const visit = geometry => {
     if (geometry.type === 'GeometryCollection') geometry.geometries.forEach(visit);
     else if (geometry.type === 'Polygon') geometry.arcs.forEach(addRing);
@@ -72,7 +81,10 @@ const pack = ring => {
   return out;
 };
 
-const rings = decode(JSON.parse(fs.readFileSync(process.argv[2], 'utf8'))).map(clip).filter(ring => ring.length > 3 && area(ring) > 0.004).map(pack).filter(ring => ring.length > 6);
+const rings = decode(JSON.parse(fs.readFileSync(process.argv[2], 'utf8')))
+  // A ring can start on the other side of the date line, so each ring is also tried one turn to the left and to the right.
+  .flatMap(ring => [-360, 0, 360].map(turn => clip(ring.map(([lon, lat]) => [lon + turn, lat]))))
+  .filter(ring => ring.length > 3 && area(ring) > 0.004).map(pack).filter(ring => ring.length > 6);
 const file = path.resolve(__dirname, '../assets/land-europe.json');
 fs.writeFileSync(file, JSON.stringify({ source: 'Natural Earth 1:50m land, public domain', box: BOX, rings }) + '\n');
 console.log(`${rings.length} rings, ${rings.reduce((sum, ring) => sum + ring.length / 2, 0)} points, ${(fs.statSync(file).size / 1024).toFixed(1)} KB`);

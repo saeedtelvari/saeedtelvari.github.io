@@ -12,7 +12,8 @@ const page = read('StorageMapPage.jsx');
 const block = page.slice(page.indexOf('// ---- pure helpers'), page.indexOf('// ---- end pure helpers'));
 const names = ['smapY', 'smapLimit', 'smapViewFor', 'smapZoomAt', 'smapProject', 'smapNearest', 'smapLabels', 'smapLandPath',
   'smapAmount', 'smapDate', 'smapDepth', 'smapYears', 'smapBaseScale',
-  'smapWells', 'smapWellPath', 'smapDetail'];
+  'smapWells', 'smapWellPath', 'smapDetail',
+  'smapGroups', 'smapGroupView', 'smapFind'];
 const lib = new Function(`${block}\nreturn { ${names.join(', ')} };`)();
 const near = (a, b, tolerance = 1e-6) => assert.ok(Math.abs(a - b) <= tolerance, `${a} is not near ${b}`);
 
@@ -84,7 +85,40 @@ test('the finer coast covers the North Sea and is small', () => {
   const file = JSON.parse(read('assets/land-europe.json'));
   assert.ok(file.box[0] <= -20 && file.box[2] >= 30);
   assert.doesNotMatch(lib.smapDetail(file).path, /NaN/);
+  // Count the coast lines to the right of a point. An odd count is land.
+  const isLand = (lon, lat) => file.rings.reduce((count, ring) => {
+    const points = [];
+    for (let k = 0, x = 0, y = 0; k < ring.length; k += 2) points.push([(x += ring[k]) / 100, (y += ring[k + 1]) / 100]);
+    return count + points.filter(([x, y], k) => {
+      const [u, v] = points[(k + 1) % points.length];
+      return (y > lat) !== (v > lat) && lon < x + (lat - y) * (u - x) / (v - y);
+    }).length;
+  }, 0) % 2 === 1;
+  [[0, 67], [3, 57], [-20, 60], [-10, 69]].forEach(point => assert.ok(!isLand(...point), `${point} is sea`));
+  [[25, 67], [10, 50], [-19, 65]].forEach(point => assert.ok(isLand(...point), `${point} is land`));
   assert.ok(fs.statSync(path.join(root, 'assets/land-europe.json')).size < 60000);
+});
+
+test('marks that touch become a group, and a click on the group separates it', () => {
+  const [w, h] = [1180, 620];
+  const at = view => data.sites.map(site => { const [px, py] = lib.smapProject(site, view, w, h); return { site, px, py }; });
+  const world = lib.smapViewFor(null, w, h);
+  const groups = lib.smapGroups(at(world), 'sleipner');
+  const count = groups.reduce((sum, item) => sum + (item.members ? item.members.length : 1), 0);
+  assert.equal(count, data.sites.length, 'no site is lost');
+  assert.ok(groups.some(item => item.site.id === 'sleipner' && !item.members), 'the selected site stays alone');
+  groups.filter(item => item.members).forEach(({ members }) => {
+    const next = lib.smapGroupView(members, world, w, h, 290);
+    if (next) assert.ok(next.s > world.s * 1.5);
+    else assert.ok(members.length < 4);
+  });
+});
+
+test('the search finds names without accents, and countries', () => {
+  assert.equal(lib.smapFind(data.sites, 'snohvit')[0].id, 'snohvit');
+  assert.equal(lib.smapFind(data.sites, 'hellisheidi')[0].id, 'hellisheidi');
+  assert.ok(lib.smapFind(data.sites, 'japan').every(site => site.country === 'Japan'));
+  assert.deepEqual(lib.smapFind(data.sites, '  '), []);
 });
 
 test('no land line crosses the full map', () => {

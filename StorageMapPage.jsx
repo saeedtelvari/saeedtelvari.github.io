@@ -6,7 +6,7 @@ const { useState, useEffect, useMemo, useRef, useCallback } = React;
 
 const SMAP_DATA = './assets/co2-storage-sites.json';
 const SMAP_LAND = './assets/land-110m.json?v=1';
-const SMAP_EUROPE = './assets/land-europe.json?v=1';
+const SMAP_EUROPE = './assets/land-europe.json?v=2';
 
 const SMAP_STATUS = [
   ['operating', 'In operation'],
@@ -22,6 +22,7 @@ const SMAP_TYPES = [
 // [west, south, east, north] in degrees.
 const SMAP_REGIONS = [
   ['world', 'World', null],
+  ['europe', 'Europe', [-12, 36, 32, 64]],
   ['north-sea', 'North Sea', [-7, 50.8, 13, 61.5]],
   ['north-america', 'North America', [-128, 25, -76, 58]],
   ['asia', 'Asia', [94, -6, 146, 46]],
@@ -85,8 +86,81 @@ const smapNearest = (points, px, py, radius) => {
   return best;
 };
 
+// Marks that would touch become one group with a count. The distances use only the scale, so a drag does not change the groups.
+// A selected site stays alone. Each item has a site; a group also has its members.
+const smapGroups = (points, selectedId, radius = 15) => {
+  const items = [];
+  points.forEach(point => {
+    if (point.site.id !== selectedId) {
+      const near = items.find(item => !item.alone && Math.hypot(item.px - point.px, item.py - point.py) < radius);
+      if (near) {
+        near.members.push(point.site);
+        const n = near.members.length;
+        near.px += (point.px - near.px) / n;
+        near.py += (point.py - near.py) / n;
+        return;
+      }
+    }
+    items.push({ alone: point.site.id === selectedId, members: [point.site], px: point.px, py: point.py });
+  });
+  // Two groups that touch become one group. A group also takes a mark that it covers.
+  for (let a = 0; a < items.length; a++) {
+    for (let b = 0; b < items.length; b++) {
+      const [one, two] = [items[a], items[b]];
+      if (a === b || one.alone || two.alone || one.members.length < 2) continue;
+      if (Math.hypot(one.px - two.px, one.py - two.py) > (two.members.length > 1 ? 31 : 22)) continue;
+      const all = one.members.length + two.members.length;
+      one.px += (two.px - one.px) * two.members.length / all;
+      one.py += (two.py - one.py) * two.members.length / all;
+      one.members.push(...two.members);
+      items.splice(b, 1);
+      a = -1;
+      break;
+    }
+  }
+  // The selected mark must not cover the number of a group, so the group moves a little to the side.
+  const chosen = items.find(item => item.alone);
+  if (chosen) items.forEach(item => {
+    const far = Math.hypot(item.px - chosen.px, item.py - chosen.py);
+    if (item.members.length < 2 || far > 25) return;
+    const [dx, dy] = far > 0.5 ? [(item.px - chosen.px) / far, (item.py - chosen.py) / far] : [0, 1];
+    item.px = chosen.px + dx * 25;
+    item.py = chosen.py + dy * 25;
+  });
+  return items.map(({ members, px, py }) => members.length === 1
+    ? { site: members[0], px, py }
+    : { site: { id: 'group-' + members[0].id, name: '' }, members, px, py });
+};
+
+// The view that shows all members of a group. It returns null when a zoom cannot separate them.
+const smapGroupView = (members, view, w, h, pad = 0) => {
+  const xs = members.map(site => site.lon);
+  const ys = members.map(site => smapY(site.lat));
+  const dx = Math.max(...xs) - Math.min(...xs);
+  const dy = Math.max(...ys) - Math.min(...ys);
+  const most = smapBaseScale(w, h) * SMAP_MAX_ZOOM;
+  if (Math.hypot(dx, dy) * most < 15) return null;
+  const fit = Math.min((w - pad) / Math.max(dx, 1e-6), h / Math.max(dy, 1e-6)) * 0.6;
+  const s = smapClamp(Math.max(fit, view.s * 1.8), 0, most);
+  return smapLimit({ s, x: (Math.max(...xs) + Math.min(...xs)) / 2 - pad / 2 / s, y: (Math.max(...ys) + Math.min(...ys)) / 2 }, w, h);
+};
+
+// Sites for the search field. A name that starts with the text comes first.
+const smapPlain = text => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/ø/g, 'o').replace(/ð/g, 'd').trim();
+const smapFind = (sites, text, most = 7) => {
+  const wanted = smapPlain(text);
+  if (!wanted) return [];
+  const rank = site => {
+    const name = smapPlain(site.name);
+    if (name.startsWith(wanted)) return 0;
+    if (name.includes(wanted)) return 1;
+    return smapPlain(site.country).startsWith(wanted) ? 2 : 9;
+  };
+  return sites.map(site => [rank(site), site]).filter(([k]) => k < 9).sort((a, b) => a[0] - b[0] || a[1].name.localeCompare(b[1].name)).slice(0, most).map(([, site]) => site);
+};
+
 // Names that fit. A name does not cover another name or another mark. The first site in the list comes first.
-const smapLabels = (points, firstId, w, h, selectedId) => {
+const smapLabels = (points, firstId, w, h, selectedId, marks = points) => {
   const placed = [];
   const ordered = points.slice().sort((a, b) => (b.site.id === firstId) - (a.site.id === firstId));
   const hits = (a, b) => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1];
@@ -101,7 +175,9 @@ const smapLabels = (points, firstId, w, h, selectedId) => {
       const box = [left, py - 9 - up, left + width, py + 9 - up];
       if (box[0] < 2 || box[2] > w - 2) continue;
       if (placed.some(other => hits(box, other))) continue;
-      if (points.some(other => other.site !== site && hits(box, [other.px - 6, other.py - 6, other.px + 6, other.py + 6]))) continue;
+      if (marks.some(other => other.site !== site && hits(box, other.members
+        ? [other.px - 13, other.py - 13, other.px + 13, other.py + 13]
+        : [other.px - 6, other.py - 6, other.px + 6, other.py + 6]))) continue;
       placed.push(box);
       labels.push({ id: site.id, name: site.name, x, y: py + 4 - up, anchor });
       return;
@@ -252,6 +328,63 @@ const SmapMark = ({ type, status, x = 0, y = 0, selected = false }) => (
   </g>
 );
 
+// A group: the count, in a ring with the share of each rock type.
+const SmapGroup = ({ members, x, y, hot }) => {
+  const r = 10 + Math.min(5, members.length * 0.35);
+  let start = 0;
+  return (
+    <g className={`smap-group${hot ? ' is-hot' : ''}`} transform={`translate(${x.toFixed(1)} ${y.toFixed(1)})`}>
+      <circle className="smap-group__ground" r={r + 1.5} />
+      {SMAP_TYPES.map(([type]) => {
+        const share = members.filter(site => site.type === type).length / members.length;
+        const from = start;
+        start += share;
+        return share > 0 && <circle key={type} className={`smap-group__arc smap-ink--${type}`} r={r} pathLength="1" strokeDasharray={`${share} 1`} strokeDashoffset={-from} transform="rotate(-90)" />;
+      })}
+      <text y="4.5" textAnchor="middle">{members.length}</text>
+    </g>
+  );
+};
+
+const SmapSearch = ({ sites, onPick }) => {
+  const [text, setText] = useState('');
+  const [open, setOpen] = useState(false);
+  const [at, setAt] = useState(0);
+  const found = useMemo(() => smapFind(sites, text), [sites, text]);
+  const show = open && text.trim() !== '';
+  const pick = site => { setText(''); setOpen(false); onPick(site.id); };
+  const onKeyDown = event => {
+    if (event.key === 'Escape') { setText(''); setOpen(false); return; }
+    if (!show || !found.length) return;
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault();
+      setAt((at + (event.key === 'ArrowDown' ? 1 : found.length - 1)) % found.length);
+    } else if (event.key === 'Enter') {
+      event.preventDefault();
+      pick(found[Math.min(at, found.length - 1)]);
+    }
+  };
+  return (
+    <div className="smap-search">
+      <input type="search" placeholder="Find a site or country" aria-label="Find a site or country" autoComplete="off" value={text}
+        role="combobox" aria-expanded={show} aria-controls="smap-found" aria-activedescendant={show && found.length ? `smap-found-${at}` : undefined}
+        onChange={event => { setText(event.target.value); setAt(0); setOpen(true); }} onFocus={() => setOpen(true)} onBlur={() => setOpen(false)} onKeyDown={onKeyDown} />
+      {show && (
+        <ul id="smap-found" role="listbox" aria-label="Sites">
+          {found.map((site, index) => (
+            <li key={site.id} id={`smap-found-${index}`} role="option" aria-selected={index === at}
+              onPointerDown={event => event.preventDefault()} onPointerMove={() => setAt(index)} onClick={() => pick(site)}>
+              <svg width="14" height="14" viewBox="-7 -7 14 14" aria-hidden="true"><SmapMark type={site.type} status={site.status} /></svg>
+              <span>{site.name}</span><small>{site.country}</small>
+            </li>
+          ))}
+          {!found.length && <li className="is-empty">No site has this name.</li>}
+        </ul>
+      )}
+    </div>
+  );
+};
+
 // The key is also the filter.
 const SmapKey = ({ off, onToggle }) => (
   <div className="smap-key">
@@ -315,7 +448,7 @@ const SmapColumn = React.memo(({ x, w, h, wells, wide }) => {
   );
 });
 
-const SmapStage = ({ sites, land, detail, onNeedDetail, selected, onSelect, children }) => {
+const SmapStage = ({ sites, all, land, detail, onNeedDetail, selected, onSelect, goTo, onGo, children }) => {
   const boxRef = useRef(null);
   const [fullW, h] = useSmapSize(boxRef);
   const wide = fullW >= 900;
@@ -331,12 +464,18 @@ const SmapStage = ({ sites, land, detail, onNeedDetail, selected, onSelect, chil
   const shown = !fullW ? null : view ? smapLimit(view, w, h) : smapViewFor(null, w, h);
   current.current = shown;
   const zoomed = shown ? shown.s / smapBaseScale(w, h) : 1;
+  // The text panel covers this width at the left.
+  const pad = wide ? 290 : 0;
   useEffect(() => { if (zoomed > 1.6) onNeedDetail(); }, [zoomed > 1.6]);
 
+  // A step of a movement. The next frame starts from this view, also when React did not draw it yet.
+  const put = next => { current.current = next; setView(next); };
+  const chase = useRef(null);
   const flyTo = useCallback(target => {
     cancelAnimationFrame(frame.current);
+    chase.current = null;
     const from = current.current;
-    if (!from || smapReduced()) { setView(target); return; }
+    if (!from || smapReduced()) { put(target); return; }
     const start = performance.now();
     const step = now => {
       const t = smapClamp((now - start) / 480, 0, 1);
@@ -344,27 +483,59 @@ const SmapStage = ({ sites, land, detail, onNeedDetail, selected, onSelect, chil
       const s = from.s * Math.pow(target.s / from.s, ease);
       // The position follows the scale, so the target does not leave the picture.
       const k = Math.abs(target.s - from.s) < 1e-6 ? ease : (1 / from.s - 1 / s) / (1 / from.s - 1 / target.s);
-      setView({ s, x: from.x + (target.x - from.x) * k, y: from.y + (target.y - from.y) * k });
+      put({ s, x: from.x + (target.x - from.x) * k, y: from.y + (target.y - from.y) * k });
       if (t < 1) frame.current = requestAnimationFrame(step);
     };
     frame.current = requestAnimationFrame(step);
   }, []);
   useEffect(() => () => cancelAnimationFrame(frame.current), []);
 
-  const zoom = (factor, px, py, fly) => {
-    const next = smapZoomAt(current.current, factor, px, py, w, h);
+  const zoom = (factor, px, py) => {
     setRegion(null);
-    if (fly) flyTo(next);
-    else { cancelAnimationFrame(frame.current); setView(next); }
+    flyTo(smapZoomAt(current.current, factor, px, py, w, h));
   };
 
-  // Ctrl and the wheel, or a pinch on a touchpad, zooms the map. A plain wheel scrolls the page.
+  // The wheel sets a target scale. The map follows it, and the point below the pointer stays in its place.
   const wheel = useRef(null);
+  const turning = useRef(null);
   wheel.current = event => {
-    if (!event.ctrlKey && !event.metaKey) return;
-    event.preventDefault();
     const box = boxRef.current.getBoundingClientRect();
-    zoom(Math.exp(-smapClamp(event.deltaY, -60, 60) * 0.01), event.clientX - box.left, event.clientY - box.top);
+    const px = event.clientX - box.left;
+    const now = current.current;
+    if (!now || px > w) return;
+    const pinch = event.ctrlKey || event.metaKey;
+    const base = smapBaseScale(w, h);
+    const running = chase.current;
+    const from = running ? running.s : now.s;
+    // At the world view a wheel turn to the back scrolls the page. When the page is scrolled, a turn to the front scrolls it back first.
+    // One continuous turn does only one of the two, so the page does not jump at the end of a zoom.
+    const time = performance.now();
+    const turn = turning.current;
+    const same = turn && time - turn.at < 250;
+    const scrolls = !pinch && (same ? turn.scrolls : event.deltaY > 0 ? from <= base * 1.001 : window.scrollY > 2);
+    turning.current = { at: time, scrolls };
+    if (scrolls) return;
+    event.preventDefault();
+    const pixels = event.deltaY * (event.deltaMode === 1 ? 33 : event.deltaMode === 2 ? 300 : 1);
+    const s = smapClamp(from * Math.exp(-smapClamp(pixels, -160, 160) * (pinch ? 0.01 : 0.0026)), base, base * SMAP_MAX_ZOOM);
+    setRegion(null);
+    setHover(null);
+    chase.current = { s, px, py: event.clientY - box.top, at: performance.now() };
+    if (running) return;
+    cancelAnimationFrame(frame.current);
+    const step = time => {
+      const goal = chase.current;
+      if (!goal) return;
+      const view = current.current;
+      const left = Math.log(goal.s / view.s);
+      const end = Math.abs(left) < 0.003 || smapReduced();
+      const part = end ? 1 : 1 - Math.exp(-smapClamp(time - goal.at, 8, 40) / 70);
+      goal.at = time;
+      put(smapZoomAt(view, Math.exp(left * part), goal.px, goal.py, w, h));
+      if (end) chase.current = null;
+      else frame.current = requestAnimationFrame(step);
+    };
+    frame.current = requestAnimationFrame(step);
   };
   useEffect(() => {
     const node = boxRef.current;
@@ -373,22 +544,29 @@ const SmapStage = ({ sites, land, detail, onNeedDetail, selected, onSelect, chil
     return () => node.removeEventListener('wheel', listen);
   }, []);
 
-  // A site that the user selects outside the map must be in the picture.
+  const flyToSite = (site, least) => {
+    const s = Math.max(current.current.s, smapBaseScale(w, h) * least);
+    setRegion(null);
+    flyTo(smapLimit({ s, x: site.lon - pad / 2 / s, y: smapY(site.lat) }, w, h));
+  };
+  // A site from the depth column can be outside the picture. Then the map moves to it.
   useEffect(() => {
-    if (!selected || !current.current || !w) return;
+    if (!selected || !current.current || !w || (goTo && goTo.id === selected.id)) return;
     const [px, py] = smapProject(selected, current.current, w, h);
-    const covered = wide && px < 300 && py > h - 340;
-    if (covered || px < 24 || py < 24 || px > w - 24 || py > h - 24) {
-      setRegion(null);
-      // Not too near, so the coast around the site shows where it is.
-      flyTo(smapLimit({ s: Math.min(current.current.s, smapBaseScale(w, h) * 4), x: selected.lon, y: smapY(selected.lat) }, w, h));
-    }
+    if ((px < pad && py > h - 340) || px < 24 || py < 24 || px > w - 40 || py > h - 24) flyToSite(selected, 1);
   }, [selected && selected.id]);
+  // The search, the list and the button of the text panel go near to the site.
+  useEffect(() => {
+    const site = goTo && all.find(item => item.id === goTo.id);
+    if (site && current.current) flyToSite(site, 6);
+  }, [goTo]);
 
   const points = !shown ? [] : sites.map(site => {
     const [px, py] = smapProject(site, shown, w, h);
     return { site, px, py };
   });
+  const selectedId = selected ? selected.id : null;
+  const items = smapGroups(points, selectedId);
   const wells = useMemo(() => fullW ? smapWells(sites, w + (wide ? 62 : 30), columnW - (wide ? 76 : 40), h) : [], [sites, fullW, h]);
 
   const place = event => {
@@ -397,7 +575,7 @@ const SmapStage = ({ sites, land, detail, onNeedDetail, selected, onSelect, chil
   };
   const nearAt = ([px, py], mouse) => px > w
     ? smapNearest(wells.map(well => ({ site: well.site, px: well.wx, py: smapClamp(py, well.y0, well.y1) })), px, py, mouse ? 12 : 22)
-    : smapNearest(points, px, py, mouse ? 14 : 24);
+    : smapNearest(items, px, py, mouse ? 16 : 26);
   const spread = () => {
     const list = [...pointers.current.values()];
     const cx = list.reduce((sum, p) => sum + p[0], 0) / list.length;
@@ -407,8 +585,9 @@ const SmapStage = ({ sites, land, detail, onNeedDetail, selected, onSelect, chil
   const onDown = event => {
     if (event.button > 0) return;
     cancelAnimationFrame(frame.current);
+    chase.current = null;
     pointers.current.set(event.pointerId, place(event));
-    gesture.current = { ...spread(), moved: pointers.current.size > 1 };
+    gesture.current = { ...spread(), moved: pointers.current.size > 1, vx: 0, vy: 0, at: performance.now() };
   };
   const onMove = event => {
     const at = place(event);
@@ -425,19 +604,67 @@ const SmapStage = ({ sites, land, detail, onNeedDetail, selected, onSelect, chil
     if (before.d && now.d) next = smapZoomAt(next, now.d / before.d, before.cx, before.cy, w, h);
     next = smapLimit({ s: next.s, x: next.x - (now.cx - before.cx) / next.s, y: next.y - (now.cy - before.cy) / next.s }, w, h);
     current.current = next;
-    gesture.current = { ...now, moved: true };
+    const time = performance.now();
+    const dt = Math.max(1, time - before.at);
+    const mix = Math.min(1, dt / 50);
+    gesture.current = { ...now, moved: true, at: time,
+      vx: before.vx + ((now.cx - before.cx) / dt - before.vx) * mix, vy: before.vy + ((now.cy - before.cy) / dt - before.vy) * mix };
     setHover(null);
     setRegion(null);
     setView(next);
   };
+  // After a drag the map glides to a stop.
+  const glide = ({ vx, vy, at }) => {
+    if (smapReduced() || performance.now() - at > 60 || Math.hypot(vx, vy) < 0.15) return;
+    let last = performance.now();
+    let speedX = smapClamp(vx, -2, 2);
+    let speedY = smapClamp(vy, -2, 2);
+    const step = time => {
+      const dt = smapClamp(time - last, 1, 40);
+      last = time;
+      const view = current.current;
+      put(smapLimit({ s: view.s, x: view.x - speedX * dt / view.s, y: view.y - speedY * dt / view.s }, w, h));
+      const slow = Math.exp(-dt / 180);
+      speedX *= slow;
+      speedY *= slow;
+      if (Math.hypot(speedX, speedY) > 0.02) frame.current = requestAnimationFrame(step);
+    };
+    frame.current = requestAnimationFrame(step);
+  };
+  const openGroup = members => {
+    const target = smapGroupView(members, current.current, w, h, pad);
+    if (target && members.length > 1) { setRegion(null); flyTo(target); return; }
+    // The sites are at the same place, so each click selects the next one.
+    const place = sites.findIndex(site => site.id === selectedId);
+    onSelect((members.find(site => sites.indexOf(site) > place) || members[0]).id);
+  };
   const onUp = event => {
     if (!pointers.current.delete(event.pointerId)) return;
-    const moved = gesture.current && gesture.current.moved;
-    if (pointers.current.size) { gesture.current = { ...spread(), moved: true }; return; }
+    const last = gesture.current;
+    if (pointers.current.size) { gesture.current = { ...spread(), moved: true, vx: 0, vy: 0, at: performance.now() }; return; }
     gesture.current = null;
-    if (moved || event.type !== 'pointerup') return;
+    if (event.type !== 'pointerup') return;
+    if (last && last.moved) { glide(last); return; }
     const near = nearAt(place(event), event.pointerType === 'mouse');
-    if (near) onSelect(near.site.id);
+    if (!near) return;
+    if (near.members) { openGroup(near.members); return; }
+    // The selected site can cover other sites at the same place.
+    const under = near.site.id === selectedId && items.find(item => item !== near && Math.hypot(item.px - near.px, item.py - near.py) < 15);
+    const others = under ? under.members || [under.site] : [];
+    if (others.length && !smapGroupView([near.site, ...others], current.current, w, h, pad)) openGroup([...others]);
+    else onSelect(near.site.id);
+  };
+  const onKeyDown = event => {
+    if (event.target !== boxRef.current || event.ctrlKey || event.metaKey || event.altKey) return;
+    const view = current.current;
+    const stride = 120 / view.s;
+    const move = { ArrowLeft: [-stride, 0], ArrowRight: [stride, 0], ArrowUp: [0, -stride], ArrowDown: [0, stride] }[event.key];
+    if (move) { setRegion(null); flyTo(smapLimit({ s: view.s, x: view.x + move[0], y: view.y + move[1] }, w, h)); }
+    else if (event.key === '+' || event.key === '=') zoom(1.8, w / 2, h / 2);
+    else if (event.key === '-') zoom(1 / 1.8, w / 2, h / 2);
+    else if (event.key === '0') { setRegion('world'); flyTo(smapViewFor(null, w, h)); }
+    else return;
+    event.preventDefault();
   };
   const onLeave = event => {
     setHover(null);
@@ -445,10 +672,10 @@ const SmapStage = ({ sites, land, detail, onNeedDetail, selected, onSelect, chil
     if (gesture.current && !gesture.current.moved) { pointers.current.delete(event.pointerId); gesture.current = null; }
   };
 
-  const selectedId = selected ? selected.id : null;
-  const named = zoomed > 2.6 ? points : points.filter(({ site }) => site.id === selectedId || site.id === hover);
-  const labels = shown ? smapLabels(named, hover || selectedId, w, h, selectedId) : [];
-  const ordered = points.slice().sort((a, b) => (a.site.id === selectedId) - (b.site.id === selectedId));
+  const singles = items.filter(item => !item.members);
+  const named = zoomed > 2.6 ? singles : singles.filter(({ site }) => site.id === selectedId || site.id === hover);
+  const labels = shown ? smapLabels(named, hover || selectedId, w, h, selectedId, items) : [];
+  const ordered = items.slice().sort((a, b) => (a.site.id === selectedId) - (b.site.id === selectedId));
   const from = points.find(point => point.site.id === selectedId);
   const to = wells.find(well => well.site.id === selectedId);
   const over = wells.find(well => well.site.id === hover && hover !== selectedId);
@@ -458,19 +685,22 @@ const SmapStage = ({ sites, land, detail, onNeedDetail, selected, onSelect, chil
     <div className="smap-stage">
       <div className="smap-regions" role="group" aria-label="Map region">
         {SMAP_REGIONS.map(([id, label, box]) => (
-          <button key={id} type="button" aria-pressed={region === id} onClick={() => { setRegion(id); flyTo(smapViewFor(box, w, h, wide ? 290 : 0)); }}>{label}</button>
+          <button key={id} type="button" aria-pressed={region === id} onClick={() => { flyTo(smapViewFor(box, w, h, pad)); setRegion(id); }}>{label}</button>
         ))}
+        <SmapSearch sites={all} onPick={onGo} />
       </div>
-      <div ref={boxRef} className={`smap-canvas${hover ? ' is-over' : ''}`} onPointerDown={onDown} onPointerMove={onMove}
+      <div ref={boxRef} className={`smap-canvas${hover ? ' is-over' : ''}${zoomed > 1.05 ? ' is-near' : ''}`} tabIndex={0} role="group"
+        aria-label="Map. Use the arrow keys to move, plus and minus to zoom, and 0 for the world." onKeyDown={onKeyDown} onPointerDown={onDown} onPointerMove={onMove}
         onPointerUp={onUp} onPointerCancel={onUp} onPointerLeave={onLeave}
-        onDoubleClick={event => { const [px, py] = place(event); if (px < w) zoom(2, px, py, true); }}>
+        onDoubleClick={event => { const [px, py] = place(event); if (px < w && !nearAt([px, py], true)) zoom(2.2, px, py); }}>
         {shown && (
           <svg width={fullW} height={h} viewBox={`0 0 ${fullW} ${h}`} role="img"
             aria-label="World map of the storage sites, with a depth scale beside it. The list below the map has the same sites.">
             <SmapPatterns />
             <g transform={`translate(${w / 2} ${h / 2}) scale(${shown.s}) translate(${-shown.x} ${-shown.y})`}><SmapLand path={land} detail={zoomed > 1.6 ? detail : null} /></g>
-            {ordered.map(({ site, px, py }) => (px > -20 && py > -20 && px < w + 8 && py < h + 20) &&
-              <SmapMark key={site.id} type={site.type} status={site.status} x={px} y={py} selected={site.id === selectedId} />)}
+            {ordered.map(({ site, members, px, py }) => (px > -20 && py > -20 && px < w + 8 && py < h + 20) && (members
+              ? <SmapGroup key={site.id} members={members} x={px} y={py} hot={site.id === hover} />
+              : <SmapMark key={site.id} type={site.type} status={site.status} x={px} y={py} selected={site.id === selectedId} />))}
             {labels.map(label => (
               <text key={label.id} className={`smap-name${label.id === selectedId ? ' is-selected' : ''}`} x={label.x} y={label.y} textAnchor={label.anchor}>{label.name}</text>
             ))}
@@ -483,8 +713,8 @@ const SmapStage = ({ sites, land, detail, onNeedDetail, selected, onSelect, chil
         )}
       </div>
       <div className="smap-zoom" role="group" aria-label="Zoom">
-        <button type="button" aria-label="Zoom in" onClick={() => zoom(1.8, w / 2, h / 2, true)}><Icon name="plus" size={16} /></button>
-        <button type="button" aria-label="Zoom out" onClick={() => zoom(1 / 1.8, w / 2, h / 2, true)}>
+        <button type="button" aria-label="Zoom in" onClick={() => zoom(1.8, (w + pad) / 2, h / 2)} disabled={zoomed > SMAP_MAX_ZOOM * 0.99}><Icon name="plus" size={16} /></button>
+        <button type="button" aria-label="Zoom out" onClick={() => zoom(1 / 1.8, (w + pad) / 2, h / 2)} disabled={zoomed < 1.01}>
           <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" /></svg>
         </button>
       </div>
@@ -497,14 +727,17 @@ const SmapSource = ({ source }) => (
   <a href={source.url} target="_blank" rel="noreferrer">{source.name}{source.date ? `, ${smapDate(source.date)}` : ''}</a>
 );
 
-const SmapCard = ({ site }) => {
+const SmapCard = ({ site, onGo }) => {
   if (!site) return <aside className="smap-card" aria-live="polite" aria-label="Selected site"><p>Select a site on the map.</p></aside>;
   const years = smapYears(site);
   const sources = [site.source, site.depthSource, site.storedSource].filter(Boolean)
     .filter((source, index, list) => list.findIndex(other => other.url === source.url) === index);
   return (
     <aside className="smap-card" aria-live="polite" aria-label="Selected site">
-      <h2>{site.name}</h2>
+      <div className="smap-card__head">
+        <h2>{site.name}</h2>
+        <button type="button" className="smap-card__go" aria-label={`Zoom in to ${site.name}`} onClick={() => onGo(site.id)}>Zoom in</button>
+      </div>
       <p className="smap-card__where">{site.country}. {smapLabelOf(SMAP_STATUS, site.status)}{site.pilot ? ' (pilot)' : ''}{years ? `, ${years}` : ''}.</p>
       <p>{site.note}</p>
       <dl>
@@ -549,6 +782,7 @@ const StorageMapPage = () => {
   const [failed, setFailed] = useState(false);
   const [off, setOff] = useState(() => new Set());
   const [selectedId, setSelectedId] = useState('sleipner');
+  const [goTo, setGoTo] = useState(null);
   const topRef = useRef(null);
   const detailAsked = useRef(false);
 
@@ -581,9 +815,10 @@ const StorageMapPage = () => {
   const select = (id, jump) => {
     setSelectedId(id);
     const site = all.find(item => item.id === id);
-    if (!jump || !site) return;
+    if (!jump || !site) { setGoTo(null); return; }
     // The list has all sites, so the filters must show this one.
     setOff(previous => { const next = new Set(previous); next.delete(site.status); next.delete(site.type); return next; });
+    setGoTo({ id });
     topRef.current.scrollIntoView({ behavior: smapReduced() ? 'auto' : 'smooth', block: 'start' });
   };
 
@@ -597,8 +832,8 @@ const StorageMapPage = () => {
           </div>
           <SmapKey off={off} onToggle={toggle} />
         </div>
-        <SmapStage sites={sites} land={land} detail={detail} onNeedDetail={needDetail} selected={selected} onSelect={select}>
-          {data && <SmapCard site={selected} />}
+        <SmapStage sites={sites} all={all} goTo={goTo} onGo={id => select(id, true)} land={land} detail={detail} onNeedDetail={needDetail} selected={selected} onSelect={select}>
+          {data && <SmapCard site={selected} onGo={id => select(id, true)} />}
         </SmapStage>
       </section>
       <section className="smap-notes" aria-label="About the data">
