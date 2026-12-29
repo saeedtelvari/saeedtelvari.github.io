@@ -415,7 +415,6 @@ test('the canvas is above the rock and below the annotations, the platform, the 
   assert.ok(!/will-change/.test(r));
   assert.match(css, /\.hero-injection-flow \{ position: absolute; z-index: 3;/);
   assert.match(css, /\.hero-annotations \{ position: absolute; inset: 0; z-index: 5;/);
-  assert.match(rule('.hero-leak-readout'), /z-index: 6;/);
   assert.match(rule('.hero-player'), /z-index: 9;/);
   assert.match(survey, /className="hero-survey" aria-hidden="true" data-survey-year=\{Math\.round\(year\)\}/);
 });
@@ -430,10 +429,9 @@ test('the fold ramp is one clipped image and one destination-out gradient, and t
   assert.ok(survey.indexOf("'destination-out'") < survey.indexOf('ship(heroSurveyShipX'));
 });
 
-test('the chip place is read from the two cards at most every 500 ms and on a resize', () => {
+test('the chip place is read from the player at most every 500 ms and on a resize', () => {
   assert.match(survey, /document\.querySelector\('\.hero-player'\)/);
-  assert.match(survey, /document\.querySelector\('\.hero-leak-readout'\)/);
-  assert.equal((survey.match(/querySelector\(/g) || []).length, 2, 'one read of each card, in one function');
+  assert.equal((survey.match(/querySelector\(/g) || []).length, 1, 'one read of the player, in one function');
   assert.match(survey, /now - size\.checked >= 0\.5/);
   assert.match(survey, /placeChip\(\);\s*size\.checked = -1;/, 'a resize reads again');
   assert.equal((survey.match(/placeChip\(\)/g) || []).length, 2, 'the resize and the throttled check');

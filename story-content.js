@@ -34,7 +34,7 @@ const SITE_STORY = {
   descriptions: {
     orbit: 'Figure: the Earth seen from space, with the North Sea near the top of the disc. A counter rises from 280 ppm of CO₂ in 1850 to the value of today.',
     fields: 'Figure: a map of the southern and central North Sea. Grey points mark gas fields that no longer produce. Outlines, markers and names show the planned CO₂ storage projects. A key explains the symbols, and the list "Map data and sources" gives each project with its status.',
-    descent: 'Figure: the map zooms to one example site. The camera then goes down to a single offshore platform on the sea.',
+    descent: 'Figure: the map zooms in to the North Sea. The camera then goes down to an offshore platform. This field is a simplified model, not one of the sites on the map.',
     rock: 'Figure: a cutaway of the rock under the platform. The well goes down through layers of clay, chalk and shale to a sandstone dome at about 2 km depth. The dome holds a methane gas cap above brine. A fault cuts one flank of the dome.',
     grid: 'Figure: a 3D grid of cells draws onto the dome and follows the layers and the fault. A 3D run then shows a CO₂ plume that grows near the well, while the methane gas cap moves a little.',
     ve: 'Figure: the horizontal cell boundaries fade out and the rock keeps its full thickness. Each column becomes one cell with a sharp gas interface at depth h. A counter falls from the number of cells to the number of columns.',
@@ -43,7 +43,7 @@ const SITE_STORY = {
   captions: {
     orbit: ['There is more than 420 ppm of CO₂ in the air. I model how rock under the North Sea can hold it for thousands of years.'],
     fields: ['Hundreds of gas fields under the North Sea no longer produce. Projects in the UK, the Netherlands and Denmark plan to store CO₂ in some of them.'],
-    descent: ['Carbon capture and storage puts CO₂ back into rock, deep under the sea floor.'],
+    descent: ['Storage needs a well into a deep reservoir with a tight caprock above it. The next steps show a simplified model of such a field, not a site on the map.'],
     rock: [
       'The well goes about 2 km down, through clay, chalk and a shale caprock.',
       'The sandstone is a dome that held natural gas for millions of years. Most of the gas is produced, so the dome can now store CO₂.',
@@ -56,7 +56,7 @@ const SITE_STORY = {
       'Gas is lighter than brine. Both the CO₂ and the methane rise to the top of each column.',
       'The rock stays 3D, but the vertical cells go. VE solves one value per column, the plume thickness *h*, so it runs about two orders of magnitude faster.',
     ],
-    live: ['This VE model runs in your browser.'],
+    live: ['This is the VE model of the simplified field. It runs in your browser.'],
   },
   // Links under the caption of the last chapter. An entry with an id scrolls to that element of the page. The links here go to other pages.
   actions: [

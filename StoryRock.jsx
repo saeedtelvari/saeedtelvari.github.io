@@ -1215,7 +1215,7 @@ const rockApproachDraw = (ctx, frame, prep, t) => {
   if (al.sky > 0.003 && ap.lens) {
     ctx.globalAlpha = al.sky;
     enter(sky, false);
-    storyEarthDrawLens(ctx, ap.lens, E, 1, ap.insetSize);
+    storyEarthDrawLens(ctx, ap.lens, E, 1, ap.insetSize, null, undefined, 0);
     ctx.restore();
     ctx.globalAlpha = 1;
   }

@@ -488,13 +488,13 @@ const heroSurveyEngine = (canvas, sectionRef, run, year, reduced) => {
     if (need.width && need.height) image = heroSurveyBuild(run, year, need.width, need.height, heroSurveyLeft(need.width));
   };
 
-  // The chip moves to the first free place. The rects of the cards and the fault labels are read here,
+  // The chip moves to the first free place. The rects of the player and the fault labels are read here,
   // at most every 500 ms and on a resize. The fault labels are above the canvas, so the chip must not go under them.
   const placeChip = () => {
     const section = sectionRef.current;
     if (!section) return;
     const box = canvas.getBoundingClientRect(), sr = section.getBoundingClientRect();
-    const others = [heroSurveyRectOf(document.querySelector('.hero-leak-readout'))];
+    const others = [];
     document.querySelectorAll('.hero-fault-label').forEach(el => others.push(heroSurveyRectOf(el)));
     const pos = heroSurveyChipPlace({ w: size.chipW, h: size.chipH },
       { left: sr.left, top: sr.top, right: sr.right, bottom: sr.bottom }, box.left + size.left,

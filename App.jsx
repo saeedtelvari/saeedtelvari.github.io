@@ -144,8 +144,12 @@ const CVStandalone = () => {
     <React.Fragment>
       <SkipLink />
       <Header active="cv" onNavigate={navigate} />
-      <main id="main-content" tabIndex={-1}><CVPage onNavigate={navigate} /></main>
-      <Footer onNavigate={navigate} />
+      <div className="cv-page">
+        <GeologicalDescent>
+          <main id="main-content" tabIndex={-1}><CVPage /></main>
+          <Footer onNavigate={navigate} geological />
+        </GeologicalDescent>
+      </div>
     </React.Fragment>
   );
 };

@@ -1,5 +1,6 @@
 // A continuous material cutaway, from the hero's aquifer to crystalline basement. The rock is
 // drawn below the hero, behind every section sheet and the footer (the last measured height).
+// The CV page uses the same rock below its short head. It needs four .section-panel elements and a footer.
 // ---- rock colours (pure): sea blue, green slate, plum shale and indigo, from the top to the basement
 const DESCENT_ZONES = [[34, 78, 116], [28, 92, 92], [88, 58, 104], [68, 78, 142]];
 const DESCENT_LIGHTS = [[164, 208, 236], [156, 214, 204], [214, 180, 224], [178, 190, 246]];
@@ -716,7 +717,7 @@ const rise = depth(i + share, at + a) - depth(i + share, at - a);
   }, [artReady, heights, width, texturesOn]);
 
   return (
-    <div ref={rootRef} className="geological-descent">
+    <div ref={rootRef} className="geological-descent" style={{ '--descent-total': `${heights.reduce((sum, height) => sum + height, 0)}px` }}>
       {art}
       {children}
     </div>

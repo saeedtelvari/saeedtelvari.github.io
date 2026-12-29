@@ -557,9 +557,9 @@ const logContext = () => {
 };
 
 // The chain orbit, fields, descent is tested in tests/story-fields.test.js, where the fields renderer is loaded.
-// Here: the label of the blue marker. It is "North Sea" in orbit, "Example site" at the start of descent (the large map
-// of the stage fields shows real projects), and "North Sea" again when the layers are gone.
-test('the blue marker: "North Sea" in orbit, "Example site" at the start of descent, "North Sea" again after the layers fade', async () => {
+// Here: the label "North Sea". It is there in orbit. The large map shows real projects only, so descent starts without it,
+// and it comes back when the layers are gone.
+test('the label "North Sea" is there in orbit, not on the large map, and again after the layers fade', async () => {
   const earth = loadEarth();
   const words = (name, local, width = 1280, height = 800) => {
     const log = logContext();
@@ -569,10 +569,10 @@ test('the blue marker: "North Sea" in orbit, "Example site" at the start of desc
   const check = label => {
     for (const [width, height] of [[1280, 800], [390, 844]]) {
       assert.deepEqual(words('orbit', 1, width, height), ['North Sea'], `${label}: orbit`);
-      assert.deepEqual(words('descent', 0, width, height), ['Example site'], `${label}: the start of descent`);
-      assert.deepEqual(words('descent', STORY_EARTH_FADE / 2, width, height), ['Example site', 'North Sea'], `${label}: halfway through the fade the two labels cross`);
+      assert.deepEqual(words('descent', 0, width, height), [], `${label}: the start of descent`);
+      assert.deepEqual(words('descent', STORY_EARTH_FADE / 2, width, height), ['North Sea'], `${label}: halfway through the fade the label comes in`);
       assert.deepEqual(words('descent', STORY_EARTH_FADE, width, height), ['North Sea'], `${label}: the end of the fade`);
-      assert.ok(words('descent', 0.5, width, height).includes('North Sea') && !words('descent', 0.5, width, height).includes('Example site'));
+      assert.ok(words('descent', 0.5, width, height).includes('North Sea'));
     }
   };
   check('no land yet');

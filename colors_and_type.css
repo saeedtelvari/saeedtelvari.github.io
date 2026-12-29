@@ -238,75 +238,112 @@ code, kbd, .mono {
 }
 
 /* =====================================================
-   CV — an Earth document on screen, black on white in print
+   CV — a sea head and four sheets over the rock on screen, black on white in print
    ===================================================== */
-.cv {
-  max-width: 880px;
-  margin: 0 auto;
-  padding: calc(var(--site-header-h) + 48px) 24px 80px;
-}
+/* The rock starts below the head. The head has no fixed height, so the rock is measured from the end of the page. */
+.cv-page .geological-descent-art,
+.cv-page .descent-live { top: auto; bottom: 0; height: var(--descent-total); }
+
+.cv-top { position: relative; overflow: hidden; background: linear-gradient(180deg, #0b1526, #2b4560 128px); }
+.cv-sea { position: absolute; inset: 0; pointer-events: none; }
+.cv-sea__farm { position: absolute; top: 67px; right: max(24px, calc(50% - 480px)); color: #9fb7c9; opacity: .5; }
+.cv-sea__water { position: absolute; left: 0; top: 120px; width: 100%; height: calc(100% - 120px); }
+.cv-sea__bed { position: absolute; left: 0; bottom: -1px; width: 100%; height: 60px; }
 
 .cv-head {
+  position: relative;
   display: flex;
-  flex-wrap: wrap;
   align-items: flex-end;
   justify-content: space-between;
   gap: 20px 32px;
-  padding-bottom: 28px;
-  border-bottom: 1px solid var(--sim-rule);
+  max-width: 1040px;
+  margin: 0 auto;
+  padding: 186px 48px 104px;
 }
-.cv h1 { margin: 0; color: var(--sim-ink); font: 700 44px/1.1 var(--sim-font-head); letter-spacing: -0.02em; }
-.cv .cv-role { margin: 8px 0 14px; color: var(--sim-ink-muted); font: 600 17px/1.4 var(--sim-font-ui); }
+.cv h1 { margin: 0; color: var(--sim-ink); font: 700 48px/1.1 var(--sim-font-head); letter-spacing: -0.02em; }
+.cv .cv-role { margin: 8px 0 18px; color: #cfe0ea; font: 600 18px/1.4 var(--sim-font-ui); }
 .cv-contact {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px 18px;
+  gap: 8px 20px;
+  max-width: 720px;
   margin: 0;
   padding: 0;
   list-style: none;
-  color: var(--sim-ink-muted);
+  color: #cfe0ea;
   font-size: 14px;
 }
 .cv-contact li,
 .cv-contact a { display: inline-flex; align-items: center; gap: 6px; }
 .cv-contact a { color: var(--sim-ink); font-weight: 400; }
 
-.cv-section { padding: 28px 0 24px; border-bottom: 1px solid var(--sim-rule); }
-.cv-section:last-child { border-bottom: 0; }
+/* The four sheets have the colours of the homepage sections (see SECTIONS below), from the top to the basement. */
+
+.cv-section + .cv-section { margin-top: 32px; padding-top: 32px; border-top: 1px solid var(--sim-rule-strong); }
 .cv h2 {
-  margin: 0 0 16px;
+  margin: 0 0 20px;
   padding: 0;
   text-align: left;
-  color: var(--sim-ink);
-  font: 700 20px/1.3 var(--sim-font-head);
+  color: var(--sec);
+  font: 700 24px/1.3 var(--sim-font-head);
+  letter-spacing: -0.01em;
 }
 
-.cv-rows { display: grid; gap: 16px; }
-.cv-row { display: grid; grid-template-columns: 136px minmax(0, 1fr); gap: 20px; }
-.cv-date { padding-top: 2px; color: var(--sim-ink-muted); font: 500 13px/1.6 var(--sim-font-mono); }
-.cv-entry h3 { margin: 0; color: var(--sim-ink); font: 600 16px/1.45 var(--sim-font-ui); }
-.cv-entry h3 a { color: var(--sim-ink); }
+/* Each entry has its date at the left and a dot on one line, as the recent activity on the homepage. */
+.cv-rows { display: grid; }
+.cv-row { display: grid; grid-template-columns: 124px minmax(0, 1fr); gap: 24px; }
+.cv-date { padding-top: 1px; color: var(--sec); font: 500 13px/1.7 var(--sim-font-mono); }
+.cv .cv-entry { position: relative; padding: 0 0 22px 24px; border-left: 1px solid var(--sim-rule-strong); }
+.cv-row:last-child .cv-entry { padding-bottom: 2px; }
+.cv .cv-entry::before {
+  content: '';
+  position: absolute;
+  left: -4px;
+  top: 8px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--sec);
+  box-shadow: 0 0 0 4px var(--sec-sheet);
+}
+.cv .cv-entry h3 { margin: 0; color: var(--sim-ink); font: 600 16.5px/1.45 var(--sim-font-ui); }
+.cv .cv-entry h3 a { color: var(--sim-ink); }
 .cv .cv-place,
 .cv .cv-detail { margin: 2px 0 0; color: var(--sim-ink-muted); font-size: 14.5px; line-height: 1.6; }
 .cv .cv-detail { color: rgba(232, 237, 242, 0.8); }
 .cv .cv-place strong { color: var(--sim-ink); }
-.cv .cv-interests { margin: 0; font-size: 16px; line-height: 1.7; }
+.cv .cv-interests { margin: 0; font-size: 16.5px; line-height: 1.7; }
 
-.cv-skills { display: grid; gap: 10px; margin: 0; }
+.cv-skills { display: grid; gap: 12px; margin: 0; }
 .cv-skills div { display: grid; grid-template-columns: 180px minmax(0, 1fr); gap: 20px; }
 .cv-skills dt { color: var(--sim-ink); font-weight: 600; }
-.cv-skills dd { margin: 0; color: var(--sim-ink-muted); }
+.cv-skills dd { margin: 0; color: rgba(232, 237, 242, 0.8); }
 
 @media (max-width: 600px) {
-  .cv { padding: calc(var(--site-header-h) + 24px) 16px 56px; }
+  .cv-sea__farm { right: 8px; transform: scale(.7); transform-origin: 100% 100%; }
+  .cv-head { padding: 160px 24px 88px; }
   .cv h1 { font-size: 34px; }
+  .cv h2 { font-size: 21px; }
   .cv-row,
   .cv-skills div { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+  /* No room for a date column: the date stands over the entry, and the line goes. */
+  .cv .cv-entry { padding: 0 0 18px; border-left: 0; }
+  .cv .cv-entry::before { display: none; }
 }
 
 @media print {
   @page { margin: 16mm; }
-  .cv { max-width: none; padding: 0; }
+  .cv-page .geological-descent,
+  .cv-page .sheet { background: none !important; }
+  .cv-page .geological-descent-art,
+  .cv-page .descent-live,
+  .cv-page .sheet__strata,
+  .cv-sea { display: none !important; }
+  .cv-page .section-panel { padding: 0 0 28px !important; }
+  .cv-page .sheet { max-width: none; padding: 0 !important; overflow: visible; border: 0; border-radius: 0; box-shadow: none; }
+  .cv-page .cv-head { max-width: none; padding: 0 0 20px; border-bottom: 1px solid; }
+  .cv .cv-entry { padding-left: 0; border-left: 0; }
+  .cv .cv-entry::before { display: none; }
   .cv,
   .cv * { color: #111 !important; }
   .cv .cv-place,
@@ -378,9 +415,9 @@ code, kbd, .mono {
 
 /* --sec is the light tone for text and marks. --sec-rock is the rock. --sec-sheet is the dark ground of the sheet. */
 .section-panel { --sec: #8cc4ea; --sec-rock: #2f6c9e; --sec-sheet: #11263a; }
-#projects { --sec: #86cdbd; --sec-rock: #2b7f7a; --sec-sheet: #0f2a2c; }
-#publications { --sec: #d3a9de; --sec-rock: #74508c; --sec-sheet: #251c33; }
-#contact { --sec: #b3c0f5; --sec-rock: #4f5ba3; --sec-sheet: #1b2142; }
+#projects, .cv-sheet--slate { --sec: #86cdbd; --sec-rock: #2b7f7a; --sec-sheet: #0f2a2c; }
+#publications, .cv-sheet--shale { --sec: #d3a9de; --sec-rock: #74508c; --sec-sheet: #251c33; }
+#contact, .cv-sheet--deep { --sec: #b3c0f5; --sec-rock: #4f5ba3; --sec-sheet: #1b2142; }
 .section-panel .sheet {
   padding-top: 92px;
   overflow: hidden;
@@ -1186,39 +1223,6 @@ body:has(#app-loader) .hero-rain-drop { animation-play-state: paused; }
 .hero-contact--gas { stroke: #fff0cc; }
 .hero-gas-label { position: absolute; transform: translate(-50%, 5px); color: #f6e7c4; font: 500 12px/1 var(--sim-font-ui); text-shadow: 0 1px 3px rgba(0, 0, 0, .9); }
 .hero-contact--leaked { stroke: var(--sim-glow-leaked); }
-.hero-leak-readout {
-  position: absolute;
-  z-index: 6;
-  display: flex;
-  flex-direction: column;
-  padding: 6px 9px;
-  border: 1px solid color-mix(in srgb, var(--sim-glow-leaked) 45%, transparent);
-  border-radius: 8px;
-  background: rgba(8, 14, 28, 0.82);
-  color: var(--sim-ink);
-  font: 12px/1.45 var(--sim-font-ui);
-  white-space: nowrap;
-  transform: translateY(-50%);
-  pointer-events: none;
-}
-.hero-leak-readout strong { color: var(--sim-glow-leaked); font-weight: 600; }
-/* Holding: the card is teal. Breaching: the first 1.2 s of a leak in playback, amber with a brighter edge. */
-.hero-leak-readout--holding { border-color: color-mix(in srgb, var(--hero-accent) 45%, transparent); }
-.hero-leak-readout--holding strong { color: var(--hero-accent); }
-.hero-leak-readout--breaching { border-color: color-mix(in srgb, var(--sim-glow-leaked) 80%, transparent); box-shadow: 0 0 12px color-mix(in srgb, var(--sim-glow-leaked) 35%, transparent); }
-.hero-leak-readout__head { display: flex; justify-content: space-between; gap: 14px; }
-.hero-leak-readout__share { color: var(--sim-ink-muted); }
-/* The push against the hold: solid amber is buoyancy, striped amber is overpressure, the light tick is the entry pressure. */
-.hero-leak-gauge { position: relative; display: block; height: 6px; margin: 15px 0 4px; border-radius: 3px; background: rgba(230, 237, 243, 0.14); }
-.hero-leak-gauge i { position: absolute; top: 0; bottom: 0; }
-.hero-leak-gauge__b { left: 0; border-radius: 3px 0 0 3px; background: var(--sim-glow-leaked); }
-.hero-leak-gauge__o { background: repeating-linear-gradient(135deg, var(--sim-glow-leaked) 0 2px, transparent 2px 4px); }
-/* Small labels above the bar: "push" at the left end and "seal limit" over its tick. */
-.hero-leak-gauge .hero-leak-gauge__label { position: absolute; top: -14px; color: var(--sim-ink-muted); font: 400 10px/1 var(--sim-font-ui); letter-spacing: 0.02em; }
-.hero-leak-gauge .hero-leak-gauge__push { left: 0; }
-.hero-leak-readout--holding .hero-leak-gauge__b { background: var(--hero-accent); }
-.hero-leak-readout--holding .hero-leak-gauge__o { background: repeating-linear-gradient(135deg, var(--hero-accent) 0 2px, transparent 2px 4px); }
-.hero-leak-gauge .hero-leak-gauge__e { top: -3px; bottom: -3px; width: 2px; border-radius: 1px; background: var(--sim-ink); transform: translateX(-1px); }
 .hero-surface-line { stroke: var(--sim-ink); stroke-opacity: 0.28; stroke-width: 1; }
 .hero-fault { stroke: url(#hero-fault-fade); stroke-width: 1.2; }
 
@@ -1250,7 +1254,7 @@ body:has(#app-loader) .hero-rain-drop { animation-play-state: paused; }
    HERO 4D SURVEY
    One canvas while a survey pass runs. It spans the full width, from 44 px above the sea level to the bottom of the section.
    It sits above the rock, the plume, the faults, the well and the water front (z 3).
-   It sits below the annotations and the platform (z 5), the leak card (z 6) and the player (z 9).
+   It sits below the annotations and the platform (z 5), the player (z 9).
    ===================================================== */
 .hero-survey {
   position: absolute;
@@ -1531,8 +1535,6 @@ body:has(#app-loader) .hero-rain-drop { animation-play-state: paused; }
 .hero-player__title { flex: 1; min-width: 0; margin: 0; font: 600 13.5px/1.4 var(--sim-font-ui); }
 .hero-player__year { font-family: var(--sim-font-mono); font-weight: 500; font-variant-numeric: tabular-nums; }
 .hero-player__phase { margin-left: 4px; color: var(--sim-ink-muted); font-weight: 400; }
-/* The fault card shows the leak. A phone has no room for the card, so the title shows it there. */
-.hero-player__leak { display: none; color: var(--sim-glow-leaked); font-weight: 600; }
 .hero-player__bar { display: flex; height: 6px; margin: 8px 0 7px; overflow: hidden; border-radius: 4px; background: var(--sim-rule); }
 .hero-player__legend {
   display: flex;
@@ -1576,8 +1578,6 @@ body:has(#app-loader) .hero-rain-drop { animation-play-state: paused; }
   .hero-axis__tick { left: 5px; gap: 4px; }
   .hero-axis__tick::before { width: 6px; }
   .hero-label--wide { display: none; }
-  /* Too little room beside the fault on phones; the player's legend still reports the leaked share. */
-  .hero-leak-readout { display: none; }
   /* Keep the horizon distant on narrow screens: a smaller wind farm and no second platform. */
   .hero-horizon__item { transform: translateX(-50%) scale(.55); transform-origin: 50% 100%; }
   .hero-horizon__item:first-child { display: none; }
@@ -1609,7 +1609,6 @@ body:has(#app-loader) .hero-rain-drop { animation-play-state: paused; }
     backdrop-filter: blur(8px);
   }
   .hero-player__small { height: 32px; min-width: 34px; }
-  .hero-player__leak { display: inline; }
   .hero-player__bar { display: none; }
   .hero-player__head { margin: 0; }
   .hero-player__end { margin: 0; }
@@ -1909,7 +1908,7 @@ a:focus:not(:focus-visible) {
 /* The S logo outside the header: in the loaders, the footer and the CV head (assets/logo-s.svg). */
 .site-footer__brand { display: flex; align-items: center; gap: 14px; }
 .site-footer__mark { display: block; flex: none; width: 36px; height: 36px; }
-.cv-head:has(.cv-mark) { flex-wrap: nowrap; align-items: flex-start; }
+.cv-head:has(.cv-mark) { align-items: flex-start; }
 .cv-head:has(.cv-mark) > div { flex: 1 1 auto; min-width: 0; }
 .cv-mark { display: block; flex: none; width: 72px; height: 72px; margin-left: auto; }
 @media (max-width: 640px) { .cv-mark { width: 48px; height: 48px; } }

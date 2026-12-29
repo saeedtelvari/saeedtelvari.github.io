@@ -136,56 +136,6 @@ const heroLeakHead = l => {
   return `rgb(255,${Math.round(heroLeakLerp(230, 181, l.k))},${Math.round(heroLeakLerp(191, 71, l.k))})`;
 };
 const heroLeakTail = l => (l.c === 'green' || (l.c === 'mix' && l.k < 0.5) ? '61,255,192' : '255,181,71');
-// The buoyancy in the card. A value that rounds to 0 while the fault leaks reads "< 0.1".
-const heroLeakBuoyText = value => (value < 0.05 ? '< 0.1' : String(Math.round(value * 10) / 10));
-const heroLeakLine = leak => {
-  const over = leak.overpressure > 0;
-  if (leak.state === 'above') return `Buoyancy ${heroLeakBuoyText(leak.buoyancy)} bar${over ? ` + overpressure ${leak.overpressure} bar` : ''} > seal limit ${leak.entry} bar`;
-  // A fault that holds: the push and the seal limit with two decimals, so that rounding never shows "0.2 < 0.2".
-  if (leak.state === 'holding') {
-    const limit = leak.limit === undefined ? leak.entry : leak.limit;
-    const push = leak.push === undefined ? leak.buoyancy + leak.overpressure : leak.push;
-    if (Math.round(push * 100) >= Math.round(limit * 100)) return `Push at the ${limit.toFixed(2)} bar seal limit`;
-    return `Push ${push < 0.005 ? '< 0.01' : push.toFixed(2)} bar < seal limit ${limit.toFixed(2)} bar`;
-  }
-  return `${over ? 'Buoyancy + overpressure' : 'Buoyancy'} held at the ${leak.entry} bar seal limit`;
-};
-// The fault that holds: CO2 touches it at the storage roof (h above 0.002) but it does not leak.
-// faults lists { h, distance, entry } for each fault. The fault with the largest push against its seal limit wins.
-// The terms are the same as in HeroGeology.leakReadout, rounded to 0.1 bar.
-const heroLeakHold = (faults, year, injectionYears, barPerHead, overpressure) => {
-  const tenth = v => Math.round(v * 10) / 10;
-  let best = null;
-  faults.forEach((f, i) => {
-    if (!(f.h > 0.002)) return;
-    const push = f.h * barPerHead + overpressure(f.distance, year, injectionYears);
-    const ratio = push / f.entry;
-    if (!best || ratio > best.ratio) best = { ratio, i, f, push };
-  });
-  if (!best) return null;
-  const { i, f } = best;
-  // push and limit keep more digits for the card line; the bar uses the values rounded to 0.1 bar.
-  return { fault: i, state: 'holding', buoyancy: tenth(f.h * barPerHead), overpressure: tenth(overpressure(f.distance, year, injectionYears)), entry: tenth(f.entry),
-    push: Math.round(best.push * 1000) / 1000, limit: f.entry };
-};
-// The mode of the card: holding, breaching (the first 1.2 s of a leak in playback) or leaking.
-const HERO_BREACH_MS = 1200;
-const heroLeakMode = (card, breachFault) => (card.state === 'holding' ? 'holding' : breachFault === card.fault ? 'breaching' : 'leaking');
-const heroLeakTitle = (card, mode) => `F${card.fault + 1} ${mode}`;
-// Which faults start to leak between two frames. flows are the fault flows of each frame (prev may be null).
-const heroLeakStarted = (prev, next) => {
-  const started = [];
-  next.forEach((v, i) => { if (v > 0 && !(prev && prev[i] > 0)) started.push(i); });
-  return started;
-};
-// Full scale of the bar: the largest push of the run, rounded up to a whole bar.
-const heroLeakScaleBar = values => Math.max(1, Math.ceil(values.reduce((max, v) => Math.max(max, v), 0) - 1e-9));
-// Fractions of the full scale: buoyancy, buoyancy plus overpressure, and the entry pressure.
-const heroLeakGauge = (leak, scale) => ({
-  buoyancy: heroLeakClamp(leak.buoyancy / scale),
-  push: heroLeakClamp((leak.buoyancy + leak.overpressure) / scale),
-  entry: heroLeakClamp(leak.entry / scale),
-});
 // First year with flow for each fault, or -1.
 const heroLeakFirstYears = (faultFlow, faults, years) => {
   const first = new Array(faults).fill(-1);
@@ -471,20 +421,6 @@ const heroFrameAt = (run, year) => {
     methane: { cap: a.methane.cap + (b.methane.cap - a.methane.cap) * t, leaked: a.methane.leaked + (b.methane.leaked - a.methane.leaked) * t } };
 };
 
-// Full scale of the push bar for each fault: its largest buoyancy plus overpressure while it leaks, rounded up to a whole bar.
-// A fault that never leaks uses all years, and its seal limit, so that the whole bar stays in view.
-const heroPushScale = run => {
-  const firstLeakYears = heroLeakFirstYears(run.faultFlow, run.faults, run.years);
-  return HERO_FAULTS.map((fault, i) => {
-    const cell = heroSection.faultCells[i][0], { distance } = heroSection.leak[i], sums = [];
-    const leaks = firstLeakYears[i] >= 0;
-    for (let y = 0; y <= run.years; y++) {
-      if (!leaks || run.faultFlow[y * run.faults + i] > 0) sums.push(run.h[0][y * run.nodes + cell] * HeroGeology.BAR_PER_HEAD + HeroGeology.overpressure(distance, y, run.injectionYears));
-    }
-    if (!leaks) sums.push(heroGeology.faults[i].entryPressure);
-    return heroLeakScaleBar(sums);
-  });
-};
 // The run plays one time and stays at its end. Then only its last frame is necessary, so the arrays of all the years go.
 const heroRunEnd = run => {
   const own = value => (ArrayBuffer.isView(value) ? value.slice() : value);
@@ -543,7 +479,7 @@ const SubsurfaceHero = ({ onNavigate }) => {
   // The model runs once per page load, off the main thread when possible.
   useEffect(() => {
     const options = { years: HERO_YEARS };
-    const read = data => { const next = { ...data, pushScale: heroPushScale(data) }; setRun(initial.playing ? next : heroRunEnd(next)); };
+    const read = data => setRun(initial.playing ? data : heroRunEnd(data));
     if (!window.Worker) {
       const timer = setTimeout(() => read(heroSimulateTimed(options)), 0);
       return () => clearTimeout(timer);
@@ -645,25 +581,6 @@ const SubsurfaceHero = ({ onNavigate }) => {
   const gasScale = useMemo(() => (run ? { peak: run.gasFlow.reduce((max, v) => Math.max(max, v), 0), first: heroLeakFirstYears(run.gasFlow, run.faults, run.years) } : { peak: 0, first: [] }), [run]);
   const gasFrame = useMemo(() => (frame ? { faultFlow: frame.gasFlow, h: frame.g, h2: frame.g2 } : null), [frame]);
   const injectionYears = run ? run.injectionYears : 30;
-  const leak = useMemo(() => (frame ? HeroGeology.leakReadout(heroGeology, heroSection, frame, year, injectionYears) : null), [frame, year, injectionYears]);
-  // No fault leaks, but the mobile CO2 touches one at the storage roof: the card shows the fault that holds.
-  const hold = useMemo(() => (frame && !leak ? heroLeakHold(HERO_FAULTS.map((fault, i) => ({
-    h: frame.h[heroSection.faultCells[i][0]], distance: heroSection.leak[i].distance, entry: heroGeology.faults[i].entryPressure,
-  })), year, injectionYears, HeroGeology.BAR_PER_HEAD, HeroGeology.overpressure) : null), [frame, leak, year, injectionYears]);
-  // A fault that starts to leak in playback reads "breaching" for 1.2 s.
-  const [breachFault, setBreachFault] = useState(-1);
-  const flowsRef = useRef(null);
-  const breachTimer = useRef(0);
-  useEffect(() => {
-    const flows = frame ? frame.faultFlow : null;
-    const started = flows && playing ? heroLeakStarted(flowsRef.current, flows) : [];
-    flowsRef.current = flows;
-    if (!started.length) return;
-    setBreachFault(started[0]);
-    clearTimeout(breachTimer.current);
-    breachTimer.current = setTimeout(() => setBreachFault(-1), HERO_BREACH_MS);
-  }, [frame, playing]);
-  useEffect(() => () => clearTimeout(breachTimer.current), []);
   // CO2 is in the pipes while the carrier is connected during the injection years; its flow follows the clock.
   // After shut-in the tubing stays filled: the pulses ease to a stop, then the core goes dim.
   const shut = heroShutIn(year, injectionYears, shutSeconds);
@@ -695,9 +612,8 @@ const SubsurfaceHero = ({ onNavigate }) => {
       {survey && <HeroSurvey key={survey.id} sectionRef={sectionRef} run={run} surveyRef={surveyRef} year={survey.year} playing={playing} visible={visible} hidden={hidden} onEnd={cancelSurvey} />}
       {late && <SurfaceSite geology={heroGeology} flow={flow} hose={shut.hose} dim={shut.dim} fill={fill} cargo={heroShipCargo(year, injectionYears)} ship={ship} />}
       <HeroLabels />
-      <HeroLeakReadout frame={frame} card={leak || hold} breachFault={breachFault} pushScale={run ? run.pushScale : []} />
       <Identity onNavigate={onNavigate} />
-      <HeroPlayer year={year} frame={frame} run={run} injectionYears={injectionYears} leak={leak}
+      <HeroPlayer year={year} frame={frame} run={run} injectionYears={injectionYears}
         ship={ship.phase} exaggeration={exaggeration} controls={controls} weather={scene} surveyOn={!!survey} />
     </section>
   );
@@ -1348,43 +1264,9 @@ const HeroLabels = React.memo(() => (
 ));
 
 /* =====================================================
-   Leak readout — beside a leaking fault, from the model's own numbers
-   ===================================================== */
-const HERO_LEAK_BAR_WIDTH = 150; // px
-const HeroLeakReadout = ({ frame, card, breachFault, pushScale }) => {
-  if (!card) return null;
-  const mode = heroLeakMode(card, breachFault);
-  const gauge = heroLeakGauge(card, pushScale[card.fault] || 1);
-  const w = HERO_LEAK_BAR_WIDTH;
-  const { to } = HERO_FAULTS[card.fault];
-  // Sit on the side of the fault away from the well, unless that side has no room for the label.
-  const placeLeft = to.x < heroGeology.wellX ? to.x > 380 : to.x > 750;
-  const side = placeLeft ? { right: `calc(${heroFixed(100 - to.x / 10)}% + 22px)` } : { left: `calc(${heroFixed(to.x / 10)}% + 22px)` };
-  // The seal limit label sits over its tick. It stays clear of the push label and inside the bar.
-  const sealLeft = heroLeakClamp(gauge.entry * w - 4, 30, w - 64);
-  return (
-    <div className={`hero-leak-readout hero-leak-readout--${mode}`} aria-hidden="true" style={{ ...side, top: heroDepthTop(to.y) }}>
-      <span className="hero-leak-readout__head">
-        <strong>{heroLeakTitle(card, mode)}</strong>
-        <span className="hero-leak-readout__share">{heroPercentText(frame.inventory.leaked, frame.inventory.injected)}% leaked</span>
-      </span>
-      {/* The push against the hold: buoyancy (solid), overpressure (striped) and the seal limit (tick). */}
-      <span className="hero-leak-gauge" style={{ width: w }}>
-        <b className="hero-leak-gauge__label hero-leak-gauge__push">push</b>
-        <b className="hero-leak-gauge__label hero-leak-gauge__seal" style={{ left: sealLeft }}>▼ seal limit</b>
-        <i className="hero-leak-gauge__b" style={{ width: heroFixed(gauge.buoyancy * w) }} />
-        <i className="hero-leak-gauge__o" style={{ left: heroFixed(gauge.buoyancy * w), width: heroFixed((gauge.push - gauge.buoyancy) * w) }} />
-        <i className="hero-leak-gauge__e" style={{ left: heroFixed(gauge.entry * w) }} />
-      </span>
-      <span>{heroLeakLine(card)}</span>
-    </div>
-  );
-};
-
-/* =====================================================
    Player — the year, the 4D button, the CO2 inventory and the notes
    ===================================================== */
-const HeroPlayer = ({ year, frame, run, injectionYears, leak, ship, exaggeration, controls, weather, surveyOn }) => {
+const HeroPlayer = ({ year, frame, run, injectionYears, ship, exaggeration, controls, weather, surveyOn }) => {
   // The run time is known once per run. toLocaleString is slow, so the text is not built on every frame.
   const receipt = useMemo(() => (run && run.computeMs > 0 ? heroReceiptText(run.years, run.computeMs) : null), [run]);
   const done = year >= HERO_YEARS;
@@ -1399,7 +1281,7 @@ const HeroPlayer = ({ year, frame, run, injectionYears, leak, ship, exaggeration
   return (
     <div className="hero-player" role="group" aria-label="Live model">
       <div className="hero-player__head">
-        <p className="hero-player__title">Year <span className="hero-player__year">{shownYear}</span> <span className="hero-player__phase">{phase}</span>{leak && <span className="hero-player__leak"> · F{leak.fault + 1} leaking</span>}</p>
+        <p className="hero-player__title">Year <span className="hero-player__year">{shownYear}</span> <span className="hero-player__phase">{phase}</span></p>
         <button type="button" className="hero-player__small hero-player__survey" onClick={controls.survey} disabled={!run}
           aria-pressed={surveyOn ? 'true' : 'false'} aria-label="Run a 4D seismic survey" title="Run a 4D seismic survey">4D</button>
         <button type="button" className="hero-player__small hero-player__about" onClick={() => setInfo(!info)} aria-expanded={info} aria-controls="hero-player-info"

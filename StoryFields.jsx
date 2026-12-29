@@ -14,7 +14,7 @@
 //             3 saline aquifer: a small square with a chalk border (quieter). The colours of CO2 (blue) and methane (red) are not used.
 //   names     The project names, with short leaders where a name cannot stand next to its marker.
 //   key       A small key for the four groups, and the attribution. They come in with the grey points.
-// The blue marker of the story stays on top. On this map it is the "Example site", not a real project.
+// The map shows real projects only. The field of the next chapters is a simplified model, so it has no place on this map.
 
 const { useEffect, useState } = React;
 
@@ -132,7 +132,7 @@ const STORY_FIELDS_DIRS = [
 const STORY_FIELDS_STEPS = [0, 10, 22, 38, 56, 80, 110];
 
 // Everything the layers need for one size of the stage: where each mark and each name stands, in pixels. The data is the JSON file.
-// No name overlaps another name, a head, a stem, the key, the attribution or the blue marker with its label.
+// No name overlaps another name, a head, a stem, the key or the attribution.
 const storyFieldsPlan = (layout, data) => {
   const rect = layout.fields;
   const st = storyFieldsStyle(layout);
@@ -153,16 +153,6 @@ const storyFieldsPlan = (layout, data) => {
     box: { x0: rect.x, y0: rect.y + rect.h - lines.length * lineHeight - 10, x1: rect.x + rect.w, y1: rect.y + rect.h },
   };
 
-  // The blue marker of the story and its label (see storyEarthMarker). The label is right and above the marker.
-  const size = layout.kMap;
-  const ex = layout.fieldsMarker.x;
-  const ey = layout.fieldsMarker.y;
-  const example = {
-    x: ex, y: ey,
-    mark: { x0: ex - 9 * size, y0: ey - 9 * size, x1: ex + 9 * size, y1: ey + 9 * size },
-    label: { x0: ex + 14 * size, y0: ey - 10 * size - 14 * size, x1: ex + 14 * size + storyFieldsWidth('Example site', 14 * size, 'italic'), y1: ey - 10 * size + 4 * size },
-  };
-
   const markers = data.projects.filter(project => project.group >= 1 && project.group <= 3).map((project, index) => {
     const tip = at(project.lon, project.lat);
     return { id: project.id, index, project, group: project.group, r: st.head[project.group], tx: tip.x, ty: tip.y, hx: tip.x, hy: tip.y - st.stem };
@@ -178,7 +168,7 @@ const storyFieldsPlan = (layout, data) => {
   const stemBox = marker => ({
     x0: Math.min(marker.tx, marker.hx) - 1.5, y0: Math.min(marker.ty, marker.hy), x1: Math.max(marker.tx, marker.hx) + 1.5, y1: Math.max(marker.ty, marker.hy) + 1,
   });
-  const marks = [example.mark, example.label];
+  const marks = [];
   markers.forEach(marker => { marks.push(headBox(marker), stemBox(marker)); });
 
   // The key: one row for each group. It stands in the first corner of the map that has no mark: at the top left, then at
@@ -200,7 +190,7 @@ const storyFieldsPlan = (layout, data) => {
     size: st.key, rowHeight, entries,
     box: corners.find(box => marks.every(other => storyFieldsApart(box, other, 10))) || corners[0],
   };
-  const base = [strip.box, key.box, example.mark, example.label];
+  const base = [strip.box, key.box];
   // The edge of the map.
   const edge = { x0: rect.x + 5, y0: rect.y + 5, x1: rect.x + rect.w - 5, y1: rect.y + rect.h - 5 };
 
@@ -217,7 +207,7 @@ const storyFieldsPlan = (layout, data) => {
     order.forEach(marker => {
       const { project } = marker;
       const fontSize = st.font[marker.group];
-      // What the name and its leader must keep clear of: the key, the strip, the blue marker, the other marks and the own stem.
+      // What the name and its leader must keep clear of: the key, the strip, the other marks and the own stem.
       // The own head is a circle: the name stands at a distance from it.
       const blockers = markers.filter(other => other !== marker).reduce((list, other) => list.concat(headBox(other), stemBox(other)), base.concat(stemBox(marker)));
       const clearOfHead = box => Math.hypot(storyEarthClamp(marker.hx, box.x0, box.x1) - marker.hx, storyEarthClamp(marker.hy, box.y0, box.y1) - marker.hy) >= marker.r + 2.5;
@@ -279,7 +269,7 @@ const storyFieldsPlan = (layout, data) => {
   // The names in the order of the markers, so the draw order does not depend on the tries.
   const labels = markers.map(marker => best.labels.find(label => label.id === marker.id)).filter(Boolean);
 
-  return { rect, st, ceased, outlines, markers, labels, key, strip, example };
+  return { rect, st, ceased, outlines, markers, labels, key, strip };
 };
 // ---- end story fields helpers
 
@@ -526,7 +516,7 @@ STORY_RENDERERS.fields = {
     const layout = storyEarthLayout(frame.width, frame.height, frame.reducedMotion);
     const camera = storyEarthFieldsCamera(frame.reducedMotion ? 1 : frame.local, layout);
     storyEarthFill(ctx, layout);
-    storyEarthDrawLens(ctx, camera.lens, layout, 0, camera.size, storyEarthLayers(camera.lens, layout, camera.reveal, frame), camera.words);
+    storyEarthDrawLens(ctx, camera.lens, layout, 0, camera.size, storyEarthLayers(camera.lens, layout, camera.reveal, frame), camera.words, camera.dot);
   },
 };
 
@@ -574,7 +564,7 @@ const StoryFieldsList = ({ on }) => {
               </div>
             );
           })}
-          <p className="story-data__note">The blue marker on the map is the example site of this story. It is not a real project.</p>
+          <p className="story-data__note">The next steps of this page use a simplified gas field. It is not one of these sites.</p>
           <p className="story-data__note">{data.attribution.nsta}</p>
           <p className="story-data__note">{data.attribution.nlog} {data.attribution.status}</p>
         </div>
