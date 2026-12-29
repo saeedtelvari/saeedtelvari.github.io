@@ -9,11 +9,11 @@ const root = path.resolve(__dirname, '..');
 const read = file => fs.readFileSync(path.join(root, file), 'utf8');
 const data = JSON.parse(read('assets/co2-storage-sites.json'));
 const page = read('StorageMapPage.jsx');
-const block = page.slice(page.indexOf('// ---- pure helpers'), page.indexOf('// ---- end pure helpers'));
+const block = page.slice(page.indexOf('// The finer coast comes in parts'), page.indexOf('// ---- end pure helpers'));
 const names = ['smapY', 'smapLimit', 'smapViewFor', 'smapZoomAt', 'smapProject', 'smapNearest', 'smapLabels', 'smapLandPath',
   'smapAmount', 'smapDate', 'smapDepth', 'smapYears', 'smapBaseScale',
   'smapWells', 'smapWellPath', 'smapDetail',
-  'smapGroups', 'smapGroupView', 'smapFind'];
+  'smapGroups', 'smapGroupView', 'smapFind', 'smapPartsIn', 'smapRate', 'smapState', 'SMAP_PARTS', 'SMAP_STATUS', 'SMAP_TYPES', 'SMAP_STAGES'];
 const lib = new Function(`${block}\nreturn { ${names.join(', ')} };`)();
 const near = (a, b, tolerance = 1e-6) => assert.ok(Math.abs(a - b) <= tolerance, `${a} is not near ${b}`);
 
@@ -32,11 +32,13 @@ test('the checker finds a wrong entry and an old entry', () => {
 
 test('the map and the story give the same place for the North Sea projects', () => {
   const story = JSON.parse(read('tools/north-sea-projects.json')).projects;
-  story.filter(project => !['frigg', 'heimdal'].includes(project.id)).forEach(project => {
+  // Frigg and Heimdal were only studies. Aramis is on the map as its separate stores.
+  // The story gives the middle of all stores of a project, and the map gives a well or one store, so they can differ by some kilometres.
+  story.filter(project => !['frigg', 'heimdal', 'aramis'].includes(project.id)).forEach(project => {
     const site = data.sites.find(item => item.id === project.id);
     assert.ok(site, project.id + ' is not on the map');
-    near(site.lat, project.points.reduce((sum, point) => sum + point[0], 0) / project.points.length, 0.01);
-    near(site.lon, project.points.reduce((sum, point) => sum + point[1], 0) / project.points.length, 0.01);
+    near(site.lat, project.points.reduce((sum, point) => sum + point[0], 0) / project.points.length, 0.25);
+    near(site.lon, project.points.reduce((sum, point) => sum + point[1], 0) / project.points.length, 0.25);
   });
 });
 
@@ -52,11 +54,11 @@ test('a zoom keeps the point below the pointer, and the view stays in the world'
   assert.ok(Math.abs(far.x) < 20, 'a small world stays in the middle');
 });
 
-test('the world view on a laptop shows all sites', () => {
-  const view = lib.smapViewFor(null, 1180, 620);
+test('the world view on a laptop shows all sites beside the text panel', () => {
+  const view = lib.smapViewFor(null, 1180, 620, 290);
   data.sites.forEach(site => {
     const [px, py] = lib.smapProject(site, view, 1180, 620);
-    assert.ok(px > 6 && px < 1174 && py > 6 && py < 614, `${site.name} is outside at ${px}, ${py}`);
+    assert.ok(px > 300 && px < 1168 && py > 6 && py < 614, `${site.name} is outside at ${px}, ${py}`);
   });
 });
 
@@ -68,25 +70,32 @@ test('names do not cover other names', () => {
   assert.equal(lib.smapNearest(points, 300, 103, 10), null);
 });
 
-test('the depth column shows each site with a depth, and no bar covers another bar', () => {
+test('the depth column shows one dot for each site with a depth, and no dot covers another dot', () => {
   const deep = data.sites.filter(site => site.depth);
   [[62, 100, 600], [30, 44, 420]].forEach(([x, room, h]) => {
     const wells = lib.smapWells(data.sites, x, room, h);
     assert.equal(wells.length, deep.length);
-    wells.forEach(a => {
-      assert.ok(a.y0 > 0 && a.y1 <= h && a.wx <= x + room + 0.01, a.site.name);
-      wells.forEach(b => assert.ok(a === b || Math.abs(a.wx - b.wx) > 1 || a.y1 < b.y0 || b.y1 < a.y0, `${a.site.name} covers ${b.site.name}`));
+    const places = new Set(wells.map(well => `${well.wx.toFixed(2)} ${well.y.toFixed(2)}`));
+    assert.equal(places.size, wells.length);
+    wells.forEach(well => {
+      assert.ok(well.wx >= x && well.wx <= x + room + 0.01, `${well.site.name} is outside of the column`);
+      assert.ok(well.y > 50 && well.y < h && well.y1 <= h && well.y0 < well.y1, `${well.site.name} is too deep for the column`);
+      assert.ok(well.y > well.y0 - 4 && well.y < well.y1 + 4, `the dot of ${well.site.name} is not at its depth`);
     });
   });
   assert.doesNotMatch(lib.smapWellPath({ px: 100, py: 16 }, { wx: 900, y0: 200 }, 800), /NaN/);
 });
 
-test('the finer coast covers the North Sea and is small', () => {
-  const file = JSON.parse(read('assets/land-europe.json'));
-  assert.ok(file.box[0] <= -20 && file.box[2] >= 30);
-  assert.doesNotMatch(lib.smapDetail(file).path, /NaN/);
+test('the finer coast has land and sea at the correct places, and each part is small', () => {
+  const parts = lib.SMAP_PARTS.map(([name, box]) => {
+    const file = JSON.parse(read(`assets/land-${name}.json`));
+    assert.deepEqual(file.box, box, `run tools/land-parts.js again for ${name}`);
+    assert.doesNotMatch(lib.smapDetail(file).path, /NaN/);
+    assert.ok(fs.statSync(path.join(root, `assets/land-${name}.json`)).size < 90000);
+    return file;
+  });
   // Count the coast lines to the right of a point. An odd count is land.
-  const isLand = (lon, lat) => file.rings.reduce((count, ring) => {
+  const isLand = (lon, lat) => parts.find(({ box }) => lon > box[0] && lon < box[2] && lat > box[1] && lat < box[3]).rings.reduce((count, ring) => {
     const points = [];
     for (let k = 0, x = 0, y = 0; k < ring.length; k += 2) points.push([(x += ring[k]) / 100, (y += ring[k + 1]) / 100]);
     return count + points.filter(([x, y], k) => {
@@ -94,15 +103,22 @@ test('the finer coast covers the North Sea and is small', () => {
       return (y > lat) !== (v > lat) && lon < x + (lat - y) * (u - x) / (v - y);
     }).length;
   }, 0) % 2 === 1;
-  [[0, 67], [3, 57], [-20, 60], [-10, 69]].forEach(point => assert.ok(!isLand(...point), `${point} is sea`));
-  [[25, 67], [10, 50], [-19, 65]].forEach(point => assert.ok(isLand(...point), `${point} is land`));
-  assert.ok(fs.statSync(path.join(root, 'assets/land-europe.json')).size < 60000);
+  [[0, 67], [3, 57], [-20, 60], [-10, 69], [-90, 27], [-150, 40], [120, 20], [115, -20], [5, -10], [58, 15]].forEach(point => assert.ok(!isLand(...point), `${point} is sea`));
+  [[25, 67], [10, 50], [-19, 65], [-92, 31], [-114, 54], [-55, -10], [30, 0], [110, 35], [102, 15], [135, -25]].forEach(point => assert.ok(isLand(...point), `${point} is land`));
+});
+
+test('a view loads only the parts of the finer coast that it shows', () => {
+  const [w, h] = [1180, 620];
+  const see = box => lib.smapPartsIn(lib.smapViewFor(box, w, h), w, h);
+  assert.deepEqual(see([-2, 52, 8, 60]), ['europe']);
+  assert.deepEqual(see([-96, 29, -88, 33]), ['north-america']);
+  assert.ok(see([95, -8, 125, 6]).includes('asia-south'));
 });
 
 test('marks that touch become a group, and a click on the group separates it', () => {
   const [w, h] = [1180, 620];
   const at = view => data.sites.map(site => { const [px, py] = lib.smapProject(site, view, w, h); return { site, px, py }; });
-  const world = lib.smapViewFor(null, w, h);
+  const world = lib.smapViewFor(null, w, h, 290);
   const groups = lib.smapGroups(at(world), 'sleipner');
   const count = groups.reduce((sum, item) => sum + (item.members ? item.members.length : 1), 0);
   assert.equal(count, data.sites.length, 'no site is lost');
@@ -110,7 +126,8 @@ test('marks that touch become a group, and a click on the group separates it', (
   groups.filter(item => item.members).forEach(({ members }) => {
     const next = lib.smapGroupView(members, world, w, h, 290);
     if (next) assert.ok(next.s > world.s * 1.5);
-    else assert.ok(members.length < 4);
+    // These sites are too near to each other for the largest zoom, so each click selects the next one.
+    else members.forEach(site => assert.ok(Math.hypot(site.lon - members[0].lon, site.lat - members[0].lat) < 0.1, site.name));
   });
 });
 
@@ -139,6 +156,17 @@ test('amounts, dates, depths and years read well', () => {
   assert.equal(lib.smapDepth([750, 750]), 'about 750 m');
   assert.equal(lib.smapYears({ since: 2004, until: 2004 }), '2004');
   assert.equal(lib.smapYears({ since: null, until: 2018 }), 'until 2018');
+  assert.equal(lib.smapRate(5), '5 million tonnes');
+  assert.equal(lib.smapRate(0.032), '32,000 tonnes');
+  assert.equal(lib.smapState({ status: 'planned', stage: 'licence', pilot: false }), 'Planned, exploration licence');
+  assert.equal(lib.smapState({ status: 'operating', pilot: true, since: 2015 }), 'In operation (pilot), since 2015');
+});
+
+test('the page and the checker know the same status, rock types and stages', () => {
+  const checker = read('tools/check-storage-sites.js');
+  [['STATUS', lib.SMAP_STATUS], ['TYPES', lib.SMAP_TYPES], ['STAGES', lib.SMAP_STAGES]].forEach(([name, list]) => {
+    assert.deepEqual(new Function(`return ${checker.match(new RegExp(`const ${name} = (\\[.*?\\]);`))[1]};`)(), list.map(([id]) => id), name);
+  });
 });
 
 test('only the map page loads the map, and the projects list links to it', () => {

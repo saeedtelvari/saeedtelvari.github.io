@@ -1,12 +1,14 @@
 // check-storage-sites.js — checks assets/co2-storage-sites.json, the data of storage-map.html.
 //   node tools/check-storage-sites.js            checks the file and lists the entries that need a new look
 //   node tools/check-storage-sites.js --months 3 uses a different age limit (the default is 6 months)
+//   node tools/check-storage-sites.js --registers also lists the public registers to compare with the map
 // The exit code is 1 only when an entry is wrong. Old entries are a reminder, not an error.
 const fs = require('fs');
 const path = require('path');
 
-const STATUS = ['operating', 'construction', 'planned', 'ended'];
-const TYPES = ['saline', 'field', 'rock'];
+const STATUS = ['operating', 'construction', 'planned', 'ended', 'cancelled'];
+const TYPES = ['saline', 'field', 'rock', 'coal'];
+const STAGES = ['permit', 'application', 'licence', 'announced'];
 const isDate = text => typeof text === 'string' && /^\d{4}(-(0[1-9]|1[0-2])(-(0[1-9]|[12]\d|3[01]))?)?$/.test(text);
 const isDay = text => isDate(text) && text.length === 10;
 
@@ -28,13 +30,15 @@ const checkStorageSites = data => {
     if (typeof site.pilot !== 'boolean') bad('pilot must be true or false');
     if (site.since && site.until && site.since > site.until) bad('since is after until');
     if (site.status === 'operating' && !site.since) bad('an operating site needs since');
+    if (site.status === 'planned' ? !STAGES.includes(site.stage) : site.stage) bad(`only a planned site has a stage: ${STAGES.join(', ')}`);
+    for (const key of ['rateMt', 'capacityMt']) if (key in site && !(site[key] > 0)) bad(`${key} must be a number, in million tonnes`);
     if (site.storedTonnes && !isDate(site.storedTo)) bad('storedTonnes needs storedTo');
     if (site.depth) {
       const [top, bottom] = site.depth;
-      if (site.depth.length !== 2 || !(top > 0 && top <= bottom && bottom < 5000)) bad('depth must be [top, bottom] in metres, less than 5000');
+      if (site.depth.length !== 2 || !(top > 0 && top <= bottom && bottom < 8000)) bad('depth must be [top, bottom] in metres, less than 8000');
     }
     if (!site.source) bad('source is missing');
-    for (const key of ['source', 'depthSource', 'storedSource']) {
+    for (const key of ['source', 'depthSource', 'sizeSource', 'storedSource']) {
       const source = site[key];
       if (!source) continue;
       if (!source.name || !/^https?:\/\//.test(source.url || '')) bad(`${key} needs a name and a URL`);
@@ -46,10 +50,10 @@ const checkStorageSites = data => {
   return errors;
 };
 
-// Entries with a checked date that is older than the limit. Ended sites change seldom, so their limit is four times longer.
+// Entries with a checked date that is older than the limit. Ended and cancelled sites change seldom, so their limit is four times longer.
 const oldStorageSites = (data, today, months = 6) => data.sites.filter(site => {
   const limit = new Date(today);
-  limit.setMonth(limit.getMonth() - months * (site.status === 'ended' ? 4 : 1));
+  limit.setMonth(limit.getMonth() - months * (['ended', 'cancelled'].includes(site.status) ? 4 : 1));
   return new Date(site.checked) < limit;
 });
 
@@ -63,6 +67,11 @@ if (require.main === module) {
   const old = oldStorageSites(data, new Date(), months);
   console.log(`${data.sites.length} sites, ${errors.length} errors, ${old.length} entries to check again (older than ${months} months).`);
   old.forEach(site => console.log(`  ${site.checked}  ${site.name} (${site.status})  ${site.source.url}`));
+  if (process.argv.includes('--registers')) {
+    const { checked, registers } = JSON.parse(fs.readFileSync(path.resolve(__dirname, 'storage-registers.json'), 'utf8'));
+    console.log(`\n${registers.length} public registers, last compared on ${checked}:`);
+    registers.forEach(item => console.log(`  ${item.region}: ${item.name}${item.rows ? ` (${item.rows} rows)` : ''}  ${item.url}`));
+  }
   process.exitCode = errors.length ? 1 : 0;
 }
 

@@ -1,11 +1,13 @@
-// land-europe.js — makes assets/land-europe.json, the finer coast of Europe for storage-map.html.
-//   node tools/land-europe.js path/to/land-50m.json
+// land-parts.js — makes assets/land-<part>.json, the finer coast for storage-map.html. The page loads a part when the user zooms in there.
+//   node tools/land-parts.js path/to/land-50m.json
 // The input is land-50m.json of the npm package world-atlas 2.0.2 (Natural Earth 1:50m, public domain).
 // The output has one flat list for each ring: x and y in 1/100 degree, with a difference from the point before.
 const fs = require('fs');
 const path = require('path');
 
-const BOX = [-26, 34, 46, 72]; // west, south, east, north
+// The parts are the same as SMAP_PARTS in StorageMapPage.jsx.
+const page = fs.readFileSync(path.resolve(__dirname, '../StorageMapPage.jsx'), 'utf8');
+const PARTS = new Function(`${page.match(/const SMAP_PARTS = \[[\s\S]*?\n\];/)[0]}\nreturn SMAP_PARTS;`)();
 
 const decode = topology => {
   const { scale, translate } = topology.transform;
@@ -15,7 +17,7 @@ const decode = topology => {
     return arc.map(([dx, dy]) => { x += dx; y += dy; return [x * scale[0] + translate[0], y * scale[1] + translate[1]]; });
   });
   const rings = [];
-  // A ring that crosses the date line runs on without a jump. A jump gives false lines across Europe.
+  // A ring that crosses the date line runs on without a jump. A jump gives false lines across the map.
   const unwrap = ring => {
     let turn = 0;
     return ring.map(([lon, lat], k) => {
@@ -54,9 +56,9 @@ const cut = (ring, axis, limit, keepAbove) => {
   return out;
 };
 
-const clip = ring => {
+const clip = (ring, [west, south, east, north]) => {
   let out = ring;
-  [[0, BOX[0], true], [0, BOX[2], false], [1, BOX[1], true], [1, BOX[3], false]].forEach(([axis, limit, above]) => { if (out.length) out = cut(out, axis, limit, above); });
+  [[0, west, true], [0, east, false], [1, south, true], [1, north, false]].forEach(([axis, limit, above]) => { if (out.length) out = cut(out, axis, limit, above); });
   return out;
 };
 
@@ -81,10 +83,13 @@ const pack = ring => {
   return out;
 };
 
-const rings = decode(JSON.parse(fs.readFileSync(process.argv[2], 'utf8')))
-  // A ring can start on the other side of the date line, so each ring is also tried one turn to the left and to the right.
-  .flatMap(ring => [-360, 0, 360].map(turn => clip(ring.map(([lon, lat]) => [lon + turn, lat]))))
-  .filter(ring => ring.length > 3 && area(ring) > 0.004).map(pack).filter(ring => ring.length > 6);
-const file = path.resolve(__dirname, '../assets/land-europe.json');
-fs.writeFileSync(file, JSON.stringify({ source: 'Natural Earth 1:50m land, public domain', box: BOX, rings }) + '\n');
-console.log(`${rings.length} rings, ${rings.reduce((sum, ring) => sum + ring.length / 2, 0)} points, ${(fs.statSync(file).size / 1024).toFixed(1)} KB`);
+const world = decode(JSON.parse(fs.readFileSync(process.argv[2], 'utf8')));
+PARTS.forEach(([name, box]) => {
+  const rings = world
+    // A ring can start on the other side of the date line, so each ring is also tried one turn to the left and to the right.
+    .flatMap(ring => [-360, 0, 360].map(turn => clip(ring.map(([lon, lat]) => [lon + turn, lat]), box)))
+    .filter(ring => ring.length > 3 && area(ring) > 0.004).map(pack).filter(ring => ring.length > 6);
+  const file = path.resolve(__dirname, `../assets/land-${name}.json`);
+  fs.writeFileSync(file, JSON.stringify({ source: 'Natural Earth 1:50m land, public domain', box, rings }) + '\n');
+  console.log(`${name}: ${rings.length} rings, ${rings.reduce((sum, ring) => sum + ring.length / 2, 0)} points, ${(fs.statSync(file).size / 1024).toFixed(1)} KB`);
+});

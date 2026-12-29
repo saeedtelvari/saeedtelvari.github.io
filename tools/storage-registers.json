@@ -1,0 +1,244 @@
+{
+  "readme": "Public registers to compare with assets/co2-storage-sites.json at each update. rows = the number of rows on the checked date. When the number changes, look for new and closed sites.",
+  "checked": "2026-12-29",
+  "registers": [
+    {
+      "region": "World",
+      "name": "Global Status of CCS, facility lists (each October)",
+      "url": "https://www.globalccsinstitute.com/",
+      "rows": null,
+      "note": "The yearly report. Rows for capture only and for oil production do not belong on the map."
+    },
+    {
+      "region": "World",
+      "name": "IEA CCUS Projects Database (each spring)",
+      "url": "https://www.iea.org/data-and-statistics/data-product/ccus-projects-database",
+      "rows": 330,
+      "note": "About 330 of 1,110 rows have storage. The file needs a free account."
+    },
+    {
+      "region": "World",
+      "name": "London Register of Subsurface CO2 Storage",
+      "url": "https://imperialcollegelondon.github.io/The-London-Register-of-Subsurface-CO2-Storage/",
+      "rows": null,
+      "note": "Stored amounts for each site and year."
+    },
+    {
+      "region": "Europe",
+      "name": "Map of CO2 storage projects in Europe (IOGP, each year)",
+      "url": "https://iogpeurope.org/",
+      "rows": null,
+      "note": "PDF map with start year, amount and rock type for each project."
+    },
+    {
+      "region": "Europe",
+      "name": "EU reports under the Net-Zero Industry Act",
+      "url": "https://climate.ec.europa.eu/areas-action/industrial-carbon-management/eus-2030-carbon-storage-target_en",
+      "rows": 44,
+      "note": "One report for each oil and gas producer, and one for each country. Most give coordinates, amounts and permit state."
+    },
+    {
+      "region": "Europe",
+      "name": "EU Innovation Fund, project table",
+      "url": "https://climate.ec.europa.eu/areas-action/eu-funding-climate-action/innovation-fund/projects_en",
+      "rows": null,
+      "note": "Grants for storage. A terminated grant is a sign to check the project."
+    },
+    {
+      "region": "United Kingdom",
+      "name": "Carbon storage public register",
+      "url": "https://www.nstauthority.co.uk/regulatory-information/carbon-storage/carbon-storage-public-register/",
+      "rows": 24,
+      "note": "24 valid licences on 5 December 2026, from CS001 to CS028. The open data service has the outlines."
+    },
+    {
+      "region": "Norway",
+      "name": "CO2 storage licences",
+      "url": "https://factpages.sodir.no/en/storage",
+      "rows": 14,
+      "note": "Includes the licences that ended. The map service also has the monthly injected amounts."
+    },
+    {
+      "region": "Denmark",
+      "name": "Licences for exploration and storage of CO2",
+      "url": "https://ens.dk/forsyning-og-forbrug/tilladelser-til-efterforskning-og-lagring-af-co2-og-miljoehoeringer",
+      "rows": 8,
+      "note": ""
+    },
+    {
+      "region": "Netherlands",
+      "name": "CO2 storage and exploration licences (NLOG)",
+      "url": "https://www.nlog.nl/vergunningen/",
+      "rows": 10,
+      "note": "7 storage licences and 3 exploration licences. The page has a new list of the changes each month. A map service has the outlines."
+    },
+    {
+      "region": "Netherlands",
+      "name": "CO2 projects of national interest",
+      "url": "https://energietransitie.nl/energieprojecten",
+      "rows": 12,
+      "note": "Only the storage projects belong on the map."
+    },
+    {
+      "region": "Germany",
+      "name": "Procedures under the CO2 storage act",
+      "url": "https://www.lbeg.niedersachsen.de/",
+      "rows": 1,
+      "note": "New since 2026."
+    },
+    {
+      "region": "France",
+      "name": "Register of mining titles (Camino), storage",
+      "url": "https://camino.beta.gouv.fr/",
+      "rows": 32,
+      "note": "Only one title is for CO2. The others are for gas, hydrogen and similar."
+    },
+    {
+      "region": "Italy",
+      "name": "Bulletin of the mining office, CO2 storage part",
+      "url": "https://unmig.mase.gov.it/",
+      "rows": 3,
+      "note": "Monthly PDF."
+    },
+    {
+      "region": "United States",
+      "name": "US EPA, Class VI permits and applications",
+      "url": "https://www.epa.gov/uic/current-class-vi-projects-under-review-epa",
+      "rows": null,
+      "note": "For states without their own programme."
+    },
+    {
+      "region": "United States",
+      "name": "US EPA, approved monitoring plans (Subpart RR)",
+      "url": "https://www.epa.gov/ghgreporting/subpart-rr-geologic-sequestration-carbon-dioxide",
+      "rows": 57,
+      "note": "44 of 57 rows are for oil production or a second plan of the same site."
+    },
+    {
+      "region": "United States",
+      "name": "Texas, Class VI applications",
+      "url": "https://www.rrc.texas.gov/oil-and-gas/applications-and-permits/injection-storage-permits/co2-storage/",
+      "rows": 21,
+      "note": ""
+    },
+    {
+      "region": "United States",
+      "name": "Louisiana, Class VI permit status",
+      "url": "https://www.dce.louisiana.gov/page/class-vi-permits-and-applications",
+      "rows": 32,
+      "note": "The page links to the live state table of 32 permit applications. A person must open that table, because its terms do not allow automatic access."
+    },
+    {
+      "region": "United States",
+      "name": "North Dakota, CO2 storage facilities",
+      "url": "https://www.dmr.nd.gov/dmr/oilgas/ClassVI",
+      "rows": 10,
+      "note": ""
+    },
+    {
+      "region": "United States",
+      "name": "Wyoming, Class VI permits",
+      "url": "https://deq.wyoming.gov/water-quality/groundwater/uic/class-vi/",
+      "rows": 5,
+      "note": ""
+    },
+    {
+      "region": "United States",
+      "name": "Colorado, Class VI permit applications",
+      "url": "https://ecmc.colorado.gov/class-vi-permit-applications",
+      "rows": 2,
+      "note": ""
+    },
+    {
+      "region": "Canada",
+      "name": "Alberta, carbon sequestration agreements",
+      "url": "https://gis.energy.gov.ab.ca/Geoview/CarbonSequestration",
+      "rows": 61,
+      "note": "Evaluation, sequestration and small-scale agreements, and open applications."
+    },
+    {
+      "region": "Canada",
+      "name": "Saskatchewan, storage projects and leases of spaces",
+      "url": "https://gis.saskatchewan.ca/arcgis/rest/services/Economy/Petroleum/MapServer",
+      "rows": 145,
+      "note": "3 storage projects and 142 leases. Seven leases are for CO2."
+    },
+    {
+      "region": "Canada",
+      "name": "British Columbia, storage reservoir licences",
+      "url": "https://www2.gov.bc.ca/gov/content/industry/natural-gas-oil/petroleum-natural-gas-tenure/storage-reservoir",
+      "rows": 1,
+      "note": ""
+    },
+    {
+      "region": "Canada",
+      "name": "Natural Resources Canada, current investments",
+      "url": "https://natural-resources.canada.ca/funding-partnerships",
+      "rows": 26,
+      "note": "Storage studies with public money."
+    },
+    {
+      "region": "Australia",
+      "name": "Offshore greenhouse gas assessment permits",
+      "url": "https://services.ga.gov.au/gis/rest/services/GreenhouseGasAssessmentPermits/MapServer/0",
+      "rows": 17,
+      "note": ""
+    },
+    {
+      "region": "Australia",
+      "name": "Declared greenhouse gas storage formations",
+      "url": "https://www.nopta.gov.au/application-processes/greenhouse-gas/register-of-identified-greenhouse-gas-storage-formations",
+      "rows": 4,
+      "note": ""
+    },
+    {
+      "region": "Australia",
+      "name": "Australian CCS projects (map service of the geological survey)",
+      "url": "https://services.ga.gov.au/gis/rest/services/Australian_CCS_Projects/MapServer/1",
+      "rows": 22,
+      "note": ""
+    },
+    {
+      "region": "Australia",
+      "name": "South Australia, gas storage licences",
+      "url": "https://www.energymining.sa.gov.au/",
+      "rows": 46,
+      "note": "Most rows are for hydrogen or natural gas."
+    },
+    {
+      "region": "Indonesia",
+      "name": "Ministry of Energy, CCS projects and study locations",
+      "url": "https://www.esdm.go.id/",
+      "rows": 19,
+      "note": "Only the rows with a named storage place belong on the map."
+    },
+    {
+      "region": "Japan",
+      "name": "Advanced CCS projects, and areas under the storage act",
+      "url": "https://www.meti.go.jp/english/",
+      "rows": 11,
+      "note": "9 projects and 2 areas. Four projects store the CO2 in other countries."
+    },
+    {
+      "region": "China",
+      "name": "Yearly CCUS report and national demonstration list",
+      "url": "https://www.ndrc.gov.cn/",
+      "rows": 96,
+      "note": "Most rows are capture, use or oil production."
+    },
+    {
+      "region": "Taiwan",
+      "name": "Approvals for CO2 storage tests and exploration",
+      "url": "https://enews.moenv.gov.tw/",
+      "rows": 2,
+      "note": "New since 2026."
+    },
+    {
+      "region": "Brazil",
+      "name": "National agency (ANP), carbon storage",
+      "url": "https://www.gov.br/anp/pt-br/assuntos/ccs",
+      "rows": 2,
+      "note": ""
+    }
+  ]
+}

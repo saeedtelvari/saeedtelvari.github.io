@@ -103,7 +103,7 @@ The spec is `docs/superpowers/specs/2026-10-25-homepage-story-design.md`.
 - `story.css` is style C. Only `ve-story.html` loads it, after `colors_and_type.css`, and only that page has the class `site-c` on `<html>`. Rules that change a shared part (body, buttons, skip link, header, footer) start with `.site-c`, so they override the dark rules on that page only. The story rules have names that no other page uses.
 - `hackathon.css` is the GeoHackathon page only. It loads after `colors_and_type.css`, uses the dark tokens and has only `hk-` classes.
 - `storage-map.css` is the storage map page only. That page is light, with the class `site-atlas` on `<html>`. The file loads after `colors_and_type.css` and has only `smap-` classes and `.site-atlas` rules.
-- `assets/land-europe.json` is the finer coast of Europe for that map. It loads when the user zooms in. `tools/land-europe.js` makes it.
+- `assets/land-<part>.json` are seven parts of a finer coast for that map. A part loads when the user zooms in there. `tools/land-parts.js` makes them from the `SMAP_PARTS` list in `StorageMapPage.jsx`.
 - `tests/site-style.test.js` pins the border between the two files and keeps the shared rules unchanged.
 
 ## Repository structure
@@ -200,15 +200,15 @@ node tools/cv-pdf.js
 
 Do this every 6 to 12 months. `storage-map.html` reads `assets/co2-storage-sites.json` directly, so an update needs no build.
 
-1. Run `node tools/check-storage-sites.js`. It lists the entries that are older than 6 months, with their sources.
-2. Open the newest Global Status of CCS report and the source of each listed entry.
-3. Change `status`, `since`, `note` and `storedTonnes` where the source has new data. Write the new source and its date.
+1. Run `node tools/check-storage-sites.js --registers`. It lists the entries that are older than 6 months, and the public registers.
+2. Open each register from that list. Compare its rows with the map, and write down each site that the map does not have.
+3. Open the source of each old entry. Change `status`, `stage`, `since`, `note` and `storedTonnes` where the source has new data. Write the new source and its date.
 4. Set `checked` of each entry that you compared to the date of today.
-5. Add new sites at the end of the file. Copy an entry and change each field.
-6. Set `updated` at the top of the file to the date of today.
+5. Add the new sites. Copy an entry and change each field. A site needs its own public source, and a position from a source.
+6. Set `updated` at the top of the file to the date of today. Set the new counts and `checked` in `tools/storage-registers.json`.
 7. Run the checker again, and `node --test tests/storage-map.test.js`.
 
-The `readme` lines in the data file explain the fields. For a North Sea project that is also in `tools/north-sea-projects.json`, change both files. Use project names, not company names.
+`tools/storage-registers.json` has each public list that we compared: permits, licences, project databases and reports. It also says how many rows each list had and why some rows are not on the map. The `readme` lines in the data file explain the fields. For a North Sea project that is also in `tools/north-sea-projects.json`, change both files. Use project names, not company names.
 
 ## Update the ppm value
 

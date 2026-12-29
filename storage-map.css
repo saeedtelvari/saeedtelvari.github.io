@@ -7,8 +7,9 @@ html.site-atlas {
   --atlas-land: #cbd6d1;
   --atlas-rule: #bccac6;
   --atlas-saline: #1c55a5;
-  --atlas-field: #84357c;
-  --atlas-rock: #1f7a58;
+  --atlas-field: #8f2f78;
+  --atlas-rock: #0b7c55;
+  --atlas-coal: #a67c00;
   --atlas-font: 'Archivo', 'Arial Narrow', system-ui, sans-serif;
   --sim-bg: var(--atlas-sea);
   --sim-surface: #f8faf9;
@@ -50,6 +51,7 @@ html.site-atlas {
 .smap-key { display: grid; gap: 2px; justify-items: end; }
 .smap-key > div { display: flex; flex-wrap: wrap; justify-content: flex-end; }
 .smap-key button { display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 0 0 0 16px; border: 0; background: none; font-size: 14px; font-stretch: 90%; }
+.smap-key small { color: var(--atlas-soft); font-size: 13px; font-variant-numeric: tabular-nums; }
 .smap-key button[aria-pressed="false"] { color: var(--atlas-soft); }
 .smap-key button[aria-pressed="false"] span { text-decoration: line-through; }
 .smap-key button[aria-pressed="false"] svg { opacity: .3; }
@@ -72,12 +74,14 @@ html.site-atlas {
 .smap-ink--saline { --mark: var(--atlas-saline); }
 .smap-ink--field { --mark: var(--atlas-field); }
 .smap-ink--rock { --mark: var(--atlas-rock); }
+.smap-ink--coal { --mark: var(--atlas-coal); }
 .smap-ink--any { --mark: var(--atlas-ink); }
 .smap-mark__dot { fill: var(--mark); stroke: var(--atlas-sea); stroke-width: 1.2; }
 .smap-mark.is-planned .smap-mark__dot, .smap-mark.is-construction .smap-mark__dot { fill: #fff; stroke: var(--mark); stroke-width: 1.8; }
 .smap-mark__half { fill: var(--mark); }
 .smap-mark.is-ended .smap-mark__dot { opacity: .5; }
 .smap-mark.is-selected.is-ended .smap-mark__dot { opacity: 1; }
+.smap-mark__cross { fill: none; stroke: var(--mark); stroke-width: 1.8; stroke-linecap: round; }
 .smap-name { fill: var(--atlas-ink); font: 500 13px var(--atlas-font); font-stretch: 86%; paint-order: stroke; stroke: rgba(237, 242, 241, .9); stroke-width: 3px; stroke-linejoin: round; pointer-events: none; }
 .smap-name.is-selected { font-weight: 700; }
 
@@ -95,11 +99,10 @@ html.site-atlas {
 .smap-ground { stroke: var(--atlas-ink); stroke-width: 2; }
 .smap-tick { stroke: var(--atlas-ink); }
 .smap-km { fill: var(--atlas-ink); font: 500 13px var(--atlas-font); font-stretch: 86%; }
-.smap-store { fill: var(--mark); stroke: #fff; stroke-width: 1; }
-.smap-store.is-planned, .smap-store.is-construction { fill: #fff; stroke: var(--mark); stroke-width: 1.8; }
-.smap-store.is-ended { opacity: .5; }
+.smap-store { fill: var(--mark); stroke: var(--mark); stroke-width: 1.2; }
+.smap-store.is-planned, .smap-store.is-construction { fill: #fff; }
+.smap-store.is-ended, .smap-store.is-cancelled { opacity: .5; }
 .smap-store__on { fill: var(--mark); stroke: #fff; stroke-width: 2; }
-.smap-store__ring { fill: none; stroke: var(--atlas-ink); stroke-width: 1.5; }
 .smap-well { fill: none; stroke: var(--mark); stroke-width: 2; stroke-dasharray: 1; stroke-dashoffset: 0; animation: smapDrill 900ms cubic-bezier(.5, 0, .2, 1); }
 @keyframes smapDrill { from { stroke-dashoffset: 1; } }
 @media (prefers-reduced-motion: reduce) { .smap-well { animation: none; } }
@@ -138,7 +141,7 @@ html.site-atlas {
 .smap-card p { margin: 0 0 10px; font-size: 15px; line-height: 1.45; }
 .smap-card .smap-card__where { font-weight: 600; }
 .smap-card dl { margin: 0 0 12px; font-size: 15px; line-height: 1.5; }
-.smap-card dl > div { display: grid; grid-template-columns: 58px 1fr; }
+.smap-card dl > div { display: grid; grid-template-columns: 72px 1fr; }
 .smap-card dt { color: var(--atlas-soft); }
 .smap-card dd { margin: 0; }
 .smap-card .smap-card__source { margin: 0; color: var(--atlas-soft); font-size: 13px; line-height: 1.4; }
@@ -176,5 +179,5 @@ html.site-atlas {
   .smap-zoom { left: 16px; bottom: auto; margin-top: -104px; }
   .smap-card { position: static; width: auto; padding: 18px 16px 28px; }
   .smap-notes { padding: 28px 16px 40px; }
-  .smap-list th:nth-child(4), .smap-list td:nth-child(4) { display: none; }
+  .smap-list th:nth-child(4), .smap-list td:nth-child(4), .smap-list th:nth-child(5), .smap-list td:nth-child(5) { display: none; }
 }

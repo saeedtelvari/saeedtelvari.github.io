@@ -6,27 +6,45 @@ const { useState, useEffect, useMemo, useRef, useCallback } = React;
 
 const SMAP_DATA = './assets/co2-storage-sites.json';
 const SMAP_LAND = './assets/land-110m.json?v=1';
-const SMAP_EUROPE = './assets/land-europe.json?v=2';
+// The finer coast comes in parts: [name, [west, south, east, north]]. tools/land-parts.js makes the files.
+const SMAP_PARTS = [
+  ['europe', [-26, 34, 46, 72]],
+  ['north-america', [-170, 14, -52, 72]],
+  ['south-america', [-92, -56, -33, 14]],
+  ['africa', [-26, -36, 62, 34]],
+  ['asia-north', [46, 34, 156, 60]],
+  ['asia-south', [62, -12, 156, 34]],
+  ['oceania', [105, -48, 180, -12]],
+];
 
 const SMAP_STATUS = [
   ['operating', 'In operation'],
   ['construction', 'In construction'],
   ['planned', 'Planned'],
   ['ended', 'Ended'],
+  ['cancelled', 'Cancelled'],
 ];
 const SMAP_TYPES = [
   ['saline', 'Saline aquifer'],
   ['field', 'Old gas or oil field'],
   ['rock', 'Reactive rock'],
+  ['coal', 'Coal seam'],
+];
+// How far a planned site is.
+const SMAP_STAGES = [
+  ['permit', 'storage permit granted'],
+  ['application', 'storage permit requested'],
+  ['licence', 'exploration licence'],
+  ['announced', 'announced'],
 ];
 // [west, south, east, north] in degrees.
 const SMAP_REGIONS = [
   ['world', 'World', null],
   ['europe', 'Europe', [-12, 36, 32, 64]],
   ['north-sea', 'North Sea', [-7, 50.8, 13, 61.5]],
-  ['north-america', 'North America', [-128, 25, -76, 58]],
-  ['asia', 'Asia', [94, -6, 146, 46]],
-  ['australia', 'Australia', [108, -43, 156, -8]],
+  ['north-america', 'North America', [-128, 25, -70, 60]],
+  ['asia', 'Asia', [70, -8, 146, 48]],
+  ['oceania', 'Oceania', [111, -45, 179, -6]],
 ];
 
 // ---- pure helpers (tests/storage-map.test.js evaluates this block)
@@ -40,37 +58,41 @@ const SMAP_BOTTOM = smapY(-56);
 
 // The sea has the colour of the page, so the world does not have to fill the map.
 const SMAP_WEST = -170;
-const SMAP_EAST = 178;
+const SMAP_EAST = 182;
+
+// The text panel covers the Pacific at the left. No site is to the west of this line, so the panel covers no site at the world view.
+const SMAP_SITES_WEST = -157;
 
 // The smallest scale, in pixels for each unit. A phone shows a part of the world, or the marks would be too close.
-const smapBaseScale = (w, h) => Math.max(Math.min(w / 335, h / 158), 1.7);
-const SMAP_MAX_ZOOM = 26;
+// pad is the width at the left that the text panel covers.
+const smapBaseScale = (w, h, pad = 0) => Math.max(Math.min(pad ? (w - pad) / (SMAP_EAST - SMAP_SITES_WEST) : w / 335, h / 158), 1.7);
+const SMAP_MAX_ZOOM = 60;
 
 // Keep the view inside the world. A world that is smaller than the map stays in the middle.
 const smapHold = (value, low, high, half) => (high - low <= half * 2 ? (low + high) / 2 : smapClamp(value, low + half, high - half));
-const smapLimit = (view, w, h) => {
-  const base = smapBaseScale(w, h);
+const smapLimit = (view, w, h, pad = 0) => {
+  const base = smapBaseScale(w, h, pad);
   const s = smapClamp(view.s, base, base * SMAP_MAX_ZOOM);
-  return { s, x: smapHold(view.x, SMAP_WEST, SMAP_EAST, w / 2 / s), y: smapHold(view.y, SMAP_TOP, SMAP_BOTTOM, h / 2 / s) };
+  const west = Math.min(SMAP_WEST, SMAP_SITES_WEST - pad / s);
+  return { s, x: smapHold(view.x, west, SMAP_EAST, w / 2 / s), y: smapHold(view.y, SMAP_TOP, SMAP_BOTTOM, h / 2 / s) };
 };
 
-// pad is the width at the left that the text panel covers.
 const smapViewFor = (box, w, h, pad = 0) => {
-  if (!box) return smapLimit({ s: 0, x: 4, y: smapY(30) }, w, h);
+  if (!box) return smapLimit({ s: 0, x: 4, y: smapY(30) }, w, h, pad);
   const [west, south, east, north] = box;
   const top = smapY(north);
   const bottom = smapY(south);
   const s = Math.min((w - pad) / (east - west), h / (bottom - top));
-  return smapLimit({ s, x: (west + east) / 2 - pad / 2 / s, y: (top + bottom) / 2 }, w, h);
+  return smapLimit({ s, x: (west + east) / 2 - pad / 2 / s, y: (top + bottom) / 2 }, w, h, pad);
 };
 
 // Zoom by a factor. The point (px, py) of the map stays below the pointer.
-const smapZoomAt = (view, factor, px, py, w, h) => {
-  const base = smapBaseScale(w, h);
+const smapZoomAt = (view, factor, px, py, w, h, pad = 0) => {
+  const base = smapBaseScale(w, h, pad);
   const s = smapClamp(view.s * factor, base, base * SMAP_MAX_ZOOM);
   const dx = px - w / 2;
   const dy = py - h / 2;
-  return smapLimit({ s, x: view.x + dx / view.s - dx / s, y: view.y + dy / view.s - dy / s }, w, h);
+  return smapLimit({ s, x: view.x + dx / view.s - dx / s, y: view.y + dy / view.s - dy / s }, w, h, pad);
 };
 
 const smapProject = (site, view, w, h) => [(site.lon - view.x) * view.s + w / 2, (smapY(site.lat) - view.y) * view.s + h / 2];
@@ -90,9 +112,10 @@ const smapNearest = (points, px, py, radius) => {
 // A selected site stays alone. Each item has a site; a group also has its members.
 const smapGroups = (points, selectedId, radius = 15) => {
   const items = [];
+  const touch = (one, two, reach) => Math.abs(one.px - two.px) < reach && Math.abs(one.py - two.py) < reach && Math.hypot(one.px - two.px, one.py - two.py) < reach;
   points.forEach(point => {
     if (point.site.id !== selectedId) {
-      const near = items.find(item => !item.alone && Math.hypot(item.px - point.px, item.py - point.py) < radius);
+      const near = items.find(item => !item.alone && touch(item, point, radius));
       if (near) {
         near.members.push(point.site);
         const n = near.members.length;
@@ -104,29 +127,42 @@ const smapGroups = (points, selectedId, radius = 15) => {
     items.push({ alone: point.site.id === selectedId, members: [point.site], px: point.px, py: point.py });
   });
   // Two groups that touch become one group. A group also takes a mark that it covers.
-  for (let a = 0; a < items.length; a++) {
-    for (let b = 0; b < items.length; b++) {
-      const [one, two] = [items[a], items[b]];
-      if (a === b || one.alone || two.alone || one.members.length < 2) continue;
-      if (Math.hypot(one.px - two.px, one.py - two.py) > (two.members.length > 1 ? 31 : 22)) continue;
-      const all = one.members.length + two.members.length;
-      one.px += (two.px - one.px) * two.members.length / all;
-      one.py += (two.py - one.py) * two.members.length / all;
-      one.members.push(...two.members);
-      items.splice(b, 1);
-      a = -1;
-      break;
+  const join = () => {
+    for (let again = true; again;) {
+      again = false;
+      for (let a = 0; a < items.length; a++) {
+        const one = items[a];
+        if (one.alone || one.members.length < 2) continue;
+        for (let b = 0; b < items.length; b++) {
+          const two = items[b];
+          if (a === b || two.alone || !touch(one, two, two.members.length > 1 ? 31 : 22)) continue;
+          const all = one.members.length + two.members.length;
+          one.px += (two.px - one.px) * two.members.length / all;
+          one.py += (two.py - one.py) * two.members.length / all;
+          one.members.push(...two.members);
+          items.splice(b, 1);
+          if (b < a) a--;
+          // The group moved, so it can touch a mark from the start of the list.
+          b = -1;
+          again = true;
+        }
+      }
     }
-  }
-  // The selected mark must not cover the number of a group, so the group moves a little to the side.
+  };
+  join();
+  // The selected mark must not cover the number of a group, so the group moves a little to the side. There it can touch another group.
   const chosen = items.find(item => item.alone);
-  if (chosen) items.forEach(item => {
-    const far = Math.hypot(item.px - chosen.px, item.py - chosen.py);
-    if (item.members.length < 2 || far > 25) return;
-    const [dx, dy] = far > 0.5 ? [(item.px - chosen.px) / far, (item.py - chosen.py) / far] : [0, 1];
-    item.px = chosen.px + dx * 25;
-    item.py = chosen.py + dy * 25;
-  });
+  for (let round = 0; chosen && round < 3; round++) {
+    const close = items.filter(item => item.members.length > 1 && Math.hypot(item.px - chosen.px, item.py - chosen.py) < 25);
+    if (!close.length) break;
+    close.forEach(item => {
+      const far = Math.hypot(item.px - chosen.px, item.py - chosen.py);
+      const [dx, dy] = far > 0.5 ? [(item.px - chosen.px) / far, (item.py - chosen.py) / far] : [0, 1];
+      item.px = chosen.px + dx * 25.1;
+      item.py = chosen.py + dy * 25.1;
+    });
+    join();
+  }
   return items.map(({ members, px, py }) => members.length === 1
     ? { site: members[0], px, py }
     : { site: { id: 'group-' + members[0].id, name: '' }, members, px, py });
@@ -138,11 +174,11 @@ const smapGroupView = (members, view, w, h, pad = 0) => {
   const ys = members.map(site => smapY(site.lat));
   const dx = Math.max(...xs) - Math.min(...xs);
   const dy = Math.max(...ys) - Math.min(...ys);
-  const most = smapBaseScale(w, h) * SMAP_MAX_ZOOM;
+  const most = smapBaseScale(w, h, pad) * SMAP_MAX_ZOOM;
   if (Math.hypot(dx, dy) * most < 15) return null;
   const fit = Math.min((w - pad) / Math.max(dx, 1e-6), h / Math.max(dy, 1e-6)) * 0.6;
   const s = smapClamp(Math.max(fit, view.s * 1.8), 0, most);
-  return smapLimit({ s, x: (Math.max(...xs) + Math.min(...xs)) / 2 - pad / 2 / s, y: (Math.max(...ys) + Math.min(...ys)) / 2 }, w, h);
+  return smapLimit({ s, x: (Math.max(...xs) + Math.min(...xs)) / 2 - pad / 2 / s, y: (Math.max(...ys) + Math.min(...ys)) / 2 }, w, h, pad);
 };
 
 // Sites for the search field. A name that starts with the text comes first.
@@ -153,7 +189,7 @@ const smapFind = (sites, text, most = 7) => {
   const rank = site => {
     const name = smapPlain(site.name);
     if (name.startsWith(wanted)) return 0;
-    if (name.includes(wanted)) return 1;
+    if (name.includes(wanted) || (site.aka || []).some(other => smapPlain(other).includes(wanted))) return 1;
     return smapPlain(site.country).startsWith(wanted) ? 2 : 9;
   };
   return sites.map(site => [rank(site), site]).filter(([k]) => k < 9).sort((a, b) => a[0] - b[0] || a[1].name.localeCompare(b[1].name)).slice(0, most).map(([, site]) => site);
@@ -228,7 +264,14 @@ const smapLandPath = topology => {
   return parts.join('');
 };
 
-// The finer coast of Europe (assets/land-europe.json) to a path, with the box that it covers.
+// The parts of the finer coast that the picture shows.
+const smapPartsIn = (view, w, h) => {
+  const [left, right] = [view.x - w / 2 / view.s, view.x + w / 2 / view.s];
+  const [top, bottom] = [view.y - h / 2 / view.s, view.y + h / 2 / view.s];
+  return SMAP_PARTS.filter(([, [west, south, east, north]]) => west < right && east > left && smapY(north) < bottom && smapY(south) > top).map(([name]) => name);
+};
+
+// One part of the finer coast (assets/land-*.json) to a path, with the box that it covers.
 const smapDetail = file => {
   const [west, south, east, north] = file.box;
   const path = file.rings.map(ring => {
@@ -246,23 +289,25 @@ const smapDetail = file => {
 };
 
 // ---- the depth column
-const SMAP_DEPTH_MAX = 4900;
+const SMAP_DEPTH_MAX = 5700;
 const SMAP_SURFACE = 50;
 const smapDepthY = (depth, h) => SMAP_SURFACE + depth / SMAP_DEPTH_MAX * (h - SMAP_SURFACE);
 
-// One bar for each site with a depth. Bars that would touch go to the next lane.
+// One dot for each site with a depth, at the middle of its storage rock. Dots at the same depth stand in a row.
+// y0 and y1 are the top and the bottom of the storage rock. A deeper rock ends at the bottom of the column.
+const SMAP_DOT = 7;
 const smapWells = (sites, x, room, h) => {
-  const lanes = [];
-  const wells = sites.filter(site => site.depth).sort((a, b) => a.depth[0] - b.depth[0] || a.depth[1] - b.depth[1]).map(site => {
-    const y0 = smapDepthY(site.depth[0], h) - 3;
-    const y1 = Math.max(smapDepthY(site.depth[1], h) + 3, y0 + 7);
-    let lane = lanes.findIndex(end => end + 3 < y0);
-    if (lane < 0) lane = lanes.length;
-    lanes[lane] = y1;
-    return { site, lane, y0, y1 };
+  const rows = new Map();
+  const order = site => SMAP_TYPES.findIndex(([type]) => type === site.type) * 10 + SMAP_STATUS.findIndex(([status]) => status === site.status);
+  sites.filter(site => site.depth).sort((a, b) => order(a) - order(b)).forEach(site => {
+    const [y0, y1] = site.depth.map(depth => smapDepthY(Math.min(depth, SMAP_DEPTH_MAX - 80), h));
+    const row = Math.max(1, Math.round(((y0 + y1) / 2 - SMAP_SURFACE) / SMAP_DOT));
+    if (!rows.has(row)) rows.set(row, []);
+    rows.get(row).push({ site, y: SMAP_SURFACE + row * SMAP_DOT, y0: y0 - 3, y1: Math.max(y1 + 3, y0 + 4) });
   });
-  const step = Math.min(17, room / Math.max(1, lanes.length - 1));
-  return wells.map(({ lane, ...well }) => ({ ...well, wx: x + lane * step }));
+  const most = Math.max(1, ...[...rows.values()].map(row => row.length));
+  const step = Math.min(SMAP_DOT, room / Math.max(1, most - 1));
+  return [...rows.values()].flatMap(row => row.map((well, k) => ({ ...well, wx: x + k * step })));
 };
 
 // The line from the mark to the surface of the column, then down to the storage depth.
@@ -293,14 +338,21 @@ const smapDepth = ([top, bottom]) => {
   return top === bottom ? `about ${number(top)} m` : `${number(top)} to ${number(bottom)} m`;
 };
 
+const smapRate = mt => (mt >= 1 ? `${Number(mt.toPrecision(3))} million tonnes` : `${Number((mt * 1e6).toPrecision(3)).toLocaleString('en-GB')} tonnes`);
+
 const smapYears = site => {
   if (site.since && site.until) return site.since === site.until ? String(site.since) : `${site.since} to ${site.until}`;
   if (site.since) return `since ${site.since}`;
   return site.until ? `until ${site.until}` : '';
 };
-// ---- end pure helpers
 
 const smapLabelOf = (list, id) => (list.find(([key]) => key === id) || ['', ''])[1];
+// 'In operation (pilot), since 2019' or 'Planned, exploration licence'.
+const smapState = site => {
+  const more = site.status === 'planned' && site.stage ? smapLabelOf(SMAP_STAGES, site.stage) : '';
+  return [smapLabelOf(SMAP_STATUS, site.status) + (site.pilot ? ' (pilot)' : ''), more, smapYears(site)].filter(Boolean).join(', ');
+};
+// ---- end pure helpers
 
 const smapReduced = () => typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -320,10 +372,12 @@ const useSmapSize = ref => {
   return size;
 };
 
-// The mark: full = in operation, half = in construction, ring = planned, small and pale = ended.
+// The mark: full = in operation, half = in construction, ring = planned, small and pale = ended, cross = cancelled.
 const SmapMark = ({ type, status, x = 0, y = 0, selected = false }) => (
   <g className={`smap-mark smap-ink--${type} is-${status}${selected ? ' is-selected' : ''}`} transform={`translate(${x.toFixed(1)} ${y.toFixed(1)})`}>
-    <circle className="smap-mark__dot" r={status === 'ended' ? 3.6 : selected ? 7 : 5.2} />
+    {status === 'cancelled'
+      ? <path className="smap-mark__cross" d={selected ? 'M-5 -5L5 5M5 -5L-5 5' : 'M-3.4 -3.4L3.4 3.4M3.4 -3.4L-3.4 3.4'} />
+      : <circle className="smap-mark__dot" r={status === 'ended' ? 3.6 : selected ? 7 : 5.2} />}
     {status === 'construction' && <path className="smap-mark__half" d={selected ? 'M0 -7A7 7 0 0 0 0 7Z' : 'M0 -5.2A5.2 5.2 0 0 0 0 5.2Z'} />}
   </g>
 );
@@ -385,10 +439,10 @@ const SmapSearch = ({ sites, onPick }) => {
   );
 };
 
-// The key is also the filter.
-const SmapKey = ({ off, onToggle }) => (
+// The key is also the filter. Each item has its number of sites.
+const SmapKey = ({ sites, off, onToggle }) => (
   <div className="smap-key">
-    {[['Status', SMAP_STATUS], ['Rock', SMAP_TYPES]].map(([title, list]) => (
+    {[['Status', SMAP_STATUS, 'status'], ['Rock', SMAP_TYPES, 'type']].map(([title, list, field]) => (
       <div key={title} role="group" aria-label={title}>
         {list.map(([id, label]) => (
           <button key={id} type="button" aria-pressed={!off.has(id)} onClick={() => onToggle(id)}>
@@ -396,6 +450,7 @@ const SmapKey = ({ off, onToggle }) => (
               <SmapMark type={title === 'Rock' ? id : 'any'} status={title === 'Rock' ? 'operating' : id} />
             </svg>
             <span>{label}</span>
+            {sites.length > 0 && <small>{sites.filter(site => site[field] === id).length}</small>}
           </button>
         ))}
       </div>
@@ -403,11 +458,12 @@ const SmapKey = ({ off, onToggle }) => (
   </div>
 );
 
-const SmapLand = React.memo(({ path, detail }) => (
+const SmapLand = React.memo(({ path }) => <path className="smap-land" d={path} />);
+// The sea of a part is one pixel (edge) smaller on each side, so that no light line shows where two parts touch.
+const SmapPart = React.memo(({ part, edge }) => (
   <React.Fragment>
-    <path className="smap-land" d={path} />
-    {detail && <rect className="smap-sea" x={detail.x} y={detail.y} width={detail.w} height={detail.h} />}
-    {detail && <path className="smap-land" fillRule="evenodd" d={detail.path} />}
+    <rect className="smap-sea" x={part.x + edge} y={part.y + edge} width={part.w - 2 * edge} height={part.h - 2 * edge} />
+    <path className="smap-land" fillRule="evenodd" d={part.path} />
   </React.Fragment>
 ));
 
@@ -422,7 +478,7 @@ const SmapPatterns = () => (
   </defs>
 );
 
-const SMAP_LAYERS = [[0, 'shale'], [650, 'sand'], [1350, 'marl'], [2150, 'sand'], [2750, 'lime'], [3650, 'shale'], [4300, 'base']];
+const SMAP_LAYERS = [[0, 'shale'], [650, 'sand'], [1350, 'marl'], [2150, 'sand'], [2750, 'lime'], [3650, 'shale'], [4800, 'base']];
 
 // The depth column: one vertical scale for all sites. It is part of the map drawing, so a line can join the two.
 const SmapColumn = React.memo(({ x, w, h, wells, wide }) => {
@@ -438,17 +494,15 @@ const SmapColumn = React.memo(({ x, w, h, wells, wide }) => {
       })}
       <text className="smap-km" x={x + 10} y={SMAP_SURFACE - 9}>Depth</text>
       <path className="smap-ground" d={`M${x} ${SMAP_SURFACE}H${x + w}`} />
-      {[1000, 2000, 3000, 4000].map(depth => (
+      {[1000, 2000, 3000, 4000, 5000].map(depth => (
         <g key={depth}><path className="smap-tick" d={`M${x} ${yOf(depth)}h7`} /><text className="smap-km" x={x + 10} y={yOf(depth) + 4}>{depth / 1000}{wide ? ' km' : ''}</text></g>
       ))}
-      {wells.map(({ site, wx, y0, y1 }) => (
-        <rect key={site.id} className={`smap-store smap-ink--${site.type} is-${site.status}`} x={wx - 4} y={y0} width="8" height={y1 - y0} rx="2.5" />
-      ))}
+      {wells.map(({ site, wx, y }) => <circle key={site.id} className={`smap-store smap-ink--${site.type} is-${site.status}`} cx={wx} cy={y} r="2.7" />)}
     </g>
   );
 });
 
-const SmapStage = ({ sites, all, land, detail, onNeedDetail, selected, onSelect, goTo, onGo, children }) => {
+const SmapStage = ({ sites, all, land, parts, onNeedPart, selected, onSelect, goTo, onGo, children }) => {
   const boxRef = useRef(null);
   const [fullW, h] = useSmapSize(boxRef);
   const wide = fullW >= 900;
@@ -461,12 +515,13 @@ const SmapStage = ({ sites, all, land, detail, onNeedDetail, selected, onSelect,
   const pointers = useRef(new Map());
   const gesture = useRef(null);
   const current = useRef(null);
-  const shown = !fullW ? null : view ? smapLimit(view, w, h) : smapViewFor(null, w, h);
-  current.current = shown;
-  const zoomed = shown ? shown.s / smapBaseScale(w, h) : 1;
   // The text panel covers this width at the left.
   const pad = wide ? 290 : 0;
-  useEffect(() => { if (zoomed > 1.6) onNeedDetail(); }, [zoomed > 1.6]);
+  const shown = !fullW ? null : view ? smapLimit(view, w, h, pad) : smapViewFor(null, w, h, pad);
+  current.current = shown;
+  const zoomed = shown ? shown.s / smapBaseScale(w, h, pad) : 1;
+  const coast = shown && zoomed > 1.6 ? smapPartsIn(shown, w, h) : [];
+  useEffect(() => { coast.forEach(onNeedPart); }, [coast.join()]);
 
   // A step of a movement. The next frame starts from this view, also when React did not draw it yet.
   const put = next => { current.current = next; setView(next); };
@@ -492,7 +547,7 @@ const SmapStage = ({ sites, all, land, detail, onNeedDetail, selected, onSelect,
 
   const zoom = (factor, px, py) => {
     setRegion(null);
-    flyTo(smapZoomAt(current.current, factor, px, py, w, h));
+    flyTo(smapZoomAt(current.current, factor, px, py, w, h, pad));
   };
 
   // The wheel sets a target scale. The map follows it, and the point below the pointer stays in its place.
@@ -504,7 +559,7 @@ const SmapStage = ({ sites, all, land, detail, onNeedDetail, selected, onSelect,
     const now = current.current;
     if (!now || px > w) return;
     const pinch = event.ctrlKey || event.metaKey;
-    const base = smapBaseScale(w, h);
+    const base = smapBaseScale(w, h, pad);
     const running = chase.current;
     const from = running ? running.s : now.s;
     // At the world view a wheel turn to the back scrolls the page. When the page is scrolled, a turn to the front scrolls it back first.
@@ -531,7 +586,7 @@ const SmapStage = ({ sites, all, land, detail, onNeedDetail, selected, onSelect,
       const end = Math.abs(left) < 0.003 || smapReduced();
       const part = end ? 1 : 1 - Math.exp(-smapClamp(time - goal.at, 8, 40) / 70);
       goal.at = time;
-      put(smapZoomAt(view, Math.exp(left * part), goal.px, goal.py, w, h));
+      put(smapZoomAt(view, Math.exp(left * part), goal.px, goal.py, w, h, pad));
       if (end) chase.current = null;
       else frame.current = requestAnimationFrame(step);
     };
@@ -545,15 +600,15 @@ const SmapStage = ({ sites, all, land, detail, onNeedDetail, selected, onSelect,
   }, []);
 
   const flyToSite = (site, least) => {
-    const s = Math.max(current.current.s, smapBaseScale(w, h) * least);
+    const s = Math.max(current.current.s, smapBaseScale(w, h, pad) * least);
     setRegion(null);
-    flyTo(smapLimit({ s, x: site.lon - pad / 2 / s, y: smapY(site.lat) }, w, h));
+    flyTo(smapLimit({ s, x: site.lon - pad / 2 / s, y: smapY(site.lat) }, w, h, pad));
   };
   // A site from the depth column can be outside the picture. Then the map moves to it.
   useEffect(() => {
     if (!selected || !current.current || !w || (goTo && goTo.id === selected.id)) return;
     const [px, py] = smapProject(selected, current.current, w, h);
-    if ((px < pad && py > h - 340) || px < 24 || py < 24 || px > w - 40 || py > h - 24) flyToSite(selected, 1);
+    if ((px < pad && py > h - 530) || px < 24 || py < 24 || px > w - 40 || py > h - 24) flyToSite(selected, 1);
   }, [selected && selected.id]);
   // The search, the list and the button of the text panel go near to the site.
   useEffect(() => {
@@ -566,7 +621,10 @@ const SmapStage = ({ sites, all, land, detail, onNeedDetail, selected, onSelect,
     return { site, px, py };
   });
   const selectedId = selected ? selected.id : null;
-  const items = smapGroups(points, selectedId);
+  // The groups change only with the scale. A drag moves them.
+  const scale = shown ? shown.s : 0;
+  const groups = useMemo(() => smapGroups(!scale ? [] : sites.map(site => ({ site, px: site.lon * scale, py: smapY(site.lat) * scale })), selectedId), [sites, scale, selectedId]);
+  const items = !shown ? [] : groups.map(item => ({ ...item, px: item.px - shown.x * scale + w / 2, py: item.py - shown.y * scale + h / 2 }));
   const wells = useMemo(() => fullW ? smapWells(sites, w + (wide ? 62 : 30), columnW - (wide ? 76 : 40), h) : [], [sites, fullW, h]);
 
   const place = event => {
@@ -574,7 +632,7 @@ const SmapStage = ({ sites, all, land, detail, onNeedDetail, selected, onSelect,
     return [event.clientX - box.left, event.clientY - box.top];
   };
   const nearAt = ([px, py], mouse) => px > w
-    ? smapNearest(wells.map(well => ({ site: well.site, px: well.wx, py: smapClamp(py, well.y0, well.y1) })), px, py, mouse ? 12 : 22)
+    ? smapNearest(wells.map(well => ({ site: well.site, px: well.wx, py: well.y })), px, py, mouse ? 9 : 22)
     : smapNearest(items, px, py, mouse ? 16 : 26);
   const spread = () => {
     const list = [...pointers.current.values()];
@@ -601,8 +659,8 @@ const SmapStage = ({ sites, all, land, detail, onNeedDetail, selected, onSelect,
     if (!before.moved && (before.cx > w || Math.hypot(now.cx - before.cx, now.cy - before.cy) < 5)) return;
     if (!before.moved) boxRef.current.setPointerCapture(event.pointerId);
     let next = current.current;
-    if (before.d && now.d) next = smapZoomAt(next, now.d / before.d, before.cx, before.cy, w, h);
-    next = smapLimit({ s: next.s, x: next.x - (now.cx - before.cx) / next.s, y: next.y - (now.cy - before.cy) / next.s }, w, h);
+    if (before.d && now.d) next = smapZoomAt(next, now.d / before.d, before.cx, before.cy, w, h, pad);
+    next = smapLimit({ s: next.s, x: next.x - (now.cx - before.cx) / next.s, y: next.y - (now.cy - before.cy) / next.s }, w, h, pad);
     current.current = next;
     const time = performance.now();
     const dt = Math.max(1, time - before.at);
@@ -623,7 +681,7 @@ const SmapStage = ({ sites, all, land, detail, onNeedDetail, selected, onSelect,
       const dt = smapClamp(time - last, 1, 40);
       last = time;
       const view = current.current;
-      put(smapLimit({ s: view.s, x: view.x - speedX * dt / view.s, y: view.y - speedY * dt / view.s }, w, h));
+      put(smapLimit({ s: view.s, x: view.x - speedX * dt / view.s, y: view.y - speedY * dt / view.s }, w, h, pad));
       const slow = Math.exp(-dt / 180);
       speedX *= slow;
       speedY *= slow;
@@ -659,10 +717,10 @@ const SmapStage = ({ sites, all, land, detail, onNeedDetail, selected, onSelect,
     const view = current.current;
     const stride = 120 / view.s;
     const move = { ArrowLeft: [-stride, 0], ArrowRight: [stride, 0], ArrowUp: [0, -stride], ArrowDown: [0, stride] }[event.key];
-    if (move) { setRegion(null); flyTo(smapLimit({ s: view.s, x: view.x + move[0], y: view.y + move[1] }, w, h)); }
+    if (move) { setRegion(null); flyTo(smapLimit({ s: view.s, x: view.x + move[0], y: view.y + move[1] }, w, h, pad)); }
     else if (event.key === '+' || event.key === '=') zoom(1.8, w / 2, h / 2);
     else if (event.key === '-') zoom(1 / 1.8, w / 2, h / 2);
-    else if (event.key === '0') { setRegion('world'); flyTo(smapViewFor(null, w, h)); }
+    else if (event.key === '0') { setRegion('world'); flyTo(smapViewFor(null, w, h, pad)); }
     else return;
     event.preventDefault();
   };
@@ -697,7 +755,7 @@ const SmapStage = ({ sites, all, land, detail, onNeedDetail, selected, onSelect,
           <svg width={fullW} height={h} viewBox={`0 0 ${fullW} ${h}`} role="img"
             aria-label="World map of the storage sites, with a depth scale beside it. The list below the map has the same sites.">
             <SmapPatterns />
-            <g transform={`translate(${w / 2} ${h / 2}) scale(${shown.s}) translate(${-shown.x} ${-shown.y})`}><SmapLand path={land} detail={zoomed > 1.6 ? detail : null} /></g>
+            <g transform={`translate(${w / 2} ${h / 2}) scale(${shown.s}) translate(${-shown.x} ${-shown.y})`}><SmapLand path={land} />{coast.map(name => parts[name] && <SmapPart key={name} part={parts[name]} edge={1 / shown.s} />)}</g>
             {ordered.map(({ site, members, px, py }) => (px > -20 && py > -20 && px < w + 8 && py < h + 20) && (members
               ? <SmapGroup key={site.id} members={members} x={px} y={py} hot={site.id === hover} />
               : <SmapMark key={site.id} type={site.type} status={site.status} x={px} y={py} selected={site.id === selectedId} />))}
@@ -705,7 +763,7 @@ const SmapStage = ({ sites, all, land, detail, onNeedDetail, selected, onSelect,
               <text key={label.id} className={`smap-name${label.id === selectedId ? ' is-selected' : ''}`} x={label.x} y={label.y} textAnchor={label.anchor}>{label.name}</text>
             ))}
             <SmapColumn x={w} w={columnW} h={h} wells={wells} wide={wide} />
-            {over && <rect className="smap-store__ring" x={over.wx - 7} y={over.y0 - 3} width="14" height={over.y1 - over.y0 + 6} rx="5" />}
+            {over && <rect className={`smap-store__on smap-ink--${over.site.type}`} x={over.wx - 5} y={over.y0} width="10" height={over.y1 - over.y0} rx="3.5" />}
             {over && <text className="smap-name" x={over.wx - 12} y={(over.y0 + over.y1) / 2 + 4} textAnchor="end">{over.site.name}</text>}
             {to && <path key={selectedId} className={`smap-well smap-ink--${selected.type}`} pathLength="1" d={smapWellPath(visible ? from : null, to, w)} />}
             {to && <rect className={`smap-store__on smap-ink--${selected.type}`} x={to.wx - 6} y={to.y0 - 1} width="12" height={to.y1 - to.y0 + 2} rx="3.5" />}
@@ -729,8 +787,7 @@ const SmapSource = ({ source }) => (
 
 const SmapCard = ({ site, onGo }) => {
   if (!site) return <aside className="smap-card" aria-live="polite" aria-label="Selected site"><p>Select a site on the map.</p></aside>;
-  const years = smapYears(site);
-  const sources = [site.source, site.depthSource, site.storedSource].filter(Boolean)
+  const sources = [site.source, site.depthSource, site.sizeSource, site.storedSource].filter(Boolean)
     .filter((source, index, list) => list.findIndex(other => other.url === source.url) === index);
   return (
     <aside className="smap-card" aria-live="polite" aria-label="Selected site">
@@ -738,11 +795,13 @@ const SmapCard = ({ site, onGo }) => {
         <h2>{site.name}</h2>
         <button type="button" className="smap-card__go" aria-label={`Zoom in to ${site.name}`} onClick={() => onGo(site.id)}>Zoom in</button>
       </div>
-      <p className="smap-card__where">{site.country}. {smapLabelOf(SMAP_STATUS, site.status)}{site.pilot ? ' (pilot)' : ''}{years ? `, ${years}` : ''}.</p>
+      <p className="smap-card__where">{site.country}. {smapState(site)}.</p>
       <p>{site.note}</p>
       <dl>
         <div><dt>Rock</dt><dd>{smapLabelOf(SMAP_TYPES, site.type)}</dd></div>
         <div><dt>Depth</dt><dd>{site.depth ? smapDepth(site.depth) : 'Not in our sources'}</dd></div>
+        {site.rateMt && <div><dt>Rate</dt><dd>{smapRate(site.rateMt)} a year{site.status === 'operating' ? '' : site.status === 'ended' ? '' : ', planned'}</dd></div>}
+        {site.capacityMt && <div><dt>Room for</dt><dd>{smapRate(site.capacityMt)}</dd></div>}
         {site.storedTonnes && <div><dt>Stored</dt><dd>{smapAmount(site.storedTonnes)} by {smapDate(site.storedTo)}</dd></div>}
       </dl>
       <p className="smap-card__source">
@@ -758,14 +817,15 @@ const SmapList = ({ sites, onSelect }) => (
     <summary>All {sites.length} sites and their sources</summary>
     <div className="smap-list__scroll" tabIndex={0} role="region" aria-label="All sites">
       <table>
-        <thead><tr><th scope="col">Site</th><th scope="col">Country</th><th scope="col">Status</th><th scope="col">Depth</th><th scope="col">Source</th></tr></thead>
+        <thead><tr><th scope="col">Site</th><th scope="col">Country</th><th scope="col">Status</th><th scope="col">Depth</th><th scope="col">Rate, a year</th><th scope="col">Source</th></tr></thead>
         <tbody>
           {sites.map(site => (
             <tr key={site.id}>
               <th scope="row"><button type="button" onClick={() => onSelect(site.id, true)}>{site.name}</button></th>
               <td>{site.country}</td>
-              <td>{smapLabelOf(SMAP_STATUS, site.status)}{site.pilot ? ' (pilot)' : ''}</td>
+              <td>{smapState(site)}</td>
               <td>{site.depth ? smapDepth(site.depth) : ''}</td>
+              <td>{site.rateMt ? smapRate(site.rateMt) : ''}</td>
               <td><SmapSource source={site.source} /></td>
             </tr>
           ))}
@@ -778,13 +838,14 @@ const SmapList = ({ sites, onSelect }) => (
 const StorageMapPage = () => {
   const [data, setData] = useState(null);
   const [land, setLand] = useState('');
-  const [detail, setDetail] = useState(null);
+  const [parts, setParts] = useState({});
   const [failed, setFailed] = useState(false);
-  const [off, setOff] = useState(() => new Set());
+  // A cancelled site has no CO2, so the map does not show it at the start.
+  const [off, setOff] = useState(() => new Set(['cancelled']));
   const [selectedId, setSelectedId] = useState('sleipner');
   const [goTo, setGoTo] = useState(null);
   const topRef = useRef(null);
-  const detailAsked = useRef(false);
+  const asked = useRef(new Set());
 
   const read = (url, options) => fetch(url, options).then(response => {
     if (!response.ok) throw new Error(`${url}: ${response.status}`);
@@ -796,16 +857,17 @@ const StorageMapPage = () => {
     // Without the land, the marks still show.
     read(SMAP_LAND).then(topology => setLand(smapLandPath(topology))).catch(error => console.error(error));
   }, []);
-  // The finer coast loads only when the user zooms in.
-  const needDetail = useCallback(() => {
-    if (detailAsked.current) return;
-    detailAsked.current = true;
-    read(SMAP_EUROPE).then(file => setDetail(smapDetail(file))).catch(error => console.error(error));
+  // A part of the finer coast loads when the user zooms in there.
+  const needPart = useCallback(name => {
+    if (asked.current.has(name)) return;
+    asked.current.add(name);
+    read(`./assets/land-${name}.json?v=3`).then(file => setParts(before => ({ ...before, [name]: smapDetail(file) }))).catch(error => console.error(error));
   }, []);
 
   const all = data ? data.sites : [];
   const sites = useMemo(() => all.filter(site => !off.has(site.status) && !off.has(site.type)), [data, off]);
   const byName = useMemo(() => all.slice().sort((a, b) => a.country.localeCompare(b.country) || a.name.localeCompare(b.name)), [data]);
+  const cancelled = all.filter(site => site.status === 'cancelled').length;
   const selected = sites.find(site => site.id === selectedId) || null;
   const toggle = id => setOff(previous => {
     const next = new Set(previous);
@@ -828,11 +890,11 @@ const StorageMapPage = () => {
         <div className="smap-head">
           <div>
             <h1 id="smap-title">Where CO₂ is stored</h1>
-            <p>{failed ? 'The site data did not load. Load the page again.' : data ? `${all.length} storage sites and pilots, from public data. Updated ${smapDate(data.updated)}.` : 'The site data loads.'}</p>
+            <p>{failed ? 'The site data did not load. Load the page again.' : data ? `${all.length - cancelled} storage sites and pilots${cancelled ? ` and ${cancelled} cancelled projects` : ''}, from public data. Updated ${smapDate(data.updated)}.` : 'The site data loads.'}</p>
           </div>
-          <SmapKey off={off} onToggle={toggle} />
+          <SmapKey sites={all} off={off} onToggle={toggle} />
         </div>
-        <SmapStage sites={sites} all={all} goTo={goTo} onGo={id => select(id, true)} land={land} detail={detail} onNeedDetail={needDetail} selected={selected} onSelect={select}>
+        <SmapStage sites={sites} all={all} goTo={goTo} onGo={id => select(id, true)} land={land} parts={parts} onNeedPart={needPart} selected={selected} onSelect={select}>
           {data && <SmapCard site={selected} onGo={id => select(id, true)} />}
         </SmapStage>
       </section>
