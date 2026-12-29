@@ -787,7 +787,7 @@ const SmapSource = ({ source }) => (
 
 const SmapCard = ({ site, onGo }) => {
   if (!site) return <aside className="smap-card" aria-live="polite" aria-label="Selected site"><p>Select a site on the map.</p></aside>;
-  const sources = [site.source, site.depthSource, site.sizeSource, site.storedSource].filter(Boolean)
+  const sources = [site.source, site.statusSource, site.depthSource, site.sizeSource, site.storedSource].filter(Boolean)
     .filter((source, index, list) => list.findIndex(other => other.url === source.url) === index);
   return (
     <aside className="smap-card" aria-live="polite" aria-label="Selected site">

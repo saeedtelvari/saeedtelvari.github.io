@@ -38,7 +38,7 @@ const checkStorageSites = data => {
       if (site.depth.length !== 2 || !(top > 0 && top <= bottom && bottom < 8000)) bad('depth must be [top, bottom] in metres, less than 8000');
     }
     if (!site.source) bad('source is missing');
-    for (const key of ['source', 'depthSource', 'sizeSource', 'storedSource']) {
+    for (const key of ['source', 'statusSource', 'depthSource', 'sizeSource', 'storedSource']) {
       const source = site[key];
       if (!source) continue;
       if (!source.name || !/^https?:\/\//.test(source.url || '')) bad(`${key} needs a name and a URL`);

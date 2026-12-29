@@ -32,10 +32,31 @@
     },
     {
       "region": "Europe",
+      "name": "Storage capacity map (CATF)",
+      "url": "https://www.catf.us/carbon-capture/storage-project-capacity-europe/",
+      "rows": 56,
+      "note": "All 56 points have an entry. Some of its positions are wrong, so do not copy them without a check."
+    },
+    {
+      "region": "Europe",
+      "name": "European CCS map (SCCS)",
+      "url": "https://sccs.org.uk/map/",
+      "rows": 36,
+      "note": "36 storage projects."
+    },
+    {
+      "region": "Europe",
+      "name": "Map layer of storage licences in Europe, 2026",
+      "url": "https://services1.arcgis.com/u8GHCfK3tG8oTJ29/arcgis/rest/services/Europe_CO2_storage_licences_2026/FeatureServer",
+      "rows": 81,
+      "note": "65 licences and 16 tender areas."
+    },
+    {
+      "region": "Europe",
       "name": "EU reports under the Net-Zero Industry Act",
       "url": "https://climate.ec.europa.eu/areas-action/industrial-carbon-management/eus-2030-carbon-storage-target_en",
       "rows": 44,
-      "note": "One report for each oil and gas producer, and one for each country. Most give coordinates, amounts and permit state."
+      "note": "44 company reports (new each 30 June) and 27 country reports (new each December). Most give coordinates, amounts and permit state. The addresses are https://ec.europa.eu/assets/clima/nzia/reports/01_nzia_report_2026_en.pdf (01 to 44) and https://ec.europa.eu/assets/clima/nzia/ms_reports/nl_nzia_report_2025_en.pdf (one for each country code)."
     },
     {
       "region": "Europe",
@@ -52,11 +73,25 @@
       "note": "24 valid licences on 5 December 2026, from CS001 to CS028. The open data service has the outlines."
     },
     {
+      "region": "United Kingdom",
+      "name": "Current licences, map layer",
+      "url": "https://services-eu1.arcgis.com/OZMfUznmLTnWccBc/arcgis/rest/services/UKCS_current_carbon_storage_licences_(WGS84)/FeatureServer",
+      "rows": 24,
+      "note": "Outlines of the licences. A licence that is no longer there was given up."
+    },
+    {
       "region": "Norway",
       "name": "CO2 storage licences",
       "url": "https://factpages.sodir.no/en/storage",
       "rows": 14,
       "note": "Includes the licences that ended. The map service also has the monthly injected amounts."
+    },
+    {
+      "region": "Norway",
+      "name": "Injected CO2 for each month",
+      "url": "https://factpages.sodir.no/en/storage/TableView/Injection",
+      "rows": null,
+      "note": "Gives the stored tonnes of Northern Lights."
     },
     {
       "region": "Denmark",
@@ -104,22 +139,36 @@
       "region": "United States",
       "name": "US EPA, Class VI permits and applications",
       "url": "https://www.epa.gov/uic/current-class-vi-projects-under-review-epa",
-      "rows": null,
-      "note": "For states without their own programme."
+      "rows": 25,
+      "note": "For states without their own programme. This page shows only the projects of the new priority process, so a missing project is not a withdrawn project. The last complete list is the tracker PDF of 13 February 2026. The document store of the EPA asks for a sign-in since late 2026."
     },
     {
       "region": "United States",
       "name": "US EPA, approved monitoring plans (Subpart RR)",
       "url": "https://www.epa.gov/ghgreporting/subpart-rr-geologic-sequestration-carbon-dioxide",
       "rows": 57,
-      "note": "44 of 57 rows are for oil production or a second plan of the same site."
+      "note": "Approved plans, and plans in review. Most rows are for oil production or a second plan of the same site."
     },
     {
       "region": "United States",
       "name": "Texas, Class VI applications",
       "url": "https://www.rrc.texas.gov/oil-and-gas/applications-and-permits/injection-storage-permits/co2-storage/",
       "rows": 21,
-      "note": ""
+      "note": "The page links to the public notices, with the coordinates of the wells."
+    },
+    {
+      "region": "United States",
+      "name": "Texas, project wells in the southeast (map layer)",
+      "url": "https://services8.arcgis.com/euJHCfIpkpSRLXR0/arcgis/rest/services/SETexas_Class_VI_Project_Wells_20261119/FeatureServer",
+      "rows": 32,
+      "note": "Wells from the papers of the state, November 2026."
+    },
+    {
+      "region": "United States",
+      "name": "Texas, list of storage projects (Environmental Integrity Project)",
+      "url": "https://environmentalintegrity.org/wp-content/uploads/2025/12/Fact-sheet-TX-CCS-12.11.25.pdf",
+      "rows": null,
+      "note": "PDF of December 2025."
     },
     {
       "region": "United States",
@@ -127,6 +176,13 @@
       "url": "https://www.dce.louisiana.gov/page/class-vi-permits-and-applications",
       "rows": 32,
       "note": "The page links to the live state table of 32 permit applications. A person must open that table, because its terms do not allow automatic access."
+    },
+    {
+      "region": "United States",
+      "name": "Louisiana, list of storage projects (Environmental Integrity Project)",
+      "url": "https://environmentalintegrity.org/wp-content/uploads/2026/02/EIP_LACCSProjects_2.11.26_CORRECTED.pdf",
+      "rows": null,
+      "note": "PDF of February 2026, with the amounts."
     },
     {
       "region": "United States",
@@ -150,11 +206,60 @@
       "note": ""
     },
     {
+      "region": "United States",
+      "name": "Arizona, underground injection control",
+      "url": "https://azdeq.gov/UIC",
+      "rows": null,
+      "note": "New state programme. A person must open this page, because it refuses automatic visits."
+    },
+    {
+      "region": "United States",
+      "name": "US DOE, CarbonSAFE projects (map layer)",
+      "url": "https://services.arcgis.com/c4GSfpVyXP8bSaIw/arcgis/rest/services/CarbonSAFE_July7_2025/FeatureServer",
+      "rows": 84,
+      "note": "Awards of all rounds until July 2025. Some points show only the county."
+    },
+    {
+      "region": "United States",
+      "name": "US government, award register",
+      "url": "https://www.usaspending.gov/",
+      "rows": null,
+      "note": "Search for CarbonSAFE. A new contract, an early end or no payment shows the state of a study."
+    },
+    {
+      "region": "United States",
+      "name": "US projects (CATF, map layer)",
+      "url": "https://services3.arcgis.com/vQ3OYhyPnynK3Zqb/arcgis/rest/services/Carbon_Capture_Projects_/FeatureServer",
+      "rows": 236,
+      "note": "Most rows are for capture only."
+    },
+    {
+      "region": "United States",
+      "name": "Illinois, state well register",
+      "url": "https://maps.isgs.illinois.edu/arcgis/rest/services/ILOIL/Wells/MapServer/8",
+      "rows": null,
+      "note": "Shows test wells before an application is public."
+    },
+    {
       "region": "Canada",
       "name": "Alberta, carbon sequestration agreements",
       "url": "https://gis.energy.gov.ab.ca/Geoview/CarbonSequestration",
       "rows": 61,
       "note": "Evaluation, sequestration and small-scale agreements, and open applications."
+    },
+    {
+      "region": "Canada",
+      "name": "Alberta, wells for CO2 and acid gas (map layer)",
+      "url": "https://gis.energy.gov.ab.ca/arcgis/rest/services/MapServices/Wells/MapServer",
+      "rows": 144,
+      "note": "83 acid gas wells and 61 CO2 wells. Gives the positions."
+    },
+    {
+      "region": "Canada",
+      "name": "Alberta, emission offset register",
+      "url": "https://alberta.csaregistries.ca/GHGR_Listing/AEOR_ListingMap.aspx",
+      "rows": 417,
+      "note": "One project is a CO2 store and six are acid gas injection."
     },
     {
       "region": "Canada",
@@ -169,6 +274,13 @@
       "url": "https://www2.gov.bc.ca/gov/content/industry/natural-gas-oil/petroleum-natural-gas-tenure/storage-reservoir",
       "rows": 1,
       "note": ""
+    },
+    {
+      "region": "Canada",
+      "name": "Quebec, pilot projects for underground reservoirs",
+      "url": "https://www.quebec.ca/agriculture-environnement-et-ressources-naturelles/energie/production-approvisionnement-distribution/puits-hydrocarbures/projets-pilotes-relatifs-recherche-exploitation-reservoir-souterran-fluides",
+      "rows": 1,
+      "note": "New since 2026."
     },
     {
       "region": "Canada",
