@@ -12,7 +12,7 @@ const page = read('StorageMapPage.jsx');
 const block = page.slice(page.indexOf('// ---- pure helpers'), page.indexOf('// ---- end pure helpers'));
 const names = ['smapY', 'smapLimit', 'smapViewFor', 'smapZoomAt', 'smapProject', 'smapNearest', 'smapLabels', 'smapLandPath',
   'smapAmount', 'smapDate', 'smapDepth', 'smapYears', 'smapBaseScale',
-  'smapWells', 'smapWellPath', 'smapDetail'];
+  'smapWells', 'smapWellPath', 'smapDetail', 'smapGroups', 'smapFiltered', 'smapMatches', 'smapToggle', 'smapEmpty'];
 const lib = new Function(`${block}\nreturn { ${names.join(', ')} };`)();
 const near = (a, b, tolerance = 1e-6) => assert.ok(Math.abs(a - b) <= tolerance, `${a} is not near ${b}`);
 
@@ -116,4 +116,69 @@ test('only the map page loads the map, and the projects list links to it', () =>
   assert.match(read('sitemap.xml'), /storage-map\.html/);
   const version = file => read(file).match(/\/bundle\.js\?v=(\d+)/)[1];
   assert.equal(version('storage-map.html'), version('index.html'));
+});
+
+test('the phone world view fits every record and groups never lose a site or displace the selection', () => {
+  const project = (site, w, h) => {
+    const [px, py] = lib.smapProject(site, lib.smapViewFor(null, w, h), w, h);
+    assert.ok(px >= 10 && px <= w - 10 && py >= 10 && py <= h - 10, site.name);
+    return { site, px, py, rank: site.id === 'sleipner' ? 2 : 0 };
+  };
+  for (const [w, h] of [[320, 238], [390, 269], [430, 297], [997, 557]]) {
+    const points = data.sites.map(s => project(s, w, h));
+    const groups = lib.smapGroups(points, 32);
+    assert.deepEqual(groups.flatMap(g => g.members.map(p => p.site.id)).sort(), data.sites.map(s => s.id).sort());
+    const selected = groups.find(g => g.rank);
+    const pin = points.find(p => p.rank);
+    near(selected.px, pin.px);
+    near(selected.py, pin.py);
+    for (const a of groups) for (const b of groups) {
+      if (a !== b) assert.ok(Math.hypot(a.px - b.px, a.py - b.py) >= 32);
+    }
+  }
+});
+
+test('coincident markers remain individually addressable and a label avoids its neighbours', () => {
+  const points = ['acorn', 'peterhead'].map(id => ({
+    site: data.sites.find(s => s.id === id), px: 120, py: 80,
+  }));
+  assert.equal(lib.smapGroups(points, 32)[0].members.length, 2);
+  const first = { ...points[0], important: 1, width: 80 };
+  const other = { ...points[1], px: 154, hide: true };
+  const [label] = lib.smapLabels([first, other], first.site.id, 320, 260);
+  assert.ok(label.x < first.px || Math.abs(label.y - first.py) > 18);
+});
+
+test('search accepts plain spellings, punctuation and country names', () => {
+  for (const [query, id] of [['snohvit', 'snohvit'], ['Hellisheidi', 'hellisheidi'], ['K12B', 'k12b'], ['Rødby', 'rodby'], ['Japan', 'tomakomai']]) {
+    assert.ok(lib.smapMatches(data.sites.find(site => site.id === id), query));
+  }
+  assert.ok(!data.sites.some(site => lib.smapMatches(site, 'no such project')));
+});
+
+test('combined filters honour missing depths and the guided tour references existing sources', () => {
+  const one = lib.smapToggle(lib.smapEmpty, 'status', 'operating', 4);
+  const two = lib.smapToggle(one, 'status', 'ended', 4);
+  const filtered = lib.smapFiltered(data.sites, { ...two, type: ['saline'], depth: true });
+  assert.deepEqual(filtered, data.sites.filter(site => site.depth && site.type === 'saline' && ['operating', 'ended'].includes(site.status)));
+  assert.equal(lib.smapFiltered(data.sites, lib.smapEmpty).length, data.sites.length);
+  for (const [id, question] of data.tour) {
+    assert.ok(question && data.sites.some(site => site.id === id && site.source.url && site.checked), id);
+  }
+});
+
+test('the date line does not leave a band of false land in the sea north of Iceland', () => {
+  const { rings } = JSON.parse(read('assets/land-europe.json'));
+  const inside = (lon, lat) => rings.some(ring => {
+    let x = 0, y = 0, crosses = false;
+    for (let i = 0; i < ring.length; i += 2) {
+      const u = x + ring[i], v = y + ring[i + 1];
+      if (i && (v > lat) !== (y > lat) && lon < x + (lat - y) * (u - x) / (v - y)) crosses = !crosses;
+      x = u;
+      y = v;
+    }
+    return crosses;
+  });
+  assert.ok(inside(-1900, 6500));
+  assert.ok(!inside(-1900, 6750));
 });

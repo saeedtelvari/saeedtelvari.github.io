@@ -9,6 +9,13 @@
     "depth: [top, bottom] in metres. storedTonnes with storedTo: the total and the month it refers to. checked: the day a person or a tool last compared the entry with its source.",
     "Use project or place names in the text, not company names."
   ],
+  "tour": [
+    ["sleipner", "Where did offshore storage begin?"],
+    ["greensand", "Can an oil field hold CO₂?"],
+    ["hellisheidi", "Can CO₂ become rock?"],
+    ["wallula", "How do we know CO₂ became rock?"],
+    ["gorgon", "How much has Gorgon stored?"]
+  ],
   "sites": [
     {
       "id": "hynet",
@@ -1441,6 +1448,7 @@
       "pilot": false,
       "since": 2019,
       "until": null,
+      "storedQualifier": "more than",
       "storedTonnes": 12000000,
       "storedTo": "2025",
       "depth": [2000, 2000],

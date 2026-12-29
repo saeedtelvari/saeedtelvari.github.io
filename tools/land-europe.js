@@ -46,7 +46,21 @@ const cut = (ring, axis, limit, keepAbove) => {
 };
 
 const clip = ring => {
-  let out = ring;
+  // Follow the short way across the date line before clipping. Otherwise
+  // two Eurasian edges run through Iceland and fill a strip of the Atlantic.
+  let shift = 0;
+  let out = ring.map(([lon, lat], i) => {
+    if (i) {
+      const delta = lon - ring[i - 1][0];
+      if (delta < -180) shift += 360;
+      if (delta > 180) shift -= 360;
+    }
+    return [lon + shift, lat];
+  });
+  // Keep the copy of the polygon nearest the Greenwich meridian.
+  const xs = out.map(point => point[0]);
+  const offset = 360 * Math.round((Math.min(...xs) + Math.max(...xs)) / 720);
+  if (offset) out = out.map(([x, y]) => [x - offset, y]);
   [[0, BOX[0], true], [0, BOX[2], false], [1, BOX[1], true], [1, BOX[3], false]].forEach(([axis, limit, above]) => { if (out.length) out = cut(out, axis, limit, above); });
   return out;
 };
