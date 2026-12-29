@@ -138,7 +138,7 @@ const SITE_PROJECTS = [
       { label: 'See the showcase', href: './geohackathon.html' },
       { label: 'Read the GEMINI pull request', href: 'https://github.com/GEMINI-Digital-Twin/gemini-geothermal-suite-open/pull/68' },
     ],
-    image: { src: './assets/project-geohackathon.webp', width: 640, height: 360,
+    image: { src: './assets/project-geohackathon.webp?v=2', width: 640, height: 360,
       alt: 'The submitted geothermal plant in section: two pairs of deep wells under a district.' },
   },
   {
