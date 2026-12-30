@@ -14,7 +14,7 @@ const names = ['smapY', 'smapLimit', 'smapViewFor', 'smapZoomAt', 'smapProject',
   'smapAmount', 'smapDate', 'smapDepth', 'smapYears', 'smapBaseScale', 'smapRadius', 'smapPlates', 'smapGrid',
   'smapDots', 'smapDepthY', 'smapDetail', 'smapShown', 'smapMix', 'smapSources',
   'smapGroups', 'smapGroupView', 'smapFind', 'smapPartsIn', 'smapRate', 'smapState', 'SMAP_PARTS', 'SMAP_STATUS', 'SMAP_TYPES', 'SMAP_STAGES',
-  'smapPlain', 'smapPairView', 'smapCount', 'smapFacts', 'SMAP_HIDDEN', 'SMAP_FIRST'];
+  'smapPlain', 'smapPairView', 'smapCount', 'smapFacts', 'smapStageRows', 'smapStartYears', 'smapStoredRows', 'smapCountryRows', 'SMAP_HIDDEN', 'SMAP_FIRST'];
 const lib = new Function(`${block}\nreturn { ${names.join(', ')} };`)();
 const pick = id => data.sites.find(site => site.id === id);
 // The size of the map on a small laptop, on a large screen and on a phone.
@@ -276,6 +276,27 @@ test('the page and the checker know the same status, rock types and stages', () 
   [['STATUS', lib.SMAP_STATUS], ['TYPES', lib.SMAP_TYPES], ['STAGES', lib.SMAP_STAGES]].forEach(([name, list]) => {
     assert.deepEqual(new Function(`return ${checker.match(new RegExp(`const ${name} = (\\[.*?\\]);`))[1]};`)(), list.map(([id]) => id), name);
   });
+});
+
+test('the charts count each storage site one time, and no oil project', () => {
+  const stores = data.sites.filter(site => site.type !== 'oil');
+  const sum = list => list.reduce((total, item) => total + item, 0);
+  assert.equal(sum(lib.smapStageRows(stores).map(row => row.count)), stores.length);
+  const { years, known, unknown } = lib.smapStartYears(stores, Number(data.updated.slice(0, 4)));
+  assert.equal(sum(years.map(item => item.operating.length + item.ended.length)), known, 'no site starts after the last update');
+  assert.equal(known + unknown, stores.filter(site => ['operating', 'ended'].includes(site.status)).length);
+  const stored = lib.smapStoredRows(stores, 8);
+  assert.equal(stored.rows.length, 8);
+  stored.rows.forEach((site, k) => assert.ok(site.storedTo && (!k || site.storedTonnes <= stored.rows[k - 1].storedTonnes), site.id));
+  assert.ok(stored.share > 0 && stored.share <= 100);
+  const all = lib.smapCountryRows(stores, 999);
+  assert.equal(sum(all.rows.map(row => row.sites.length)), all.total);
+  // The note below the chart names these countries, so they must stay in the data.
+  ['China', 'Russia'].forEach(country => assert.ok(all.rows.some(row => row.country === country)));
+  const small = [{ status: 'ended', since: '2004-05', storedTonnes: 1 }, { status: 'operating', since: 2006, storedTonnes: 3 }, { status: 'ended', until: 2018 }];
+  const few = lib.smapStartYears(small, 2007);
+  assert.deepEqual(few.years.map(item => [item.year, item.operating.length, item.ended.length]), [[2004, 0, 1], [2005, 0, 0], [2006, 1, 0], [2007, 0, 0]]);
+  assert.equal(few.unknown, 1);
 });
 
 test('no text of the map shows a date as a number with a line', () => {

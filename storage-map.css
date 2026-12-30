@@ -232,6 +232,43 @@ html:root.site-atlas .app-header--site.is-scrolled .app-header__bar { background
 @keyframes smapAppear { from { opacity: 0; } }
 
 /* ---- the text and the lists below the map */
+.smap-charts { overflow-x: clip; padding: 44px var(--space) 40px; border-top: 1px solid var(--atlas-rule); scroll-margin-top: var(--site-header-h); }
+.smap-charts h2 { margin-bottom: 26px; font-size: 32px; }
+.smap-charts__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 44px clamp(36px, 5vw, 84px); }
+.smap-chart { display: flex; flex-direction: column; min-width: 0; margin: 0; }
+.smap .smap-chart h3 { margin-bottom: 14px; font: 600 18px/1.35 var(--atlas-type); }
+.smap-chart ol { margin: 0; padding: 0; list-style: none; }
+.smap .smap-chart > p:last-child, .smap .smap-charts__note { max-width: 68ch; margin-top: 14px; color: var(--atlas-soft); font-size: 13.5px; line-height: 1.5; }
+.smap .smap-charts__note { margin-top: 30px; }
+.smap-bar { position: relative; display: grid; grid-template-columns: 148px minmax(0, 1fr); align-items: center; gap: 12px; min-height: 30px; font-size: 14px; }
+.smap-bar button { min-height: 28px; justify-content: flex-start; font-size: 14px; text-align: left; text-decoration: underline; text-decoration-color: var(--atlas-edge); text-underline-offset: 3px; }
+.smap-bar__track { display: flex; align-items: center; gap: 8px; padding-right: 40px; }
+.smap-bar__track b { font-weight: 600; font-variant-numeric: tabular-nums; margin-right: -40px; }
+.smap-bar__fill { display: flex; gap: 2px; flex: none; min-width: 3px; height: 16px; }
+.smap-bar__fill i { flex: 1 1 0; min-width: 2px; }
+.smap-bar__fill i:last-child { border-radius: 0 4px 4px 0; }
+.smap-charts i.is-operating { background: #008674; }
+.smap-charts i.is-construction { background: #dd9a1c; }
+.smap-charts i.is-planned { background: #3768b2; }
+.smap-charts i.is-ended { background: #c983ba; }
+.smap-charts i.is-cancelled { background: #8b9ca1; }
+.smap .smap-legend { display: flex; flex-wrap: wrap; gap: 2px 18px; margin-bottom: 10px; font-size: 13px; }
+.smap-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.smap-legend i { width: 11px; height: 11px; border-radius: 2px; }
+.smap-bar__tip { position: absolute; z-index: 3; bottom: 100%; left: 160px; width: max-content; max-width: min(290px, 70vw); padding: 7px 11px; border-radius: 6px; background: #08283a; color: #fff; font-size: 13px; line-height: 1.4; opacity: 0; pointer-events: none; }
+.smap-bar__tip strong { display: block; }
+.smap-bar:hover .smap-bar__tip, .smap-bar:focus-within .smap-bar__tip, .smap-years li:hover .smap-bar__tip { opacity: 1; }
+.smap-years { position: relative; flex: 1; min-height: 196px; margin-bottom: 22px; }
+.smap-years ol { position: absolute; inset: 0 0 0 24px; display: flex; gap: 2px; border-bottom: 1px solid var(--atlas-edge); }
+.smap-years li { position: relative; display: flex; flex: 1; align-items: flex-end; }
+.smap-years li:hover { background: var(--atlas-wash); }
+.smap-years__stack { display: flex; flex-direction: column; gap: 2px; width: 100%; }
+.smap-years__stack i { flex: 1 1 0; }
+.smap-years__stack i:first-child { border-radius: 3px 3px 0 0; }
+.smap-years small { position: absolute; top: calc(100% + 4px); left: 50%; color: var(--atlas-soft); font-size: 12.5px; transform: translateX(-50%); }
+.smap-years__line { position: absolute; right: 0; left: 0; height: 0; border-top: 1px solid var(--atlas-rule); color: var(--atlas-soft); font-size: 12.5px; line-height: 16px; }
+.smap-years .smap-bar__tip { left: 0; }
+.smap-years .is-late .smap-bar__tip { right: 0; left: auto; }
 .smap-notes { padding: 44px var(--space) 56px; border-top: 1px solid var(--atlas-rule); scroll-margin-top: var(--site-header-h); }
 .smap-notes h2 { margin-bottom: 16px; font-size: 32px; }
 .smap-notes__text { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 14px 52px; margin-bottom: 30px; }
@@ -324,12 +361,18 @@ html:has(.smap-dialog[open]) { overflow: hidden; }
   .smap-actions { justify-content: flex-start; gap: 0 22px; }
   .smap-actions button { min-height: 44px; font-size: 14px; }
   .smap-section { height: 400px; }
+  .smap-charts { padding: 32px var(--space) 30px; }
+  .smap-charts__grid { gap: 36px 30px; }
   .smap-notes { padding: 32px var(--space) 40px; }
   .smap-dialog__inner { padding: 15px 16px; }
   .smap-list th:nth-child(4), .smap-list td:nth-child(4), .smap-list th:nth-child(5), .smap-list td:nth-child(5) { display: none; }
 }
 /* The list of regions has the world too, so a phone needs only two buttons for the zoom. */
 @media (max-width: 639px) {
+  .smap-charts__grid { grid-template-columns: minmax(0, 1fr); }
+  .smap-bar { grid-template-columns: 122px minmax(0, 1fr); gap: 10px; }
+  .smap-bar__tip { left: 0; }
+  .smap-years { flex: none; height: 190px; }
   .smap-zoom button:nth-child(2) { border-radius: 0 8px 8px 0; }
   .smap-zoom button:nth-child(3) { display: none; }
 }
