@@ -14,7 +14,7 @@ const names = ['smapY', 'smapLimit', 'smapViewFor', 'smapZoomAt', 'smapProject',
   'smapAmount', 'smapDate', 'smapDepth', 'smapYears', 'smapBaseScale', 'smapRadius', 'smapPlates', 'smapGrid',
   'smapDots', 'smapDepthY', 'smapDetail', 'smapShown', 'smapMix', 'smapSources',
   'smapGroups', 'smapGroupView', 'smapFind', 'smapPartsIn', 'smapRate', 'smapState', 'SMAP_PARTS', 'SMAP_STATUS', 'SMAP_TYPES', 'SMAP_STAGES',
-  'smapPlain', 'smapPairView', 'smapCount', 'smapFacts', 'smapStageRows', 'smapStartYears', 'smapStoredRows', 'smapCountryRows', 'SMAP_HIDDEN', 'SMAP_FIRST'];
+  'smapPlain', 'smapPairView', 'smapCount', 'smapFacts', 'smapStageRows', 'smapStartYears', 'smapStoredRows', 'smapCountryRows', 'smapHome', 'SMAP_HIDDEN', 'SMAP_FIRST'];
 const lib = new Function(`${block}\nreturn { ${names.join(', ')} };`)();
 const pick = id => data.sites.find(site => site.id === id);
 // The size of the map on a small laptop, on a large screen and on a phone.
@@ -297,6 +297,18 @@ test('the charts count each storage site one time, and no oil project', () => {
   const few = lib.smapStartYears(small, 2007);
   assert.deepEqual(few.years.map(item => [item.year, item.operating.length, item.ended.length]), [[2004, 0, 1], [2005, 0, 0], [2006, 1, 0], [2007, 0, 0]]);
   assert.equal(few.unknown, 1);
+});
+
+test('the UK part counts each UK site one time, by rock', () => {
+  const stores = data.sites.filter(site => site.type !== 'oil');
+  const { list, rows, room, known, fields } = lib.smapHome(stores, 'United Kingdom', 10);
+  assert.ok(list.length > 20 && known >= room.length && room.length === 10);
+  assert.equal(rows.reduce((sum, row) => sum + row.count, 0), list.length);
+  assert.ok(rows.some(row => row.status === 'operating'), 'the row In operation stays, also without a site');
+  // The colours of this part have only these two kinds of rock.
+  list.forEach(site => assert.ok(['field', 'saline'].includes(site.type), site.id));
+  room.forEach(site => assert.ok(!['ended', 'cancelled'].includes(site.status), site.id));
+  assert.ok(fields > 0 && fields <= 100);
 });
 
 test('no text of the map shows a date as a number with a line', () => {

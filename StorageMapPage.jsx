@@ -443,7 +443,10 @@ const smapSources = site => [['Project', site.source], ['Status', site.statusSou
 // The charts below the map. They use the storage sites only, not the oil projects, so stores has no site of the type oil.
 // How far each site is, from the first plan to the end. Each site is in one row.
 const smapStageRows = stores => {
-  const row = (status, label, stage) => ({ status, label, count: stores.filter(site => site.status === status && (!stage || site.stage === stage)).length });
+  const row = (status, label, stage) => {
+    const sites = stores.filter(site => site.status === status && (!stage || site.stage === stage));
+    return { status, label, sites, count: sites.length };
+  };
   return [
     row('planned', 'Announced', 'announced'), row('planned', 'Exploration licence', 'licence'), row('planned', 'Permit requested', 'application'), row('planned', 'Permit granted', 'permit'),
     row('construction', 'In construction'), row('operating', 'In operation'), row('ended', 'Ended'), row('cancelled', 'Plan stopped'),
@@ -471,6 +474,14 @@ const smapCountryRows = (stores, most) => {
   const open = stores.filter(site => ['operating', 'construction', 'planned'].includes(site.status));
   const rows = [...new Set(open.map(site => site.country))].map(country => ({ country, sites: open.filter(site => site.country === country) }));
   return { total: open.length, rows: rows.sort((a, b) => b.sites.length - a.sites.length || a.country.localeCompare(b.country)).slice(0, most) };
+};
+// The sites of one country, by step and by rock, and the sites with the most room. A step without a site has no row, but 'In operation' always has one.
+const smapHome = (stores, country, most) => {
+  const list = stores.filter(site => site.country === country);
+  const rows = smapStageRows(list).filter(row => row.count || row.status === 'operating');
+  const room = list.filter(site => site.capacityMt && !['ended', 'cancelled'].includes(site.status)).sort((a, b) => b.capacityMt - a.capacityMt);
+  const sum = sites => sites.reduce((total, site) => total + site.capacityMt, 0);
+  return { list, rows, room: room.slice(0, most), known: room.length, fields: Math.round(100 * sum(room.filter(site => site.type === 'field')) / sum(room)) };
 };
 
 // ---- end pure helpers
@@ -828,6 +839,7 @@ const SmapMap = ({ sites, all, land, parts, onNeedPart, selected, other, goTo, o
   }, [selected && selected.id]);
   // The search, the list, the tour and the button of the card go near to the site. A link with a site does it when the map has its size.
   useEffect(() => {
+    if (goTo && goTo.box && current.current) { setRegion(null); flyTo(smapViewFor(goTo.box, w, h)); return; }
     const site = goTo && all.find(item => item.id === goTo.id);
     if (site && !other && current.current) flyToSite(site, 18);
   }, [goTo, w > 0]);
@@ -1193,10 +1205,42 @@ const SmapBar = ({ label, value, share, parts, tip }) => (
     {tip && <span className="smap-bar__tip">{tip}</span>}
   </li>
 );
-const SmapLegend = ({ list }) => <p className="smap-legend" aria-hidden="true">{list.map(id => <span key={id}><i className={`is-${id}`} />{smapLabelOf(SMAP_STATUS, id)}</span>)}</p>;
+const SmapLegend = ({ list }) => <p className="smap-legend" aria-hidden="true">{list.map(id => <span key={id}><i className={`is-${id}`} />{smapLabelOf(SMAP_STATUS, id) || smapLabelOf(SMAP_TYPES, id)}</span>)}</p>;
+
+// A part of its own for the United Kingdom, where the author of the site works. The colours show the rock.
+const SMAP_HOME = 'United Kingdom';
+const SMAP_HOME_BOX = [-7, 50, 4, 62];
+const SmapHome = ({ stores, onSelect, onPlace }) => {
+  const { list, rows, room, known, fields } = smapHome(stores, SMAP_HOME, 10);
+  const count = status => list.filter(site => site.status === status).length;
+  const most = Math.max(...rows.map(row => row.count));
+  const rocks = sites => ['field', 'saline'].map(type => [type, sites.filter(site => site.type === type).length]);
+  return (
+    <section aria-labelledby="smap-home-title">
+      <div className="smap-home__head">
+        <h2 id="smap-home-title">In the United Kingdom</h2>
+        <button type="button" onClick={() => onPlace(SMAP_HOME_BOX)}><SmapIcon name="pin" size={16} />Show on the map</button>
+      </div>
+      <div className="smap-charts__grid">
+        <SmapChart title={`${count('operating') || 'No'} UK ${count('operating') === 1 ? 'site is' : 'sites are'} in operation, and ${count('construction')} are in construction`}
+          note="Number of sites. A stopped plan includes a licence that the holder gave up. The licences come from the public register and the news of the North Sea Transition Authority.">
+          <SmapLegend list={['field', 'saline']} />
+          <ol>{rows.map(row => <SmapBar key={row.label} label={row.label} value={row.count} share={row.count / most} parts={rocks(row.sites)} tip={row.count > 0 && row.sites.map(site => site.name).join(', ')} />)}</ol>
+        </SmapChart>
+        <SmapChart title={`${fields}% of the published UK room is in old gas and oil fields`}
+          note={`Room for CO₂ in million tonnes, for the ${room.length} largest of the ${known} open UK sites that publish an amount. Some amounts are from permits, and others are early estimates. Some are for two stores together. Select a name to see the site on the map.`}>
+          <SmapLegend list={['field', 'saline']} />
+          <ol>{room.map(site => (
+            <SmapBar key={site.id} label={<button type="button" onClick={() => onSelect(site.id, true)}>{site.name}</button>} value={site.capacityMt} share={site.capacityMt / room[0].capacityMt} parts={[[site.type, 1]]} tip={`${smapState(site)}.`} />
+          ))}</ol>
+        </SmapChart>
+      </div>
+    </section>
+  );
+};
 
 // All numbers and titles come from the data file, so an update of the sites also updates the charts.
-const SmapCharts = React.memo(({ stores, updated, onSelect }) => {
+const SmapCharts = React.memo(({ stores, updated, onSelect, onPlace }) => {
   const stages = smapStageRows(stores);
   const planned = stores.filter(site => site.status === 'planned').length;
   const permits = stages.find(row => row.label === 'Permit granted').count;
@@ -1251,6 +1295,7 @@ const SmapCharts = React.memo(({ stores, updated, onSelect }) => {
           ))}</ol>
         </SmapChart>
       </div>
+      <SmapHome stores={stores} onSelect={onSelect} onPlace={onPlace} />
       <p className="smap-charts__note">The charts do not include the projects that use CO₂ to produce more oil.</p>
     </section>
   );
@@ -1385,6 +1430,12 @@ const StorageMapPage = () => {
   const selectRef = useRef(select);
   selectRef.current = select;
   const openFromChart = useCallback((id, jump) => selectRef.current(id, jump), []);
+  const showPlace = useCallback(box => {
+    setStop(-1);
+    setOtherId(null);
+    setGoTo({ box });
+    topRef.current.querySelector('.smap-stage').scrollIntoView({ behavior: smapReduced() ? 'auto' : 'smooth', block: window.innerWidth <= 960 ? 'start' : 'end' });
+  }, []);
   const compare = id => { setDialog(null); setStop(-1); setOtherId(id); setGoTo(null); showMap(); };
   const goToStop = index => {
     const [id] = tour[index];
@@ -1461,7 +1512,7 @@ const StorageMapPage = () => {
           </aside>
         </div>
       </section>
-      {stores.length > 0 && <SmapCharts stores={stores} updated={data.updated} onSelect={openFromChart} />}
+      {stores.length > 0 && <SmapCharts stores={stores} updated={data.updated} onSelect={openFromChart} onPlace={showPlace} />}
       <section className="smap-notes" id="smap-about" aria-label="About the data">
         <h2>About the map</h2>
         <div className="smap-notes__text">

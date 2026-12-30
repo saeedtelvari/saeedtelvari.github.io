@@ -252,6 +252,12 @@ html:root.site-atlas .app-header--site.is-scrolled .app-header__bar { background
 .smap-charts i.is-planned { background: #3768b2; }
 .smap-charts i.is-ended { background: #c983ba; }
 .smap-charts i.is-cancelled { background: #8b9ca1; }
+.smap-charts i.is-field { background: #b5643c; }
+.smap-charts i.is-saline { background: #2a9bc0; }
+.smap-charts section { margin-top: 52px; padding-top: 38px; border-top: 1px solid var(--atlas-rule); }
+.smap-home__head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 28px; margin-bottom: 26px; }
+.smap .smap-home__head h2 { margin: 0; }
+.smap-home__head button { gap: 6px; color: var(--atlas-accent); font-size: 14.5px; font-weight: 500; }
 .smap .smap-legend { display: flex; flex-wrap: wrap; gap: 2px 18px; margin-bottom: 10px; font-size: 13px; }
 .smap-legend span { display: inline-flex; align-items: center; gap: 6px; }
 .smap-legend i { width: 11px; height: 11px; border-radius: 2px; }
