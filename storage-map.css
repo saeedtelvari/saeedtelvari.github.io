@@ -1,213 +1,342 @@
 /* storage-map.css — the CO2 storage map (storage-map.html) only.
-   A light atlas page. It does not use the dark look of the homepage: the class site-atlas on <html> changes the shared tokens. */
+   A dark sea on a light page. It does not use the look of the homepage: the class site-atlas on <html> changes the shared tokens. */
 html.site-atlas {
-  --atlas-ink: #18272c;
-  --atlas-soft: #50636a;
-  --atlas-sea: #edf2f1;
-  --atlas-land: #cbd6d1;
-  --atlas-rule: #bccac6;
-  --atlas-saline: #1c55a5;
-  --atlas-field: #8f2f78;
-  --atlas-rock: #0b7c55;
-  --atlas-coal: #a67c00;
-  --atlas-oil: #5b5f63;
-  --atlas-font: 'Archivo', 'Arial Narrow', system-ui, sans-serif;
-  --sim-bg: var(--atlas-sea);
-  --sim-surface: #f8faf9;
+  --atlas-paper: #f8f8f3;
+  --atlas-ink: #102f3c;
+  --atlas-soft: #4a646b;
+  --atlas-rule: #c8d4d1;
+  --atlas-edge: #a3b6b3;
+  --atlas-sea: #10384f;
+  --atlas-deep: #133b50;
+  --atlas-accent: #086861;
+  --atlas-wash: #e1ebe5;
+  --atlas-chosen: #df4919;
+  --atlas-second: #006a7b;
+  --atlas-type: 'Segoe UI', system-ui, sans-serif;
+  --atlas-serif: Georgia, 'Times New Roman', serif;
+  --site-header-h: 56px;
+  --sim-bg: var(--atlas-paper);
+  --sim-surface: #fff;
   --sim-ink: var(--atlas-ink);
   --sim-ink-muted: var(--atlas-soft);
   --sim-rule: var(--atlas-rule);
-  --sim-rule-strong: #93a5a1;
-  --sim-accent: var(--atlas-ink);
-  --sim-accent-soft: rgba(24, 39, 44, .07);
-  --sim-font-head: var(--atlas-font);
-  --sim-font-ui: var(--atlas-font);
+  --sim-rule-strong: var(--atlas-edge);
+  --sim-accent: var(--atlas-accent);
+  --sim-accent-soft: var(--atlas-wash);
+  --sim-focus: #00647e;
+  --sim-font-head: var(--atlas-type);
+  --sim-font-ui: var(--atlas-type);
   color-scheme: light;
+  /* An open dialog hides the scroll bar. Its place stays, so the map does not change its size. */
+  scrollbar-gutter: stable;
 }
 
-/* The shared header and footer on the light page */
+/* The shared header on the light page. :root makes the rule stronger than the dark bar for phones in the shared sheet. */
 .site-atlas .app-header--site .app-header__bar,
-html:root.site-atlas .app-header--site.is-scrolled .app-header__bar { background: var(--atlas-sea); border-bottom-color: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; }
-html:root.site-atlas .app-header--site.is-scrolled .app-header__bar { border-bottom-color: var(--atlas-rule); }
-.site-atlas .app-nav__link[aria-current] { border-color: transparent; }
-.site-atlas .app-nav__link[aria-current]::after { display: none; }
+html:root.site-atlas .app-header--site.is-scrolled .app-header__bar { background: var(--atlas-paper); border-bottom: 1px solid var(--atlas-rule); -webkit-backdrop-filter: none; backdrop-filter: none; }
+.site-atlas .app-header__logo--named { display: flex; align-items: center; gap: 10px; text-decoration: none; }
+.site-atlas .app-header__logo img { width: 34px; height: 34px; }
+.site-atlas .app-header__brand strong { color: var(--atlas-ink); font: 600 15px var(--atlas-type); }
+.site-atlas .app-header__brand small, .site-atlas .app-nav__link[aria-current]::after { display: none; }
+.site-atlas .app-nav__link { font-size: 14px; }
+.site-atlas .app-nav__link[aria-current] { background: none; border-color: transparent; color: var(--atlas-accent); }
 .site-atlas .app-header__menu { background: transparent; }
-.site-atlas .app-drawer__backdrop { background: rgba(24, 39, 44, .4); }
-.site-atlas .btn--quiet { border-color: var(--sim-rule-strong); }
-.app-header__logo--named { display: flex; align-items: center; gap: 12px; text-decoration: none; }
-.app-header__brand strong { color: var(--atlas-ink); font: 600 16px var(--atlas-font); }
-.app-header__brand small { display: none; }
-@media (max-width: 980px) { .app-header__brand { display: none; } }
+.site-atlas .app-drawer__backdrop { background: rgba(16, 47, 60, .47); }
+.site-atlas .btn--quiet { border-color: var(--atlas-edge); }
 
-.smap { font-family: var(--atlas-font); color: var(--atlas-ink); padding-top: var(--site-header-h, 64px); }
-.smap button { font-family: inherit; color: inherit; cursor: pointer; }
-.smap :focus-visible { outline: 2px solid var(--atlas-ink); outline-offset: 2px; }
+.smap { --space: clamp(20px, 2.1vw, 38px); --tools-h: 101px; --least: 560px; padding-top: var(--site-header-h); color: var(--atlas-ink); font: 15px/1.45 var(--atlas-type); }
+.smap h1, .smap h2, .smap h3, .smap p, .smap dl, .smap dd { margin: 0; padding: 0; text-align: left; }
+.smap h1, .smap h2 { color: inherit; font: 400 38px/1.08 var(--atlas-serif); letter-spacing: -.035em; }
+.smap h3 { color: inherit; font: 600 17px/1.3 var(--atlas-type); letter-spacing: 0; }
+.smap p { font-size: 15px; line-height: 1.5; }
+.smap sub { font-size: .6em; line-height: 0; vertical-align: -.2em; letter-spacing: 0; }
+.smap button, .smap select, .smap input { font: inherit; color: inherit; }
+.smap button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 38px; padding: 0; border: 0; border-radius: 6px; background: none; font-size: 14px; font-weight: 600; line-height: 1.3; cursor: pointer; touch-action: manipulation; }
+.smap button:disabled { opacity: .45; cursor: default; }
+.smap svg { flex: none; }
+.smap a { color: inherit; text-decoration: underline; text-decoration-color: var(--atlas-edge); text-underline-offset: 3px; }
+.smap a:hover { text-decoration-color: currentColor; }
+/* The shared sheet draws the focus line. The white line inside it shows on the dark sea. */
+.smap :focus-visible { box-shadow: 0 0 0 3px #fff; }
+.smap-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 
-/* The plate fills the window. The title line is above the map; the depth column is at the right edge. */
-.smap-plate { display: flex; flex-direction: column; height: calc(100vh - var(--site-header-h, 64px)); height: calc(100dvh - var(--site-header-h, 64px)); min-height: 640px; }
-.smap-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px 48px; padding: 10px 32px 16px; }
-.smap-head h1 { margin: 0; color: var(--atlas-ink); font: 600 44px/1.05 var(--atlas-font); font-stretch: 82%; letter-spacing: -.012em; }
-.smap-head p { margin: 6px 0 0; color: var(--atlas-soft); font-size: 16px; line-height: 1.4; }
+/* ---- the tools above the map */
+.smap-tools { position: relative; z-index: 5; display: flex; align-items: center; gap: 12px; min-height: var(--tools-h); padding: 14px var(--space) 16px; border-bottom: 1px solid var(--atlas-rule); }
+.smap-heading { margin-right: auto; }
+.smap .smap-heading p { margin-top: 6px; color: var(--atlas-soft); font-size: 14px; line-height: 1.35; }
+.smap-tools > button { min-height: 44px; padding: 0 17px; border: 1px solid var(--atlas-edge); }
+.smap-tools > .smap-filter[aria-expanded="true"] { border-color: var(--atlas-accent); background: #dbebe4; }
+.smap-tools > .smap-tour { border-color: transparent; background: var(--atlas-accent); color: #fff; }
+.smap-search { position: relative; display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 10px 0 16px; border: 1px solid var(--atlas-edge); border-radius: 8px; background: #fff; color: var(--atlas-soft); }
+.smap-tools .smap-search { width: clamp(240px, 25vw, 380px); }
+.smap-search input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; background: none; color: var(--atlas-ink); font-size: 15px; }
+.smap-search input::placeholder { color: var(--atlas-soft); opacity: 1; }
+.smap .smap-search input:focus, .smap .smap-search input:focus-visible { outline: none !important; box-shadow: none; }
+.smap-search:focus-within { outline: 2px solid var(--sim-focus); outline-offset: 1px; }
+.smap-search kbd { padding: 1px 7px; border: 1px solid var(--atlas-rule); border-radius: 5px; font: 500 12px/1.4 var(--atlas-type); }
+.smap-search ul { position: absolute; z-index: 6; top: 50px; left: 0; right: 0; min-width: 300px; margin: 0; padding: 5px; border: 1px solid var(--atlas-edge); border-radius: 8px; background: #fff; box-shadow: 0 10px 30px rgba(4, 30, 54, .2); color: var(--atlas-ink); list-style: none; }
+.smap-search li { display: flex; align-items: center; gap: 9px; min-height: 40px; padding: 5px 9px; border-radius: 5px; font-size: 14.5px; line-height: 1.25; cursor: pointer; }
+.smap-search li small { margin-left: auto; color: var(--atlas-soft); font-size: 13px; text-align: right; }
+.smap-search li[aria-selected="true"] { background: var(--atlas-wash); }
+.smap-search li.is-empty, .smap-pick li.is-empty { padding: 12px 9px; color: var(--atlas-soft); cursor: default; }
 
-.smap-key { display: grid; gap: 2px; justify-items: end; }
-.smap-key > div { display: flex; flex-wrap: wrap; justify-content: flex-end; }
-.smap-key button { display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 0 0 0 16px; border: 0; background: none; font-size: 14px; font-stretch: 90%; }
-.smap-key small { color: var(--atlas-soft); font-size: 13px; font-variant-numeric: tabular-nums; }
-.smap-key button[aria-pressed="false"] { color: var(--atlas-soft); }
-.smap-key button[aria-pressed="false"] span { text-decoration: line-through; }
-.smap-key button[aria-pressed="false"] svg { opacity: .3; }
+.smap-filters { position: absolute; z-index: 6; top: calc(100% - 10px); right: var(--space); display: grid; grid-template-columns: 1fr 1fr; gap: 14px 28px; width: min(470px, calc(100vw - 24px)); padding: 18px 20px 14px; border: 1px solid var(--atlas-edge); border-radius: 10px; background: #fff; box-shadow: 0 14px 40px rgba(4, 30, 54, .26); }
+.smap-filters fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+.smap-filters legend { padding: 0 0 4px; font-weight: 700; }
+.smap-filters label { display: flex; align-items: center; gap: 8px; min-height: 32px; font-size: 14px; cursor: pointer; }
+.smap-filters small { margin-left: auto; color: var(--atlas-soft); font-size: 13px; font-variant-numeric: tabular-nums; }
+.smap-filters input { width: 17px; height: 17px; margin: 0; accent-color: var(--atlas-accent); }
+.smap-filters .is-wide { grid-column: 1 / -1; }
+.smap-filters > .smap-row { padding-top: 8px; border-top: 1px solid var(--atlas-rule); }
+.smap-filters > .smap-row button { padding: 0 14px; border: 1px solid var(--atlas-edge); }
 
-.smap-stage { position: relative; flex: 1; min-height: 0; }
+/* ---- the map, the key below it, and the text at the right. The height does not depend on the text, so the map keeps its size. */
+.smap-stage { display: grid; grid-template: 'map detail' minmax(0, 1fr) 'key detail' auto / minmax(0, 1fr) clamp(350px, 27vw, 460px); height: max(var(--least), calc(100vh - var(--site-header-h) - var(--tools-h))); height: max(var(--least), calc(100svh - var(--site-header-h) - var(--tools-h))); scroll-margin-top: var(--site-header-h); }
+.smap-map { position: relative; grid-area: map; overflow: hidden; background: var(--atlas-sea); isolation: isolate; }
 .smap-canvas { position: absolute; inset: 0; overflow: hidden; cursor: grab; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
 .smap-canvas:active { cursor: grabbing; }
 .smap-canvas.is-over { cursor: pointer; }
-.smap-canvas svg { display: block; }
 /* Near a place, one finger moves the map in all directions. At the world view a finger can still scroll the page. */
 .smap-canvas.is-near { touch-action: none; }
-.smap-group { font: 600 12.5px var(--atlas-font); }
-.smap-group text { fill: var(--atlas-ink); }
-.smap-group__ground { fill: #fff; }
-.smap-group__arc { fill: none; stroke: var(--mark); stroke-width: 3; }
-.smap-group.is-hot .smap-group__ground { fill: #dfe8e5; }
-.smap-land { fill: var(--atlas-land); }
+.smap .smap-canvas:focus-visible { outline-color: #fff !important; outline-offset: -5px !important; box-shadow: none; }
+.smap-canvas > svg { display: block; pointer-events: none; }
 .smap-sea { fill: var(--atlas-sea); }
-/* The shading of the mountains changes only the light of the land. The group keeps the blend inside the map. */
-.smap-ground-map { isolation: isolate; }
-.smap-relief { mix-blend-mode: soft-light; }
+.smap-land { fill: #bacfc1; }
+.smap-coast { fill: none; stroke: #dfe8d8; stroke-width: 1.2; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.smap-grid { fill: none; stroke: #d1eee9; stroke-width: .8; opacity: .2; }
+.smap-sea-name { fill: #bfdce2; font: italic 15px var(--atlas-serif); letter-spacing: .055em; }
 
-.smap-ink--saline { --mark: var(--atlas-saline); }
-.smap-ink--field { --mark: var(--atlas-field); }
-.smap-ink--rock { --mark: var(--atlas-rock); }
-.smap-ink--coal { --mark: var(--atlas-coal); }
-.smap-ink--oil { --mark: var(--atlas-oil); }
-.smap-ink--any { --mark: var(--atlas-ink); }
-.smap-mark__dot { fill: var(--mark); stroke: var(--atlas-sea); stroke-width: 1.2; }
-.smap-mark.is-planned .smap-mark__dot, .smap-mark.is-construction .smap-mark__dot { fill: #fff; stroke: var(--mark); stroke-width: 1.8; }
-.smap-mark__half { fill: var(--mark); }
-.smap-mark.is-ended .smap-mark__dot { opacity: .5; }
-.smap-mark.is-selected.is-ended .smap-mark__dot { opacity: 1; }
-.smap-mark__cross { fill: none; stroke: var(--mark); stroke-width: 1.8; stroke-linecap: round; }
-.smap-name { fill: var(--atlas-ink); font: 500 13px var(--atlas-font); font-stretch: 86%; paint-order: stroke; stroke: rgba(237, 242, 241, .9); stroke-width: 3px; stroke-linejoin: round; pointer-events: none; }
-.smap-name.is-selected { font-weight: 700; }
+/* A mark on the paper. On the map the colours are lighter, and a white edge goes around the mark. */
+.smap-mark__face { stroke-width: 1.5; stroke-linejoin: round; }
+.smap-mark.is-operating .smap-mark__face { fill: #008674; stroke: #114842; }
+.smap-mark.is-construction .smap-mark__face { fill: #ffc552; stroke: #7b501c; }
+.smap-mark.is-planned .smap-mark__face { fill: #fff; stroke: #3768b2; stroke-width: 3; }
+.smap-mark.is-ended .smap-mark__face { fill: #8d6483; stroke: #553f58; }
+.smap-mark.is-cancelled .smap-mark__face { fill: none; stroke: #5f757c; stroke-width: 2.4; stroke-linecap: round; }
+.smap-canvas .smap-mark.is-operating .smap-mark__face { fill: #10be9e; }
+.smap-canvas .smap-mark.is-ended .smap-mark__face { fill: #b07fa5; }
+.smap-mark__shade { fill: none; stroke: #0a263e; stroke-width: 9; stroke-linejoin: round; stroke-opacity: .38; }
+.smap-mark__ring { fill: #fff; stroke: #fff; stroke-width: 5; stroke-linejoin: round; }
+.smap-mark.is-planned .smap-mark__ring { stroke-width: 6.4; }
+.smap-mark.is-hot .smap-mark__ring { stroke-width: 9; }
+.smap-canvas .smap-mark.is-cancelled .smap-mark__face { stroke: #d6e2e2; }
+.smap-mark.is-cancelled .smap-mark__ring { fill: none; stroke: #17394a; stroke-width: 6; stroke-linecap: round; }
+.smap-mark.is-cancelled .smap-mark__shade { display: none; }
 
-/* The depth column */
-.smap-rock--0 { fill: #dfe3cf; }
-.smap-rock--1 { fill: #e9dcae; }
-.smap-rock--2 { fill: #bfd4bd; }
-.smap-rock--3 { fill: #e3cf9f; }
-.smap-rock--4 { fill: #aecbd6; }
-.smap-rock--5 { fill: #c4b7cd; }
-.smap-rock--6 { fill: #a99ab5; }
-.smap-rock__sign { pointer-events: none; }
-.smap-canvas pattern path { fill: none; stroke: rgba(24, 39, 44, .2); stroke-width: 1; }
-.smap-canvas pattern circle { fill: rgba(24, 39, 44, .3); }
-.smap-ground { stroke: var(--atlas-ink); stroke-width: 2; }
-.smap-tick { stroke: var(--atlas-ink); }
-.smap-km { fill: var(--atlas-ink); font: 500 13px var(--atlas-font); font-stretch: 86%; }
-.smap-store { fill: var(--mark); stroke: var(--mark); stroke-width: 1.2; }
-.smap-store.is-planned, .smap-store.is-construction { fill: #fff; }
-.smap-store.is-ended, .smap-store.is-cancelled { opacity: .5; }
-/* In a comparison the other dots stand back. */
-.smap-stores.is-quiet { opacity: .3; }
+.smap-group__shade { fill: #0a263e; fill-opacity: .38; }
+.smap-group__face { fill: var(--atlas-deep); }
+.smap-group.is-hot .smap-group__face { fill: #22607d; }
+.smap-group__arc { fill: none; stroke: #fcfdf8; stroke-width: 2.6; }
+.smap-group__arc.is-operating { stroke: #10be9e; }
+.smap-group__arc.is-construction { stroke: #ffc552; }
+.smap-group__arc.is-ended { stroke: #c795bb; }
+.smap-group__arc.is-cancelled { stroke: #7d97a1; }
+.smap-group text { fill: #fff; font: 700 13px var(--atlas-type); }
+
+.smap-target { --mark: var(--atlas-chosen); }
+.smap-target.is-second { --mark: var(--atlas-second); }
+.smap-target__halo { fill: var(--mark); fill-opacity: .34; }
+.smap-target__face { fill: var(--mark); stroke: #fff; stroke-width: 3; }
+.smap-target text { fill: #fff; font: 700 12px var(--atlas-type); }
+.smap-leader { fill: none; stroke: #fff; stroke-width: 1.3; }
+.smap-name { fill: #fff; font: 600 13px var(--atlas-type); paint-order: stroke; stroke: #18394a; stroke-width: 3px; stroke-linejoin: round; }
+.smap-plate { position: absolute; padding: 4px 9px; transform: translate(-50%, -50%); border-radius: 5px; background: #fffefa; box-shadow: 0 2px 8px rgba(8, 38, 57, .3); color: var(--atlas-ink); font-size: 13px; font-weight: 700; line-height: 1.45; white-space: nowrap; pointer-events: none; }
+.smap-tip { position: absolute; z-index: 4; width: max-content; max-width: 236px; padding: 8px 12px; border: 1px solid #9dbdc3; border-radius: 6px; background: #08283a; box-shadow: 0 2px 8px rgba(2, 29, 44, .33); color: #fff; font-size: 13px; line-height: 1.4; pointer-events: none; }
+.smap-tip strong { display: block; }
+
+.smap-regions, .smap-zoom { position: absolute; z-index: 3; top: 18px; display: flex; border-radius: 8px; background: #fbfcf8; box-shadow: 0 2px 9px rgba(3, 37, 56, .21); }
+.smap-regions { left: 20px; padding: 4px; }
+.smap-regions button { min-height: 34px; padding: 0 12px; font-size: 13px; }
+.smap-regions button[aria-pressed="true"] { background: var(--atlas-ink); color: #fff; }
+.smap-regions label { display: flex; align-items: center; gap: 5px; padding-left: 7px; }
+.smap-regions select { min-height: 34px; border: 0; background: transparent; font-size: 14px; font-weight: 600; cursor: pointer; }
+.smap-zoom { right: 18px; }
+.smap-zoom button { width: 42px; height: 42px; border-radius: 0; }
+.smap-zoom button + button { border-left: 1px solid var(--atlas-rule); }
+.smap-zoom button:first-child { border-radius: 8px 0 0 8px; }
+.smap-zoom button:last-child { border-radius: 0 8px 8px 0; }
+.smap .smap-hint { position: absolute; z-index: 2; left: 16px; bottom: 12px; padding: 3px 8px; border-radius: 4px; background: rgba(11, 45, 64, .75); color: #e2f2f6; font-size: 12px; pointer-events: none; }
+
+.smap-key { grid-area: key; display: flex; flex-wrap: wrap; align-items: center; gap: 0 clamp(10px, 1.3vw, 26px); padding: 8px var(--space); }
+.smap-key button { gap: 6px; font-size: 13px; font-weight: 500; }
+.smap-key small { color: var(--atlas-soft); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.smap-key button[aria-pressed="false"] { color: var(--atlas-soft); }
+.smap-key button[aria-pressed="false"] span { text-decoration: line-through; }
+.smap-key button[aria-pressed="false"] svg { opacity: .45; }
+.smap-key a { display: inline-flex; align-items: center; gap: 7px; min-height: 38px; margin-left: auto; font-size: 13px; font-weight: 500; text-decoration: none; }
+
+/* ---- the text for the selected site */
+.smap-detail { grid-area: detail; display: flex; flex-direction: column; min-width: 0; min-height: 0; border-left: 1px solid var(--atlas-rule); }
+.smap-summary { flex: 0 1 auto; min-height: 0; overflow: auto; scrollbar-width: thin; padding: 16px var(--space) 10px; }
+.smap button.smap-country { min-height: 34px; gap: 5px; color: var(--atlas-soft); font-size: 15px; text-align: left; }
+.smap-arrows { display: flex; gap: 4px; }
+.smap-arrows button { width: 35px; min-height: 34px; border: 1px solid var(--atlas-rule); }
+.smap-summary h2 { margin: 4px 0 10px; font-size: clamp(34px, 3.2vw, 50px); overflow-wrap: anywhere; }
+.smap-summary h2.is-middle { font-size: clamp(27px, 2.35vw, 38px); }
+.smap-summary h2.is-long { font-size: clamp(22px, 1.8vw, 28px); letter-spacing: -.02em; line-height: 1.15; }
+.smap-summary .smap-state { display: flex; align-items: flex-start; gap: 7px; font-size: 14px; font-weight: 600; line-height: 1.35; }
+.smap-summary .smap-state svg { margin-left: -2px; }
+.smap-summary .smap-state + p { margin: 11px 0; }
+.smap-summary dl { display: grid; gap: 3px; color: var(--atlas-soft); font-size: 14px; }
+.smap-summary dl > div { display: grid; grid-template-columns: 74px 1fr; }
+.smap-summary dd { color: var(--atlas-ink); }
+.smap-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 8px; margin-top: 8px; }
+.smap-actions button { gap: 6px; color: var(--atlas-accent); font-size: 13px; }
+.smap-stop { margin-bottom: 10px; padding-bottom: 12px; border-bottom: 1px solid var(--atlas-rule); }
+.smap-stop span { margin-right: auto; color: var(--atlas-accent); font-weight: 600; font-size: 14px; }
+.smap-stop button { min-height: 32px; min-width: 32px; padding: 0 9px; background: var(--atlas-wash); color: var(--atlas-accent); font-size: 13.5px; }
+.smap .smap-stop p { margin-top: 8px; font-size: 18px; font-weight: 600; line-height: 1.3; }
+.smap-pair { width: 100%; margin-bottom: 4px; border-collapse: collapse; font-size: 13.5px; line-height: 1.35; table-layout: fixed; }
+.smap-pair th, .smap-pair td { padding: 5px 10px 5px 0; text-align: left; vertical-align: top; font-weight: 400; overflow-wrap: anywhere; }
+.smap-pair thead td { width: 72px; }
+.smap-pair tbody th { color: var(--atlas-soft); overflow-wrap: normal; }
+.smap-pair i { display: grid; place-items: center; width: 22px; height: 22px; margin-bottom: 5px; border-radius: 50%; background: var(--atlas-chosen); color: #fff; font: 700 12px var(--atlas-type); }
+.smap-pair th + th i { background: var(--atlas-second); }
+.smap-pair button { min-height: 0; font: 400 21px/1.12 var(--atlas-serif); letter-spacing: -.02em; text-align: left; justify-content: flex-start; }
+
+/* ---- the rock section */
+.smap-section { flex: 1 1 0; display: flex; flex-direction: column; min-height: 252px; padding: 10px var(--space) 14px; border-top: 1px solid var(--atlas-rule); }
+.smap-section > .smap-row button { gap: 6px; min-height: 32px; margin-right: -9px; padding: 0 9px; color: var(--atlas-accent); font-size: 13px; }
+.smap-section > .smap-row button[aria-pressed="true"] { background: var(--atlas-wash); }
+.smap-rocks { position: relative; flex: 1; min-height: 0; margin-top: 2px; }
+.smap-rocks > svg { position: absolute; inset: 0; }
+.smap-rocks.is-over { cursor: pointer; }
+.smap-rocks pattern path { fill: none; stroke: #203e49; stroke-width: 1; }
+.smap-rocks pattern circle { fill: #46301d; }
+.smap-bed { opacity: .32; }
+.smap-tick { stroke: var(--atlas-ink); stroke-width: 1; opacity: .6; }
+.smap-km { fill: var(--atlas-ink); font: 600 12px var(--atlas-type); }
+.smap-dots circle { fill: #fff; stroke: #17394a; stroke-width: 1; }
+.smap-dots .is-operating { fill: #10be9e; }
+.smap-dots .is-construction { fill: #ffc552; }
+.smap-dots .is-ended { fill: #c08db5; }
+.smap-dots .is-cancelled { fill: #a9b9bd; }
+.smap-dots .is-chosen { fill: var(--atlas-chosen); stroke: #fff; stroke-width: 1.6; }
+.smap-dots { animation: smapAppear .25s ease-out; }
+.smap-dots.is-quiet { opacity: .4; }
+.smap-well { --mark: var(--atlas-chosen); transition: transform .3s ease-out; }
+.smap-well.is-second { --mark: var(--atlas-second); }
+.smap-rig { fill: none; stroke: var(--atlas-ink); stroke-width: 1.8; stroke-linejoin: round; }
+.smap-bore { fill: none; stroke: var(--mark); stroke-width: 3.4; stroke-dasharray: 1; animation: smapDrill .44s ease-out; }
+.smap-bore.is-edge { stroke: #fff; stroke-width: 6.4; }
+.smap-store { animation: smapAppear .2s ease-out .32s backwards; }
+.smap-store rect { fill: var(--mark); stroke: #fff; stroke-width: 2; }
+.smap-store circle { fill: var(--mark); stroke: #fff; stroke-width: 2; }
 .smap-letter circle { fill: var(--mark); stroke: #fff; stroke-width: 2; }
-.smap-letter text { fill: #fff; font: 700 12px var(--atlas-font); }
-.smap-store__on { fill: var(--mark); stroke: #fff; stroke-width: 2; }
-.smap-well { fill: none; stroke: var(--mark); stroke-width: 2; stroke-dasharray: 1; stroke-dashoffset: 0; animation: smapDrill 900ms cubic-bezier(.5, 0, .2, 1); }
+.smap-letter text { fill: #fff; font: 700 12px var(--atlas-type); }
+.smap-measure { position: absolute; right: 7px; padding: 5px 9px; transform: translateY(-50%); border-radius: 5px; background: #fffef7; box-shadow: 0 1px 6px rgba(35, 51, 55, .27); color: #8e2b12; font-size: 14px; font-weight: 700; line-height: 1.4; white-space: nowrap; pointer-events: none; }
+.smap-measure.is-empty { top: 50%; right: auto; left: calc(50% + 22px); transform: translate(-50%, -50%); color: var(--atlas-ink); font-weight: 600; }
+.smap-measure__line { fill: none; stroke: #8e2b12; stroke-width: 1.2; stroke-dasharray: 4 3; }
+.smap .smap-section__note { margin-top: 5px; color: var(--atlas-soft); font-size: 12px; line-height: 1.35; }
 @keyframes smapDrill { from { stroke-dashoffset: 1; } }
-@media (prefers-reduced-motion: reduce) { .smap-well { animation: none; } }
+@keyframes smapAppear { from { opacity: 0; } }
 
-.smap-regions { position: absolute; z-index: 1; left: 0; top: 0; display: flex; flex-wrap: wrap; padding: 0 10px 8px 24px; background: var(--atlas-sea); border-radius: 0 0 14px 0; box-shadow: 0 0 10px 5px var(--atlas-sea); }
-.smap-regions button { min-height: 36px; padding: 0 8px; border: 0; background: none; color: var(--atlas-soft); font-size: 15px; }
-.smap-regions button[aria-pressed="true"] { color: var(--atlas-ink); font-weight: 600; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 6px; }
-.smap { --sim-focus: var(--atlas-ink); }
-.smap-search { position: relative; margin-left: 12px; }
-.smap-search input { width: 210px; height: 32px; margin-top: 2px; padding: 0 10px; border: 1px solid var(--sim-rule-strong); border-radius: 8px; background: #f8faf9; color: var(--atlas-ink); font: 400 15px var(--atlas-font); }
-.smap .smap-search input:focus, .smap .smap-search input:focus-visible { outline: 2px solid var(--atlas-ink); outline-offset: 1px; box-shadow: none; }
-.smap-search input::placeholder { color: var(--atlas-soft); opacity: 1; }
-.smap-search ul { position: absolute; z-index: 3; left: 0; top: 38px; width: 290px; margin: 0; padding: 4px; list-style: none; border: 1px solid var(--sim-rule-strong); border-radius: 8px; background: #fff; }
-.smap-search li { display: flex; align-items: center; gap: 8px; min-height: 38px; padding: 0 8px; border-radius: 5px; font-size: 15px; cursor: pointer; }
-.smap-search li small { margin-left: auto; color: var(--atlas-soft); font-size: 13px; }
-.smap-search li[aria-selected="true"] { background: var(--atlas-sea); }
-.smap-search li.is-empty { color: var(--atlas-soft); cursor: default; }
-.smap .smap-tour { min-height: 32px; margin: 2px 0 0 10px; padding: 0 12px; border: 1px solid var(--sim-rule-strong); border-radius: 8px; background: #f8faf9; color: var(--atlas-ink); font-size: 15px; font-weight: 600; text-decoration: none; }
-.smap-zoom button:disabled { color: #a3b1ad; cursor: default; }
-.smap-zoom { position: absolute; left: 306px; bottom: 20px; display: grid; }
-.smap-zoom button { display: grid; place-items: center; width: 40px; height: 40px; border: 1px solid var(--sim-rule-strong); background: #f8faf9; }
-.smap-zoom button:first-child { border-radius: 8px 8px 0 0; border-bottom: 0; }
-.smap-zoom button:last-child { border-radius: 0 0 8px 8px; }
-@media (hover: hover) {
-  .smap-regions button:hover { color: var(--atlas-ink); }
-  .smap .smap-tour:hover { background: #fff; }
-  .smap-zoom button:hover { background: #fff; }
-  .smap-key button:hover span { text-decoration: underline; text-underline-offset: 4px; }
-}
-
-/* The words for the selected site stand in the Pacific, where there are no sites. The soft edge hides the cut through the land. */
-.smap-card { position: absolute; left: 0; bottom: 0; width: 290px; max-height: calc(100% - 44px); overflow: auto; padding: 18px 12px 20px 32px; background: var(--atlas-sea); border-radius: 0 14px 0 0; box-shadow: 0 0 10px 5px var(--atlas-sea); }
-.smap-card h2 { margin: 0 0 6px; text-align: left; color: var(--atlas-ink); font: 600 28px/1.1 var(--atlas-font); font-stretch: 84%; }
-.smap-card p { margin: 0 0 10px; font-size: 15px; line-height: 1.45; }
-.smap-card .smap-card__where { font-weight: 600; }
-.smap-card dl { margin: 0 0 12px; font-size: 15px; line-height: 1.5; }
-.smap-card dl > div { display: grid; grid-template-columns: 72px 1fr; }
-.smap-card dt { color: var(--atlas-soft); }
-.smap-card dd { margin: 0; }
-.smap-card .smap-card__source { margin: 0; color: var(--atlas-soft); font-size: 13px; line-height: 1.4; }
-/* The actions are plain words with a line below. */
-.smap-card__more { display: flex; flex-wrap: wrap; align-items: center; gap: 0 18px; margin-top: 8px; font-size: 15px; }
-.smap-card__more button, .smap-stop button, .smap-link, .smap-pair button { min-height: 32px; padding: 0; border: 0; background: none; font-size: inherit; font-weight: 600; text-decoration: underline; text-decoration-color: var(--sim-rule-strong); text-underline-offset: 4px; }
-.smap-card__more button:hover, .smap-stop button:hover, .smap-link:hover, .smap-pair button:hover { text-decoration-color: currentColor; }
-.smap-stop { margin-bottom: 12px; padding-bottom: 10px; border-bottom: 1px solid var(--atlas-rule); font-size: 15px; }
-.smap-stop > div { display: flex; align-items: center; gap: 16px; }
-.smap-stop span { margin-right: auto; color: var(--atlas-soft); }
-.smap-stop button:disabled { color: #a3b1ad; text-decoration: none; cursor: default; }
-.smap-card .smap-stop p { margin: 0; font-size: 17px; font-weight: 600; line-height: 1.3; }
-.smap-pair { width: 100%; margin: 0 0 10px; border-collapse: collapse; font-size: 14px; line-height: 1.35; table-layout: fixed; }
-.smap-pair th, .smap-pair td { padding: 5px 8px 5px 0; text-align: left; vertical-align: top; font-weight: 400; }
-.smap-pair thead td { width: 70px; }
-.smap-pair tbody th { color: var(--atlas-soft); }
-.smap-pair i { display: block; color: var(--atlas-soft); font: 600 13px var(--atlas-font); }
-.smap-pair button { min-height: 0; font-size: 17px; font-stretch: 84%; line-height: 1.15; text-align: left; overflow-wrap: anywhere; }
-.smap a { color: inherit; text-decoration: underline; text-decoration-color: var(--sim-rule-strong); text-underline-offset: 3px; }
-.smap a:hover { text-decoration-color: currentColor; }
-
-.smap-notes { padding: 40px 32px 56px; border-top: 1px solid var(--atlas-rule); }
-.smap-notes > p { max-width: 74ch; margin: 0 0 16px; font-size: 16px; line-height: 1.6; }
-.smap-notes > p + .smap-list { margin-top: 24px; }
-.smap-credits { columns: 2 360px; column-gap: 48px; max-width: 1100px; margin: 4px 0 16px; padding: 0; list-style: none; font-size: 15px; line-height: 1.5; }
-.smap-credits li { margin: 0 0 8px; break-inside: avoid; }
-.smap-notes > .smap-file { margin: 18px 0 0; }
-.smap-list summary { padding: 10px 0; font: 600 18px var(--atlas-font); cursor: pointer; }
-.smap-list__scroll { position: relative; max-height: 70vh; overflow: auto; }
-.smap-list table { width: 100%; border-collapse: collapse; font-size: 15px; }
+/* ---- the text and the lists below the map */
+.smap-notes { padding: 44px var(--space) 56px; border-top: 1px solid var(--atlas-rule); scroll-margin-top: var(--site-header-h); }
+.smap-notes h2 { margin-bottom: 16px; font-size: 32px; }
+.smap-notes__text { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 14px 52px; margin-bottom: 30px; }
+.smap .smap-notes__text p { max-width: 62ch; font-size: 15.5px; line-height: 1.6; }
+.smap-notes a { font-weight: 500; }
+.smap button.smap-link { min-height: 0; color: var(--atlas-accent); font-size: inherit; text-decoration: underline; text-underline-offset: 3px; }
+.smap-list { border-top: 1px solid var(--atlas-rule); }
+.smap-list summary { padding: 13px 0; font: 600 17px var(--atlas-type); cursor: pointer; }
+.smap-list__scroll { position: relative; max-height: 70vh; margin-bottom: 18px; overflow: auto; }
+.smap-list table { width: 100%; border-collapse: collapse; font-size: 14.5px; }
 .smap-list th, .smap-list td { padding: 8px 18px 8px 0; border-bottom: 1px solid var(--atlas-rule); text-align: left; vertical-align: top; font-weight: 400; }
-.smap-list thead th { position: sticky; top: 0; background: var(--atlas-sea); color: var(--atlas-soft); }
-.smap-list tbody button { padding: 0; border: 0; background: none; font-size: 15px; font-weight: 600; text-align: left; text-decoration: underline; text-decoration-color: var(--sim-rule-strong); text-underline-offset: 3px; }
+.smap-list td:nth-child(4), .smap-list td:nth-child(5) { white-space: nowrap; }
+.smap-list thead th { position: sticky; top: 0; background: var(--atlas-paper); color: var(--atlas-soft); }
+.smap-list tbody button { min-height: 0; justify-content: flex-start; font-size: 14.5px; text-align: left; text-decoration: underline; text-decoration-color: var(--atlas-edge); text-underline-offset: 3px; }
+.smap-credits { columns: 2 360px; column-gap: 48px; max-width: 1100px; margin: 4px 0 16px; padding: 0; font-size: 14.5px; line-height: 1.5; list-style: none; }
+.smap-credits li { margin: 0 0 8px; break-inside: avoid; }
+.smap .smap-file { margin: 0; padding-top: 16px; border-top: 1px solid var(--atlas-rule); }
 
-@media (max-width: 1100px) {
-  .smap-head { flex-direction: column; align-items: flex-start; gap: 8px; }
-  .smap-key { justify-items: start; }
-  .smap-key > div { justify-content: flex-start; }
-  .smap-key button { padding: 0 14px 0 0; }
+/* ---- the dialogs */
+html:has(.smap-dialog[open]) { overflow: hidden; }
+.smap-dialog { width: min(540px, 94vw); max-width: none; max-height: 88vh; margin: auto; padding: 0; border: 0; border-radius: 14px; background: var(--atlas-paper); box-shadow: 0 24px 80px rgba(4, 30, 54, .35); color: var(--atlas-ink); }
+.smap-dialog::backdrop { background: rgba(8, 34, 56, .6); }
+.smap-dialog__inner { display: flex; flex-direction: column; gap: 12px; max-height: 88vh; padding: 20px 26px 24px; }
+.smap-dialog__inner > .smap-row { align-items: flex-start; }
+.smap-dialog__inner > .smap-row button { width: 40px; margin: -2px -8px 0 0; }
+.smap-dialog h2 { font-size: 28px; }
+.smap-dialog .smap-search { flex: none; }
+.smap-pick { flex: 1; min-height: 0; margin: 0; padding: 0; overflow: auto; overscroll-behavior: contain; list-style: none; }
+.smap-pick button { width: 100%; justify-content: flex-start; align-items: flex-start; gap: 11px; padding: 10px 4px; border-top: 1px solid var(--atlas-rule); border-radius: 0; text-align: left; }
+.smap-pick small { display: block; margin-top: 2px; color: var(--atlas-soft); font-size: 13px; font-weight: 400; }
+.smap .smap-pick button:focus-visible { outline-offset: -3px !important; box-shadow: none; }
+.smap-sources dl { display: grid; gap: 9px; margin-top: 8px; }
+.smap-sources dl > div { display: grid; grid-template-columns: 118px 1fr; gap: 12px; }
+.smap-sources dt, .smap .smap-sources p { color: var(--atlas-soft); }
+.smap .smap-sources p { margin-top: 12px; font-size: 14px; }
+.smap-sources + .smap-sources { margin-top: 6px; padding-top: 14px; border-top: 1px solid var(--atlas-rule); }
+
+@media (hover: hover) {
+  .smap-tools > .smap-filter:hover, .smap-arrows button:hover, .smap-actions button:hover, .smap-section > .smap-row button:hover, .smap-pick button:hover, .smap-regions button:not([aria-pressed="true"]):hover, .smap-zoom button:not(:disabled):hover, .smap-filters > .smap-row button:hover, .smap-dialog__inner > .smap-row button:hover { background: #e0ebe8; }
+  .smap-tools > .smap-tour:hover { background: #0a7c74; }
+  .smap-key button:hover span, .smap-key a:hover, .smap button.smap-country:hover span, .smap-pair button:hover { text-decoration: underline; text-underline-offset: 4px; }
 }
-@media (max-width: 899px) {
-  .smap-plate { height: auto; min-height: 0; }
-  .smap-head { padding: 8px 16px 10px; }
-  .smap-head h1 { font-size: 34px; }
-  .smap-key button { min-height: 32px; padding-right: 11px; gap: 5px; font-size: 13.5px; }
-  .smap-regions { position: static; padding: 0 10px; box-shadow: none; }
-  .smap-regions button { padding: 0 3px; font-size: 13px; }
-  .smap-search { flex: 1; min-width: 200px; margin: 4px 0 8px 6px; }
-  .smap .smap-tour { min-height: 42px; margin: 4px 6px 8px 8px; }
-  .smap-regions button:first-child { margin-left: 3px; }
-  .smap-search input { width: 100%; height: 42px; font-size: 16px; }
-  .smap-search ul { top: 48px; width: 100%; }
+
+/* ---- smaller windows */
+@media (min-width: 961px) and (max-height: 800px) {
+  .smap { --tools-h: 78px; --least: 500px; }
+  .smap-tools { padding-block: 8px 9px; }
+  .smap h1 { font-size: 30px; }
+  .smap .smap-heading p { margin-top: 3px; font-size: 13.5px; }
+  .smap-tools > button { min-height: 40px; }
+  .smap-tools .smap-search { height: 40px; }
+  .smap-summary { padding-block: 9px 4px; }
+  .smap-summary h2 { margin: 0 0 5px; font-size: clamp(28px, 2.4vw, 38px); }
+  .smap-summary h2.is-middle { font-size: clamp(25px, 2.1vw, 34px); }
+  .smap-summary .smap-state + p { margin: 6px 0; font-size: 14.5px; line-height: 1.45; }
+  .smap-summary dl { gap: 1px; }
+  .smap-actions { margin-top: 1px; }
+  .smap-section { min-height: 210px; padding-block: 5px 8px; }
+  .smap .smap-section__note { margin-top: 3px; }
+}
+@media (max-width: 1240px) {
+  .smap-key { gap: 0 14px; padding-inline: 16px; }
+  .smap-key a { display: none; }
+}
+@media (max-width: 960px) {
+  html.site-atlas { --site-header-h: 50px; }
+  .site-atlas .app-header__menu { width: 38px; height: 38px; }
+  .smap { --space: 18px; }
+  .smap-tools { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; min-height: 0; padding: 12px var(--space); }
+  .smap h1 { font-size: clamp(24px, 7.3vw, 34px); }
+  .smap .smap-heading p { margin-top: 3px; font-size: 12.5px; }
+  .smap-tools > button { min-height: 42px; padding: 0 11px; gap: 6px; font-size: 13px; }
+  .smap-tools > .smap-tour { grid-area: 1 / 2; }
+  .smap-tools .smap-search { width: auto; height: 42px; padding-left: 11px; }
+  .smap-search input { font-size: 16px; }
+  .smap-search kbd { display: none; }
   .smap-search li { min-height: 44px; }
-  .smap-stage { scroll-margin-top: var(--site-header-h, 64px); }
-  .smap-canvas { position: relative; height: 420px; }
-  .smap-zoom { left: 16px; bottom: auto; margin-top: -104px; }
-  .smap-card { position: static; width: auto; max-height: none; padding: 18px 16px 28px; box-shadow: none; }
-  .smap-card__more, .smap-stop { font-size: 16px; }
-  .smap-card__more button, .smap-stop button { min-height: 44px; }
-  .smap-notes { padding: 28px 16px 40px; }
+  .smap-filters { right: 12px; left: 12px; width: auto; gap: 12px 18px; padding: 14px; }
+  .smap-filters label { min-height: 38px; font-size: 13.5px; }
+  .smap-stage { display: block; height: auto; }
+  .smap-map { height: clamp(270px, 74vw, 460px); }
+  .smap-regions { top: 10px; left: 10px; }
+  .smap-zoom { top: 10px; right: 10px; }
+  .smap-key { gap: 0 9px; padding: 5px var(--space); }
+  .smap-key button { gap: 4px; min-height: 40px; font-size: 13px; }
+  .smap-detail { border: 0; border-top: 1px solid var(--atlas-rule); }
+  .smap-summary { overflow: visible; padding-block: 12px 6px; }
+  .smap-summary h2, .smap-summary h2.is-middle { font-size: 32px; }
+  .smap-summary h2.is-long { font-size: 25px; }
+  .smap-actions { justify-content: flex-start; gap: 0 22px; }
+  .smap-actions button { min-height: 44px; font-size: 14px; }
+  .smap-section { height: 400px; }
+  .smap-notes { padding: 32px var(--space) 40px; }
+  .smap-dialog__inner { padding: 15px 16px; }
   .smap-list th:nth-child(4), .smap-list td:nth-child(4), .smap-list th:nth-child(5), .smap-list td:nth-child(5) { display: none; }
+}
+/* The list of regions has the world too, so a phone needs only two buttons for the zoom. */
+@media (max-width: 639px) {
+  .smap-zoom button:nth-child(2) { border-radius: 0 8px 8px 0; }
+  .smap-zoom button:nth-child(3) { display: none; }
+}
+@media (min-width: 640px) and (max-width: 960px) {
+  .smap-detail { display: grid; grid-template-columns: 1fr 1fr; }
+  .smap-section { border-top: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .smap *, .smap *::before, .smap *::after { animation: none; transition: none; }
 }

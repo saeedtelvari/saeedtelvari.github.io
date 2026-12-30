@@ -104,9 +104,9 @@ The spec is `docs/superpowers/specs/2026-10-25-homepage-story-design.md`.
 - `colors_and_type.css` is the dark look. The homepage, the CV, the simulator and the shared header and footer use it.
 - `story.css` is style C. Only `ve-story.html` loads it, after `colors_and_type.css`, and only that page has the class `site-c` on `<html>`. Rules that change a shared part (body, buttons, skip link, header, footer) start with `.site-c`, so they override the dark rules on that page only. The story rules have names that no other page uses.
 - `hackathon.css` is the GeoHackathon page only. It loads after `colors_and_type.css`, uses the dark tokens and has only `hk-` classes.
-- `storage-map.css` is the storage map page only. That page is light, with the class `site-atlas` on `<html>`. The file loads after `colors_and_type.css` and has only `smap-` classes and `.site-atlas` rules.
+- `storage-map.css` is the storage map page only. That page is light with a dark map, and it has the class `site-atlas` on `<html>`. The file loads after `colors_and_type.css` and has only `smap-` classes and `.site-atlas` rules.
 - `assets/land-<part>.json` are seven parts of a finer coast for that map. A part loads when the user zooms in there. `tools/land-parts.js` makes them from the `SMAP_PARTS` list in `StorageMapPage.jsx`.
-- `assets/storage-relief.webp` is the soft shading of the mountains on that map. It is the public domain picture "Gray Earth with shaded relief" of Natural Earth, in the projection of the map, as a grey picture of the land only. Grey of 50% changes nothing, a lighter grey makes the land lighter, and a darker grey makes it darker (`mix-blend-mode: soft-light`).
+- `assets/storage-relief.webp` is the picture of the mountains and the sea bottom on that map. Phones load `assets/storage-relief-small.webp`. Both come from the public domain picture "Gray Earth with shaded relief and ocean bottom" of Natural Earth. `tools/storage-relief.js` gives that picture the colours and the projection of the map. An update of the sites does not need this tool.
 - `assets/storage-map/` holds the React files of that page, so the page loads no code from other servers.
 - `tests/site-style.test.js` pins the border between the two files and keeps the shared rules unchanged.
 

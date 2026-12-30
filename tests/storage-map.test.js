@@ -11,11 +11,14 @@ const data = JSON.parse(read('assets/co2-storage-sites.json'));
 const page = read('StorageMapPage.jsx');
 const block = page.slice(page.indexOf('// The finer coast comes in parts'), page.indexOf('// ---- end pure helpers'));
 const names = ['smapY', 'smapLimit', 'smapViewFor', 'smapZoomAt', 'smapProject', 'smapNearest', 'smapLabels', 'smapLandPath',
-  'smapAmount', 'smapDate', 'smapDepth', 'smapYears', 'smapBaseScale',
-  'smapWells', 'smapWellPath', 'smapDetail',
+  'smapAmount', 'smapDate', 'smapDepth', 'smapYears', 'smapBaseScale', 'smapRadius', 'smapPlates', 'smapGrid',
+  'smapDots', 'smapDepthY', 'smapDetail', 'smapShown', 'smapMix', 'smapSources',
   'smapGroups', 'smapGroupView', 'smapFind', 'smapPartsIn', 'smapRate', 'smapState', 'SMAP_PARTS', 'SMAP_STATUS', 'SMAP_TYPES', 'SMAP_STAGES',
   'smapPlain', 'smapPairView', 'smapCount', 'smapFacts', 'SMAP_HIDDEN', 'SMAP_FIRST'];
 const lib = new Function(`${block}\nreturn { ${names.join(', ')} };`)();
+const pick = id => data.sites.find(site => site.id === id);
+// The size of the map on a small laptop, on a large screen and on a phone.
+const SIZES = [[987, 516], [1040, 690], [1446, 868], [390, 289]];
 const near = (a, b, tolerance = 1e-6) => assert.ok(Math.abs(a - b) <= tolerance, `${a} is not near ${b}`);
 
 test('each site is complete and has a source', () => {
@@ -82,78 +85,87 @@ test('a zoom keeps the point below the pointer, and the view stays in the world'
   assert.ok(Math.abs(far.x) < 20, 'a small world stays in the middle');
 });
 
-test('the world view on a laptop shows all sites beside the text panel', () => {
-  const view = lib.smapViewFor(null, 1180, 620, 290);
-  data.sites.forEach(site => {
-    const [px, py] = lib.smapProject(site, view, 1180, 620);
-    assert.ok(px > 300 && px < 1168 && py > 6 && py < 614, `${site.name} is outside at ${px}, ${py}`);
+test('the world view shows all sites', () => {
+  SIZES.forEach(([w, h]) => {
+    const view = lib.smapViewFor(null, w, h);
+    data.sites.forEach(site => {
+      const [px, py] = lib.smapProject(site, view, w, h);
+      assert.ok(px > 5 && px < w - 5 && py > 40 && py < h - 5, `${site.name} is outside at ${px}, ${py} of ${w} x ${h}`);
+    });
   });
 });
 
-test('on a phone the user can move the map to each site', () => {
-  const [w, h] = [306, 420];
-  const world = lib.smapViewFor(null, w, h);
-  data.sites.forEach(site => {
-    const [px, py] = lib.smapProject(site, lib.smapLimit({ s: world.s, x: site.lon, y: lib.smapY(site.lat) }, w, h), w, h);
-    assert.ok(px > 0 && px < w && py > 0 && py < h, `${site.name} is outside at ${px}, ${py}`);
+test('the user can move the map to each site', () => {
+  SIZES.forEach(([w, h]) => {
+    data.sites.forEach(site => {
+      const [px, py] = lib.smapProject(site, lib.smapLimit({ s: 18, x: site.lon, y: lib.smapY(site.lat) }, w, h), w, h);
+      assert.ok(px > 0 && px < w && py > 0 && py < h, `${site.name} is outside at ${px}, ${py}`);
+    });
   });
 });
 
-test('a comparison shows both sites, and each line has its own place', () => {
-  const pick = id => data.sites.find(site => site.id === id);
+test('a comparison shows both sites', () => {
   [['sleipner', 'weyburn'], ['gorgon', 'quest'], ['hellisheidi', 'wallula'], ['snohvit', 'ngawha']].forEach(ids => {
     const pair = ids.map(pick).filter(Boolean);
     assert.equal(pair.length, 2, ids.join(' and '));
-    [[1160, 700, 290], [306, 420, 0]].forEach(([w, h, pad]) => {
-      const view = lib.smapPairView(pair, w, h, pad);
+    SIZES.forEach(([w, h]) => {
+      const view = lib.smapPairView(pair, w, h);
       pair.forEach(site => {
         const [px, py] = lib.smapProject(site, view, w, h);
-        // A phone cannot show the full width of the world, so only the larger picture must have both sites.
-        if (pad) assert.ok(px > pad && px < w && py > 0 && py < h, `${site.name} is outside at ${px}, ${py}`);
-        else assert.ok(Number.isFinite(px) && Number.isFinite(py));
+        assert.ok(px > 0 && px < w && py > 0 && py < h, `${site.name} is outside at ${px}, ${py} of ${w} x ${h}`);
       });
     });
   });
-  const [one, two] = [0, 1].map(lane => lib.smapWellPath({ px: 100, py: 300 }, { wx: 900 + lane * 50, y0: 200 }, 800, lane));
-  assert.notEqual(one, two);
-  [one, two].forEach(path => assert.doesNotMatch(path, /NaN/));
 });
 
-test('a chosen site keeps its name when the place above its line is not free', () => {
-  const points = [{ site: { id: 'a', name: 'Sleipner' }, px: 200, py: 100 }];
-  const group = { site: { id: 'x' }, members: [{ id: 'x' }, { id: 'y' }], px: 201, py: 74 };
-  const [free] = lib.smapLabels(points, 'a', 400, 300, ['a']);
-  assert.equal(free.anchor, 'start');
-  const [moved] = lib.smapLabels(points, 'a', 400, 300, ['b', 'a'], [...points, group]);
-  assert.ok(moved, 'the name is not on the map');
-  assert.equal(moved.anchor, 'end');
-  // The text panel at the left covers the names there, so a name goes to the other side.
-  const beside = lib.smapLabels([{ site: { id: 'c', name: 'Site' }, px: 310, py: 100 }], 'a', 345, 300, [], undefined, [0, 44, 290, 300]);
-  assert.deepEqual(beside, [], 'the name is below the text panel');
+test('the plate with the name of a chosen site does not hide the number of a group', () => {
+  const group = (id, px, py) => ({ site: { id, name: '' }, members: Array.from({ length: 60 }, () => ({ id })), px, py });
+  const item = { site: { id: 'a', name: 'Sleipner' }, px: 200, py: 150 };
+  const inside = (box, { px, py }) => px > box[0] && px < box[2] && py > box[1] && py < box[3];
+  const [free] = lib.smapPlates([item], ['a'], 400, 300);
+  assert.ok(free.x > 200 && free.y === 150, 'the first place is at the right');
+  const groups = [group('b', 262, 150), group('c', 138, 150), group('d', 250, 112)];
+  const [moved] = lib.smapPlates([item, ...groups], ['a'], 400, 300);
+  groups.forEach(other => assert.ok(!inside(moved.box, other), 'the plate covers ' + other.site.id));
+  // The line from the plate to its mark must not go through another mark.
+  const between = { site: { id: 'e', name: 'Other' }, px: 232, py: 150 };
+  const [beside] = lib.smapPlates([item, between], ['a'], 400, 300);
+  assert.ok(beside.x < 200 || Math.abs(beside.y - 150) > 20);
+  // A plate stays out of the buttons, and two plates have different places.
+  const two = lib.smapPlates([item, { site: { id: 'f', name: 'Quest' }, px: 206, py: 152 }], ['a', 'f'], 400, 300, [[0, 0, 400, 60]]);
+  assert.equal(two.length, 2);
+  two.forEach(plate => assert.ok(plate.box[1] >= 60, plate.name));
+  const [one, other] = two.map(plate => plate.box);
+  assert.ok(one[2] <= other[0] || other[2] <= one[0] || one[3] <= other[1] || other[3] <= one[1], 'the two plates touch');
+  assert.deepEqual(lib.smapPlates([{ ...item, px: -10 }], ['a'], 400, 300), [], 'a site outside of the picture has no plate');
 });
 
 test('names do not cover other names', () => {
   const points = [0, 4, 60].map((dy, index) => ({ site: { id: 's' + index, name: 'Site' }, px: 200, py: 100 + dy }));
   const far = lib.smapLabels(points.map((point, index) => ({ ...point, px: 200 + index * 3 })), 's2', 400, 300);
-  assert.equal(far[0].id, 's2', 'the selected site comes first');
+  assert.equal(far[0].id, 's2', 'the first site comes first');
   assert.equal(lib.smapNearest(points, 200, 103, 10).site.id, 's1');
   assert.equal(lib.smapNearest(points, 300, 103, 10), null);
+  const alone = [{ site: { id: 'c', name: 'Site' }, px: 200, py: 100 }];
+  assert.equal(lib.smapLabels(alone, null, 400, 300)[0].anchor, 'start');
+  assert.equal(lib.smapLabels(alone, null, 400, 300, alone, [[205, 60, 300, 140]])[0].anchor, 'end', 'a name is not below a button');
 });
 
-test('the depth column shows one dot for each site with a depth, and no dot covers another dot', () => {
+test('the rock section shows one dot for each site with a depth, and no dot covers another dot', () => {
   const deep = data.sites.filter(site => site.depth);
-  [[62, 100, 600], [30, 44, 420]].forEach(([x, room, h]) => {
-    const wells = lib.smapWells(data.sites, x, room, h);
-    assert.equal(wells.length, deep.length);
-    const places = new Set(wells.map(well => `${well.wx.toFixed(2)} ${well.y.toFixed(2)}`));
-    assert.equal(places.size, wells.length);
-    wells.forEach(well => {
-      assert.ok(well.wx >= x && well.wx <= x + room + 0.01, `${well.site.name} is outside of the column`);
-      assert.ok(well.y > 50 && well.y < h && well.y1 <= h && well.y0 < well.y1, `${well.site.name} is too deep for the column`);
-      assert.ok(well.y > well.y0 - 4 && well.y < well.y1 + 4, `the dot of ${well.site.name} is not at its depth`);
+  const start = lib.smapShown(data.sites, new Set(lib.SMAP_HIDDEN));
+  [[data.sites, 56, 260, 420], [start, 56, 137, 244], [start, 56, 128, 160]].forEach(([sites, x, room, h]) => {
+    const dots = lib.smapDots(sites, x, room, h);
+    assert.equal(dots.length, sites.filter(site => site.depth).length);
+    assert.equal(new Set(dots.map(dot => `${dot.px.toFixed(2)} ${dot.py.toFixed(2)}`)).size, dots.length);
+    dots.forEach(dot => {
+      assert.ok(dot.px >= x && dot.px <= x + room + 0.01 && dot.py < h, `${dot.site.name} is outside of the drawing`);
+      const [y0, y1] = dot.site.depth.map(depth => lib.smapDepthY(depth, h));
+      assert.ok(dot.py > y0 - 7.1 && dot.py < y1 + 7.1, `the dot of ${dot.site.name} is not at its depth`);
     });
   });
-  assert.doesNotMatch(lib.smapWellPath({ px: 100, py: 16 }, { wx: 900, y0: 200 }, 800), /NaN/);
+  assert.ok(deep.length > 200);
+  near(lib.smapDepthY(3000, 236), 136);
 });
 
 test('the finer coast has land and sea at the correct places, and each part is small', () => {
@@ -186,19 +198,41 @@ test('a view loads only the parts of the finer coast that it shows', () => {
 });
 
 test('marks that touch become a group, and a click on the group separates it', () => {
-  const [w, h] = [1180, 620];
-  const at = view => data.sites.map(site => { const [px, py] = lib.smapProject(site, view, w, h); return { site, px, py }; });
-  const world = lib.smapViewFor(null, w, h, 290);
-  const groups = lib.smapGroups(at(world), 'sleipner');
-  const count = groups.reduce((sum, item) => sum + (item.members ? item.members.length : 1), 0);
-  assert.equal(count, data.sites.length, 'no site is lost');
-  assert.ok(groups.some(item => item.site.id === 'sleipner' && !item.members), 'the selected site stays alone');
-  groups.filter(item => item.members).forEach(({ members }) => {
-    const next = lib.smapGroupView(members, world, w, h, 290);
-    if (next) assert.ok(next.s > world.s * 1.5);
-    // These sites are too near to each other for the largest zoom, so each click selects the next one.
-    else members.forEach(site => assert.ok(Math.hypot(site.lon - members[0].lon, site.lat - members[0].lat) < 0.1, site.name));
+  SIZES.forEach(([w, h]) => {
+    const world = lib.smapViewFor(null, w, h);
+    const groups = lib.smapGroups(data.sites.map(site => { const [px, py] = lib.smapProject(site, world, w, h); return { site, px, py }; }), ['sleipner', 'quest']);
+    const size = item => (item.members ? item.members.length : 1);
+    assert.equal(groups.reduce((sum, item) => sum + size(item), 0), data.sites.length, 'no site is lost');
+    ['sleipner', 'quest'].forEach(id => assert.ok(groups.some(item => item.site.id === id && !item.members), 'the chosen site stays alone'));
+    // The numbers of two groups never cover each other.
+    const circles = groups.filter(item => item.members);
+    circles.forEach((one, k) => circles.slice(k + 1).forEach(two => {
+      const distance = Math.hypot(one.px - two.px, one.py - two.py);
+      assert.ok(distance > lib.smapRadius(size(one)) + lib.smapRadius(size(two)) - 4, `${size(one)} and ${size(two)} at ${distance.toFixed(1)}`);
+    }));
+    circles.forEach(({ members }) => {
+      const next = lib.smapGroupView(members, world, w, h);
+      if (next) assert.ok(next.s > world.s * 1.5);
+      // These sites are too near to each other for the largest zoom, so a list opens.
+      else members.forEach(site => assert.ok(Math.hypot(site.lon - members[0].lon, site.lat - members[0].lat) < 0.15, site.name));
+    });
   });
+  assert.equal(lib.smapMix([{ status: 'planned' }, { status: 'operating' }, { status: 'planned' }]), '1 in operation, 2 planned');
+});
+
+test('the filters show the correct sites', () => {
+  const off = new Set(lib.SMAP_HIDDEN);
+  const count = only => lib.smapShown(data.sites, off, only).length;
+  assert.equal(count(), lib.SMAP_STATUS.reduce((sum, [id]) => sum + (off.has(id) ? 0 : lib.smapCount(data.sites, off, 'status', id)), 0));
+  assert.ok(lib.smapShown(data.sites, off, { depth: true }).every(site => site.depth));
+  assert.ok(lib.smapShown(data.sites, off, { pilot: true }).every(site => site.pilot));
+  assert.ok(count({ depth: true }) > 100 && count({ pilot: true }) > 20 && count({ depth: true, pilot: true }) < count({ pilot: true }));
+});
+
+test('a source that gives two facts comes one time', () => {
+  const list = lib.smapSources({ source: { name: 'A', url: 'https://a' }, statusSource: { name: 'B', url: 'https://b' }, depthSource: { name: 'A', url: 'https://a' } });
+  assert.deepEqual(list.map(({ labels, source }) => [labels.join(', '), source.name]), [['Project, Depth', 'A'], ['Status', 'B']]);
+  data.sites.forEach(site => assert.ok(lib.smapSources(site).length >= 1, site.id));
 });
 
 test('the search finds names without accents, and countries', () => {
@@ -241,6 +275,33 @@ test('the page and the checker know the same status, rock types and stages', () 
   const checker = read('tools/check-storage-sites.js');
   [['STATUS', lib.SMAP_STATUS], ['TYPES', lib.SMAP_TYPES], ['STAGES', lib.SMAP_STAGES]].forEach(([name, list]) => {
     assert.deepEqual(new Function(`return ${checker.match(new RegExp(`const ${name} = (\\[.*?\\]);`))[1]};`)(), list.map(([id]) => id), name);
+  });
+});
+
+test('no text of the map shows a date as a number with a line', () => {
+  data.sites.forEach(site => {
+    const text = [lib.smapState(site), ...lib.smapFacts(site).flat()].join(' ');
+    assert.doesNotMatch(text, /\d{4}-\d{2}|NaN|undefined|null/, site.id);
+  });
+});
+
+test('the styles of the map change only the map page', () => {
+  const sheet = read('storage-map.css').replace(/\/\*[\s\S]*?\*\//g, '');
+  const rules = [...sheet.matchAll(/([^{}]+)\{/g)].map(match => match[1].trim()).filter(rule => !/^@|^(from|to)$/.test(rule));
+  assert.ok(rules.length > 150);
+  rules.flatMap(rule => rule.split(/,(?![^(]*\))/)).forEach(rule => assert.match(rule.trim(), /site-atlas|\.smap(?![a-z])/, rule));
+  // Each class in the styles is in the page, so no old rule stays.
+  const used = page + read('App.jsx') + read('Header.jsx') + read('Footer.jsx') + read('Primitives.jsx');
+  new Set([...sheet.matchAll(/\.(smap[\w-]*)/g)].map(match => match[1])).forEach(name => assert.ok(used.includes(name), name + ' is not in the page'));
+});
+
+test('the page asks for the pictures of the mountains one time, and they are small', () => {
+  const html = read('storage-map.html');
+  const early = [...html.matchAll(/<link rel="preload" as="image"[^>]* href="([^"]+)"/g)].map(match => match[1]);
+  assert.equal(early.length, 2);
+  early.forEach(url => {
+    assert.ok(page.includes(`'${url}'`), `${url} is not the address in the page`);
+    assert.ok(fs.statSync(path.join(root, url.split('?')[0])).size < 100000, url);
   });
 });
 
