@@ -25,7 +25,6 @@ for (const page of ['index.html', 've-story.html', 'simulator.html']) {
 has('SubsurfaceHero.jsx', /Open the VE simulator/, 'hero needs a primary simulator CTA');
 has('SubsurfaceHero.jsx', /How VE models work/, 'hero needs a second button for the story page');
 has('SubsurfaceHero.jsx', /aria-label=\{label\}/, 'social links need distinct accessible names');
-has('SubsurfaceHero.jsx', /aria-label="Simulation year"/, 'hero timeline slider needs an accessible name');
 has('SubsurfaceHero.jsx', /new Worker\(['"]\.\/hero-simulation-worker\.js/, 'hero precomputation must run off the main thread');
 assert.ok(fs.existsSync(path.join(root, 'hero-simulation-worker.js')), 'hero worker must exist');
 

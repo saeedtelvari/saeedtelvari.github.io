@@ -87,13 +87,14 @@ The spec is `docs/superpowers/specs/2026-10-25-homepage-story-design.md`.
 
 ## Bundles and page load
 
-`node build.js` makes four bundles. A page loads only the bundles that it needs.
+`node build.js` makes five bundles. A page loads only the bundles that it needs.
 
 | Bundle | Source files | Loaded by |
 | --- | --- | --- |
 | `bundle.js` | `Primitives.jsx`, `site-content.js`, `Header.jsx`, `Footer.jsx`, `hero-geology.js`, `HeroTransfer.js`, `HeroLight.js`, `HeroWeather.js`, `HeroPace.js`, `HeroWaves.js`, `HeroSea.jsx`, `SubsurfaceHero.jsx`, `GeologicalBones.js`, `GeologicalDescent.jsx`, `HomeSections.jsx`, `CVPage.jsx`, `App.jsx` | All four pages. It is last on each page. |
 | `story-bundle.js` | `story-content.js`, `ve2d-model.js`, `story-geometry.js`, `StoryStage.jsx`, `StoryChapters.jsx`, `StoryEarth.jsx`, `StoryFields.jsx`, `StoryRock.jsx`, `StoryBlock.jsx`, `StoryPage.jsx` | `ve-story.html` only, before `bundle.js`. |
 | `hackathon-bundle.js` | `hackathon-data.js`, `HackathonPage.jsx`, `HackathonAgent.jsx`, `HackathonBuilder.jsx` | `geohackathon.html` only, before `bundle.js`. |
+| `storage-map-bundle.js` | `StorageMapPage.jsx` | `storage-map.html` only, before `bundle.js`. |
 | `simulator-bundle.js` | `ve2d-model.js`, `sim-block3d.js`, `GuidePage.jsx`, `SimCharts.jsx`, `SimViews.jsx`, `SimFirstRun.jsx`, `SimReport.jsx`, `SimulatorPage.jsx` | `simulator.html` only, before `bundle.js`. |
 
 `bundle.js` and `story-bundle.js` have no comments and no extra white space. `index.html` does not load `story-bundle.js`, `story.css`, the story JSON files or `land-110m.json`. `App.jsx` works on a page where `story-bundle.js` is absent.
@@ -103,6 +104,10 @@ The spec is `docs/superpowers/specs/2026-10-25-homepage-story-design.md`.
 - `colors_and_type.css` is the dark look. The homepage, the CV, the simulator and the shared header and footer use it.
 - `story.css` is style C. Only `ve-story.html` loads it, after `colors_and_type.css`, and only that page has the class `site-c` on `<html>`. Rules that change a shared part (body, buttons, skip link, header, footer) start with `.site-c`, so they override the dark rules on that page only. The story rules have names that no other page uses.
 - `hackathon.css` is the GeoHackathon page only. It loads after `colors_and_type.css`, uses the dark tokens and has only `hk-` classes.
+- `storage-map.css` is the storage map page only. That page is light with a dark map, and it has the class `site-atlas` on `<html>`. The file loads after `colors_and_type.css` and has only `smap-` classes and `.site-atlas` rules.
+- `assets/land-<part>.json` are seven parts of a finer coast for that map. A part loads when the user zooms in there. `tools/land-parts.js` makes them from the `SMAP_PARTS` list in `StorageMapPage.jsx`.
+- `assets/storage-relief.webp` is the picture of the mountains and the sea bottom on that map. Phones load `assets/storage-relief-small.webp`. Both come from the public domain picture "Gray Earth with shaded relief and ocean bottom" of Natural Earth. `tools/storage-relief.js` gives that picture the colours and the projection of the map. An update of the sites does not need this tool.
+- `assets/storage-map/` holds the React files of that page, so the page loads no code from other servers.
 - `tests/site-style.test.js` pins the border between the two files and keeps the shared rules unchanged.
 
 ## Repository structure
@@ -194,6 +199,26 @@ To make a CV PDF for a check of the print layout (it needs a fresh `bundle.js`; 
 ```bash
 node tools/cv-pdf.js
 ```
+
+## Update the storage map
+
+Do this every 6 to 12 months. `storage-map.html` reads `assets/co2-storage-sites.json` directly, so an update needs no build.
+
+The file has the sites, the stops of the guided tour (`tour`) and the credit lines (`credits`). The type `oil` is for oil fields that use CO₂ to produce more oil. The map hides this group at the start (`SMAP_HIDDEN` in `StorageMapPage.jsx`), and the page gives it a separate list. A link such as `storage-map.html?site=sleipner&compare=weyburn` opens a site or a comparison, so do not change an `id` that is in use.
+
+1. Run `node tools/check-storage-sites.js --registers`. It lists the entries that are older than 6 months, and the public registers.
+2. Open each register from that list. Compare its rows with the map, and write down each site that the map does not have.
+3. Open the source of each old entry. Change `status`, `stage`, `since`, `note` and `storedTonnes` where the source has new data. Write the new source and its date.
+4. Set `checked` of each entry that you compared to the date of today.
+5. Add the new sites. Copy an entry and change each field. A site needs its own public source, and a position from a source.
+   - Write only what the source says. Write "Our sources show no ...", not that something does not exist.
+   - Set `cancelled` only when a source shows that the plan stopped. A missing row is enough only in a register that lists all valid licences.
+   - Do not use a source that forbids automatic access or needs a sign-in. The checker has the list of these hosts. A person can open the live permit table of Louisiana, but a program must not read it.
+   - Add a line to `credits` when a new source asks for a credit.
+6. Set `updated` at the top of the file to the date of today. Set the new counts and `checked` in `tools/storage-registers.json`.
+7. Run the checker again, and `node --test tests/storage-map.test.js`.
+
+`tools/storage-registers.json` has each public list that we compared: permits, licences, project databases and reports. It also says how many rows each list had and why some rows are not on the map. The `readme` lines in the data file explain the fields. For a North Sea project that is also in `tools/north-sea-projects.json`, change both files. Use project names, not company names.
 
 ## Update the ppm value
 

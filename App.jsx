@@ -180,6 +180,20 @@ const HackathonStandalone = () => {
   );
 };
 
+// The CO2 storage map. StorageMapPage comes from storage-map-bundle.js, which only storage-map.html loads.
+const StorageMapStandalone = () => {
+  const navigate = (id, event) => siteNavigate('storage-map', id, event);
+  useEffect(() => dismissLoader(), []);
+  return (
+    <React.Fragment>
+      <SkipLink />
+      <Header active="projects" onNavigate={navigate} brandName />
+      <main id="main-content" tabIndex={-1}><StorageMapPage /></main>
+      <Footer onNavigate={navigate} />
+    </React.Fragment>
+  );
+};
+
 const rootEl = document.getElementById('root');
 const sitePage = rootEl && typeof rootEl.getAttribute === 'function' ? rootEl.getAttribute('data-page') : null;
 const root = ReactDOM.createRoot(rootEl);
@@ -190,5 +204,6 @@ root.render(
     : sitePage === 'cv' ? <CVStandalone />
     : sitePage === 'story' && storyAvailable ? <StoryPage />
     : sitePage === 'hackathon' && typeof HackathonPage === 'function' ? <HackathonStandalone />
+    : sitePage === 'storage-map' && typeof StorageMapPage === 'function' ? <StorageMapStandalone />
     : <SiteHome />
 );
