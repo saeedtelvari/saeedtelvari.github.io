@@ -14,7 +14,7 @@ const names = ['smapY', 'smapLimit', 'smapViewFor', 'smapZoomAt', 'smapProject',
   'smapAmount', 'smapDate', 'smapDepth', 'smapYears', 'smapBaseScale', 'smapRadius', 'smapPlates', 'smapGrid',
   'smapDots', 'smapDepthY', 'smapDetail', 'smapShown', 'smapMix', 'smapSources',
   'smapGroups', 'smapGroupView', 'smapFind', 'smapPartsIn', 'smapRate', 'smapState', 'SMAP_PARTS', 'SMAP_STATUS', 'SMAP_TYPES', 'SMAP_STAGES',
-  'smapPlain', 'smapPairView', 'smapCount', 'smapFacts', 'smapStageRows', 'smapStartYears', 'smapStoredRows', 'smapCountryRows', 'smapHome', 'SMAP_HIDDEN', 'SMAP_FIRST'];
+  'smapPlain', 'smapPairView', 'smapCount', 'smapFacts', 'smapStageRows', 'smapStartYears', 'smapStoredRows', 'smapCountryRows', 'smapHome', 'smapPack', 'smapPackRadius', 'SMAP_HIDDEN', 'SMAP_FIRST'];
 const lib = new Function(`${block}\nreturn { ${names.join(', ')} };`)();
 const pick = id => data.sites.find(site => site.id === id);
 // The size of the map on a small laptop, on a large screen and on a phone.
@@ -330,6 +330,18 @@ test('the styles of the map change only the map page', () => {
   // Each class in the styles is in the page, so no old rule stays.
   const used = page + read('App.jsx') + read('Header.jsx') + read('Footer.jsx') + read('Primitives.jsx');
   new Set([...sheet.matchAll(/\.(smap[\w-]*)/g)].map(match => match[1])).forEach(name => assert.ok(used.includes(name), name + ' is not in the page'));
+});
+
+test('the dots of a group do not touch, and they stay in the group', () => {
+  assert.equal(lib.smapPack(0, 10).length, 0);
+  [1, 4, 25, 225].forEach(n => {
+    const list = lib.smapPack(n, 10);
+    assert.equal(list.length, n);
+    list.forEach(([x, y], k) => {
+      assert.ok(Math.hypot(x, y) + 5 <= lib.smapPackRadius(n, 10) + 2, `${n}: dot ${k} is out of the group`);
+      list.slice(0, k).forEach(([a, b]) => assert.ok(Math.hypot(x - a, y - b) >= 9.5, `${n}: dot ${k} is on a different dot`));
+    });
+  });
 });
 
 test('the page asks for the pictures of the mountains one time, and they are small', () => {
