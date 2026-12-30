@@ -227,6 +227,7 @@ test('amounts, dates, depths and years read well', () => {
   assert.equal(lib.smapDepth([750, 750]), 'about 750 m');
   assert.equal(lib.smapYears({ since: 2004, until: 2004 }), '2004');
   assert.equal(lib.smapYears({ since: null, until: 2018 }), 'until 2018');
+  assert.equal(lib.smapYears({ since: '1995-04', until: '2001-08' }), 'Apr 1995 to Aug 2001');
   assert.equal(lib.smapRate(5), '5 million tonnes');
   assert.equal(lib.smapRate(0.032), '32,000 tonnes');
   assert.equal(lib.smapState({ status: 'planned', stage: 'licence', pilot: false }), 'Planned, exploration licence');

@@ -367,10 +367,12 @@ const smapDepth = ([top, bottom]) => {
 const smapRate = mt => (mt >= 1 ? `${Number(mt.toPrecision(3))} million tonnes` : `${Number((mt * 1e6).toPrecision(3)).toLocaleString('en-GB')} tonnes`);
 
 const smapYears = site => {
-  if (site.since && site.until) return site.since === site.until ? String(site.since) : `${site.since} to ${site.until}`;
+  // A year can have a month: '2012-04' becomes 'Apr 2012'.
+  const [since, until] = [site.since, site.until].map(year => (year ? smapDate(year) : ''));
+  if (since && until) return since === until ? since : `${since} to ${until}`;
   // 'Ended, since 2009' has a different meaning, so a start without an end gets other words.
-  if (site.since) return ['ended', 'cancelled'].includes(site.status) ? `started in ${site.since}` : `since ${site.since}`;
-  return site.until ? `until ${site.until}` : '';
+  if (since) return ['ended', 'cancelled'].includes(site.status) ? `started in ${since}` : `since ${since}`;
+  return until ? `until ${until}` : '';
 };
 
 const smapLabelOf = (list, id) => (list.find(([key]) => key === id) || ['', ''])[1];

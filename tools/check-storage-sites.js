@@ -29,7 +29,7 @@ const checkStorageSites = data => {
     if (!TYPES.includes(site.type)) bad(`type must be one of ${TYPES.join(', ')}`);
     if (!['site', 'area'].includes(site.place)) bad('place must be site or area');
     if (typeof site.pilot !== 'boolean') bad('pilot must be true or false');
-    if (site.since && site.until && site.since > site.until) bad('since is after until');
+    if (site.since && site.until && String(site.since) > String(site.until) && !String(site.since).startsWith(String(site.until))) bad('since is after until');
     if (site.status === 'operating' && !site.since) bad('an operating site needs since');
     if (site.status === 'planned' ? !STAGES.includes(site.stage) : site.stage) bad(`only a planned site has a stage: ${STAGES.join(', ')}`);
     for (const key of ['rateMt', 'capacityMt']) if (key in site && !(site[key] > 0)) bad(`${key} must be a number, in million tonnes`);

@@ -27,8 +27,8 @@ html.site-atlas {
 
 /* The shared header and footer on the light page */
 .site-atlas .app-header--site .app-header__bar,
-.site-atlas .app-header--site.is-scrolled .app-header__bar { background: var(--atlas-sea); border-bottom-color: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; }
-.site-atlas .app-header--site.is-scrolled .app-header__bar { border-bottom-color: var(--atlas-rule); }
+html:root.site-atlas .app-header--site.is-scrolled .app-header__bar { background: var(--atlas-sea); border-bottom-color: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; }
+html:root.site-atlas .app-header--site.is-scrolled .app-header__bar { border-bottom-color: var(--atlas-rule); }
 .site-atlas .app-nav__link[aria-current] { border-color: transparent; }
 .site-atlas .app-nav__link[aria-current]::after { display: none; }
 .site-atlas .app-header__menu { background: transparent; }
