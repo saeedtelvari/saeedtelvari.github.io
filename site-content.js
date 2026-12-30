@@ -149,7 +149,7 @@ const SITE_PROJECTS = [
       { label: 'Open the map', href: './storage-map.html' },
     ],
     image: { src: './assets/project-storage-map.webp', width: 640, height: 360,
-      alt: 'World map with marks for CO₂ storage sites, coloured by the type of rock.' },
+      alt: 'World map with marks for CO₂ storage sites, and a drawing of the rock layers with one well.' },
   },
   {
     id: 'fault-detection',
