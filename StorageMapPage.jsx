@@ -1055,7 +1055,7 @@ const StorageMapPage = () => {
     if (navigator.clipboard) navigator.clipboard.writeText(link).then(() => setCopied(true), ask); else ask();
   };
 
-  // The oil group is off at the start, so the first line does not count its countries.
+  // The oil group is off at the start, so the first line does not count its countries. Not each place in the list is a country (Faroe Islands).
   const count = new Set(stores.map(site => site.country)).size;
   const copy = <button type="button" onClick={copyLink}>{copied ? 'Link copied' : 'Copy link'}</button>;
   return (
@@ -1064,7 +1064,7 @@ const StorageMapPage = () => {
         <div className="smap-head">
           <div>
             <h1 id="smap-title">CO₂ storage around the world</h1>
-            <p>{failed ? 'The site data did not load. Load the page again.' : data ? `Sites, pilots and plans in ${count} countries, from public data. Updated ${smapDate(data.updated)}.` : 'The site data loads.'}</p>
+            <p>{failed ? 'The site data did not load. Load the page again.' : data ? `Sites, pilots and plans in ${count} countries and areas, from public data. Updated ${smapDate(data.updated)}.` : 'The site data loads.'}</p>
           </div>
           <SmapKey sites={all} off={off} onToggle={toggle} />
         </div>
