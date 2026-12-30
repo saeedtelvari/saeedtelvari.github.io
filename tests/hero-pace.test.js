@@ -6,7 +6,7 @@ const path = require('node:path');
 const read = name => fs.readFileSync(path.join(__dirname, '..', name), 'utf8').replace(/\r\n/g, '\n');
 const make = () => {
   const root = { dataset: {} };
-  return { root, ...new Function('document', `${read('HeroPace.js')}\nreturn { heroPace, heroPaceSet, heroPaceJudge, HERO_PACE_FRAME_MS };`)({ documentElement: root }) };
+  return { root, ...new Function('document', `const siteLite = 0;\n${read('HeroPace.js')}\nreturn { heroPace, heroPaceSet, heroPaceJudge, HERO_PACE_FRAME_MS };`)({ documentElement: root }) };
 };
 // Feeds frames of a fixed length for some seconds and gives the last level.
 const play = (judge, clock, ms, seconds) => {
@@ -37,6 +37,17 @@ test('the start of the page, one slow moment and a hidden tab do not count', () 
   assert.equal(play(judge, clock, 16, 6), 0);
 });
 
+test('a scroll and a covered window do not count', () => {
+  const judge = make().heroPaceJudge();
+  let now = 0;
+  for (; now < 5000; now += 10) judge(now);
+  for (let i = 0; i < 100; i++, now += 80) assert.equal(judge(now, 50 * i), 0, 'the scroll draws new rock');
+  for (; now < 60000; now += 1010) assert.equal(judge(now, 4950), 0, 'a covered window draws one frame per second');
+  let level = 0;
+  for (const end = now + 8000; now < end; now += 40) level = judge(now, 4950);
+  assert.equal(level, 1, 'a slow computer at rest still gets the light mode');
+});
+
 test('a level sets the frame time, the mark on the page and the listeners', () => {
   const { root, heroPace, heroPaceSet, HERO_PACE_FRAME_MS } = make(), heard = [];
   assert.equal(heroPace.ms, 0);
@@ -54,4 +65,12 @@ test('each live loop follows the pace, and the stars are not there by day', () =
   assert.match(read('GeologicalDescent.jsx'), /Math\.max\(32, heroPace\.ms\)/);
   assert.match(hero, /\{stars && <SkyStars \/>\}/);
   assert.match(css, /:root\[data-pace="2"\] \.hero-bed-photo \{ display: none; \}/);
+});
+
+test('the art keeps its memory small', () => {
+  const hero = read('SubsurfaceHero.jsx'), descent = read('GeologicalDescent.jsx');
+  assert.match(hero, /read\(event\.data\); worker\.terminate\(\);/, 'the worker stops after its run');
+  assert.match(descent, /DESCENT_LIGHT_SCALE = 1 \/ 3/);
+  assert.doesNotMatch(descent, /feTurbulence|descent-wrap-mask/, 'no filter and no mask in a pattern');
+  for (const rock of ['sandstone', 'limestone', 'shale', 'siltstone', 'dolomite', 'basement', 'grain']) assert.ok(fs.statSync(path.join(__dirname, `../assets/rock-${rock}.webp`)).size < 90000);
 });

@@ -512,7 +512,7 @@ const HeroSea = ({ weather = HERO_WEATHER_DEFAULT }) => {
   const weatherRef = useRef(weather);
   const syncRef = useRef(null);
   weatherRef.current = weather;
-  const [mode, setMode] = useState('gl');
+  const [mode, setMode] = useState(siteLite ? 'svg' : 'gl'); // no WebGL on a phone
   const [size, setSize] = useState({ width: 0, height: 0, moonX: 0 });
 
   // The SVG sea measures the strip. The shader reads the strip by itself.

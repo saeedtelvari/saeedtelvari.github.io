@@ -79,7 +79,7 @@ const SHARED_HASHES = {
   'tokens': '60f96e2f4687',
   'base elements': 'fad404039db3',
   'primitives': 'd4b3abbd0a71',
-  'cv print': '0b7f52531d24',
+  'cv print': '545c7034023c',
   'focus rings': 'b87604d3554b',
   'reduced motion': 'eb506ebab4ae',
   'print': 'a3415cef1122',

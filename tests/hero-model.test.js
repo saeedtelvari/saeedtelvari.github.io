@@ -5,8 +5,8 @@ const G = require('../hero-geology.js');
 
 const heroHelpers = () => {
   const src = fs.readFileSync(require.resolve('../SubsurfaceHero.jsx'), 'utf8');
-  return new Function(src.slice(src.indexOf('// ---- hero playback helpers'), src.indexOf('// ---- end hero playback helpers')) +
-    '\nreturn { heroInitialPlayback, heroShouldTick, heroPhase, heroShipStep, heroCanAdvance, heroShipFor, heroShipPose, heroWellLayout, heroFlowPhase };')();
+  return new Function('const HERO_YEARS = 2000;\n' + src.slice(src.indexOf('// ---- hero playback helpers'), src.indexOf('// ---- end hero playback helpers')) +
+    '\nreturn { heroInitialPlayback, heroShouldTick, heroPhase, heroShipStep, heroCanAdvance, heroShipPose, heroWellLayout, heroFlowPhase };')();
 };
 const rng = seed => () => ((seed = (1664525 * seed + 1013904223) >>> 0) / 2 ** 32);
 
@@ -180,7 +180,7 @@ test('playback is slow during injection and fast during migration', () => {
 
 test('hero playback starts still under reduced motion and never ticks unseen', () => {
   const h = heroHelpers();
-  assert.deepEqual(h.heroInitialPlayback(true), { year: 400, playing: false });
+  assert.deepEqual(h.heroInitialPlayback(true), { year: 2000, playing: false }, 'reduced motion shows the end of the run');
   assert.deepEqual(h.heroInitialPlayback(false), { year: 0, playing: true });
   for (const playing of [true, false]) for (const visible of [true, false]) for (const hidden of [true, false]) {
     assert.equal(h.heroShouldTick({ playing, visible, hidden }), playing && visible && !hidden);
@@ -205,18 +205,11 @@ test('the carrier berths before injection starts and sails once it ends', () => 
   assert.equal(h.heroCanAdvance(30, 30, 'departing'), true, 'migration never waits for the ship');
   [ship, t] = until(ship, false, 'away');
   assert.ok(Math.abs(t - 11.4) < 0.2, `disconnects in 1.4 s and sails for 10 s (took ${t.toFixed(2)} s)`);
-  // Restarting while the hose is coming off reconnects from where it was.
-  const mid = h.heroShipStep({ phase: 'disconnecting', p: 0.25 }, 0, true);
-  assert.equal(mid.phase, 'connecting');
-  assert.ok(Math.abs(mid.p - 0.75) < 1e-12);
   // Reduced motion: every manoeuvre completes at once.
   const instant = { arriving: 0, connecting: 0, filling: 0, disconnecting: 0, departing: 0 };
   let quick = { phase: 'away', p: 1 };
   for (let i = 0; i < 3; i++) quick = h.heroShipStep(quick, 0.016, true, instant);
   assert.equal(quick.phase, 'moored');
-  // Scrubbing jumps straight to the state that belongs to that year.
-  assert.deepEqual(h.heroShipFor(10, 30), { phase: 'moored', p: 1 });
-  assert.deepEqual(h.heroShipFor(400, 30), { phase: 'away', p: 1 });
 });
 
 test('the carrier slides in from the right and sails off to the left without changing size', () => {

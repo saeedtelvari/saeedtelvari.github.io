@@ -126,7 +126,7 @@ test('the art, the photos and the join with the hero', () => {
   const code = source;
   assert.doesNotMatch(fs.readFileSync(path.join(root, 'colors_and_type.css'), 'utf8'), /descent-inspection|descent-sensor/, 'remove unused inspection and monitoring styles');
   for (const material of ['shale', 'sandstone', 'limestone', 'basement', 'siltstone', 'dolomite']) {
-    assert.ok(fs.statSync(path.join(root, `assets/geology-${material}.webp`)).size > 0, 'all referenced material textures must exist');
+    assert.ok(fs.statSync(path.join(root, `assets/rock-${material}.webp`)).size > 0, 'all referenced material textures must exist');
   }
   const hero = fs.readFileSync(path.join(root, 'SubsurfaceHero.jsx'), 'utf8');
   assert.match(hero, /clipPath id="hero-lower-rock"><path d=\{AQUIFER_PATH\}/, 'new hero textures must be clipped below the reservoir');

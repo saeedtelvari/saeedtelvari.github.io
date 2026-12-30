@@ -204,8 +204,9 @@ test('fields camera: it starts as the card of orbit, grows into the large map, a
     assert.ok(at('key') <= at('outlines'), 'the key and the attribution are there before the outlines');
     assert.deepEqual(Object.values(storyEarthFieldsCamera(1, layout).reveal), [1, 1, 1, 1, 1], `${label}: everything at the end`);
     const words = local => Object.fromEntries(storyEarthFieldsCamera(local, layout).words);
-    assert.deepEqual(words(0), { 'North Sea': 1, 'Example site': 0 }, 'the card says "North Sea"');
-    assert.deepEqual(words(1), { 'North Sea': 0, 'Example site': 1 }, 'the large map says "Example site"');
+    assert.deepEqual(words(0), { 'North Sea': 1 }, 'the card says "North Sea"');
+    assert.deepEqual(words(1), { 'North Sea': 0 }, 'the large map has no label of the story');
+    assert.deepEqual([0, 1].map(local => storyEarthFieldsCamera(local, layout).dot), [1, 0], 'and no blue marker');
   }
 });
 
@@ -215,12 +216,13 @@ test('descent camera: the layers fade out first, then the large map goes back to
     const label = `${width} by ${height}`;
     const start = storyEarthDescentCamera(0, layout);
     assert.deepEqual(Object.values(start.reveal), [1, 1, 1, 1, 1], `${label}: all layers at the start`);
-    assert.deepEqual(Object.fromEntries(start.words), { 'Example site': 1, 'North Sea': 0 });
+    assert.deepEqual(Object.fromEntries(start.words), { 'North Sea': 0 });
     assert.equal(start.size, layout.kMap);
     const faded = storyEarthDescentCamera(STORY_EARTH_FADE, layout);
     assert.deepEqual(Object.values(faded.reveal), [0, 0, 0, 0, 0], `${label}: no layer after the fade`);
     assert.deepEqual(plain(faded.lens), plain(start.lens), `${label}: the map does not move while the layers fade`);
-    assert.deepEqual(Object.fromEntries(faded.words), { 'Example site': 0, 'North Sea': 1 });
+    assert.deepEqual(Object.fromEntries(faded.words), { 'North Sea': 1 });
+    assert.equal(faded.dot, 0, 'no marker: the field of the story is not a real site');
     let before = start;
     for (const local of sweep(200).slice(1)) {
       const now = storyEarthDescentCamera(local, layout);
@@ -252,13 +254,13 @@ const marksOf = plan => plan.markers.map(marker => ({
 }));
 const overlap = (a, b) => !(a.x1 <= b.x0 || b.x1 <= a.x0 || a.y1 <= b.y0 || b.y1 <= a.y0);
 
-test('labels at 1280 by 800 and 390 by 844: no name overlaps a name, a marker, the key, the attribution or the blue marker', () => {
+test('labels at 1280 by 800 and 390 by 844: no name overlaps a name, a marker, the key or the attribution', () => {
   for (const [width, height] of [[1280, 800], [390, 844]]) {
     const { layout, plan } = planOf(width, height);
     const label = `${width} by ${height}`;
     const { rect } = plan;
     const marks = marksOf(plan);
-    const fixed = [{ id: 'the key', box: plan.key.box }, { id: 'the attribution', box: plan.strip.box }, { id: 'the blue marker', box: plan.example.mark }, { id: 'the label of the blue marker', box: plan.example.label }];
+    const fixed = [{ id: 'the key', box: plan.key.box }, { id: 'the attribution', box: plan.strip.box }];
     assert.ok(plan.labels.length > 0);
     plan.labels.forEach(item => {
       const { box } = item;
@@ -294,7 +296,7 @@ test('labels at 1280 by 800 and 390 by 844: no name overlaps a name, a marker, t
         if (other.leader) assert.ok(!storyFieldsCross(item.leader, other.leader), `${label}: the leaders of ${item.id} and ${other.id} cross`);
       });
     });
-    // The marks do not overlap, and the key, the attribution and the blue marker do not hide a marker.
+    // The marks do not overlap, and the key and the attribution do not hide a marker.
     for (let i = 0; i < marks.length; i += 1) {
       for (let j = i + 1; j < marks.length; j += 1) assert.ok(!overlap(marks[i].head, marks[j].head), `${label}: the markers ${marks[i].id} and ${marks[j].id} overlap`);
       fixed.forEach(other => assert.ok(!overlap(marks[i].head, other.box), `${label}: ${other.id} hides the marker ${marks[i].id}`));
@@ -460,7 +462,7 @@ test('boundary fields to descent: the first frame of descent is the last frame o
   const full = logContext();
   run.renderers.descent.draw(full.ctx, frameOf({ local: 0 }));
   const words = full.calls.filter(call => call[0] === 'fillText').map(call => call[1]);
-  assert.ok(words.includes('Example site') && words.includes('HyNet') && words.includes('Camelot') && words.includes('Pilot or study'), 'the layers, the key and the example site are in the first frame of descent');
+  assert.ok(!words.includes('Example site') && words.includes('HyNet') && words.includes('Camelot') && words.includes('Pilot or study'), 'the layers, and the key are in the first frame of descent, with no example site');
   assert.ok(!words.includes('North Sea'));
   // After the fade the layers are gone and the label is the old one.
   const after = logContext();
@@ -496,18 +498,18 @@ test('the layers come in this order: grey points, key and attribution, outlines,
   assert.ok(at.grey >= STORY_EARTH_GROW - 0.01, 'the layers wait for the large map');
   assert.ok(at.grey < at.outlines && at.outlines < at.markers && at.markers < at.names, `the order: ${JSON.stringify(at)}`);
   assert.ok(at.key <= at.outlines && at.attribution <= at.outlines, 'the key and the attribution come in with the grey points');
-  // No project name before its marker, and at the end all names are there, with the legend, the attribution and the example site.
+  // No project name before its marker, and at the end all names are there, with the legendand the attribution.
   const done = traceContext();
   run.renderers.fields.draw(done.ctx, frameOf({ local: 1 }));
   const written = done.events.filter(event => event.op === 'text').map(event => event.text);
   for (const project of data.projects) assert.ok(written.includes(project.short), `${project.short} is on the map`);
-  assert.ok(written.includes('withdrawing (2026)') && written.includes('Example site'));
+  assert.ok(written.includes('withdrawing (2026)') && !written.includes('Example site'));
   for (const line of planOf(1280, 800).plan.strip.lines) assert.ok(written.includes(line), 'the attribution is on the map');
   assert.ok(done.events.filter(event => event.op === 'text').every(event => event.alpha === 1 || event.text), 'no text is half drawn at the end');
   assert.deepEqual(run.errors, []);
 });
 
-test('the blue marker and the colours: blue and red are used for the example site only, and the groups have their own colours', async () => {
+test('the colours: the map has no blue and no red shape, and the groups have their own colours', async () => {
   const source = read('StoryFields.jsx');
   assert.doesNotMatch(source, /STORY_COLORS\.(co2|ch4)|#3b6cf0|#c8463d/i, 'CO2 blue and methane red are data colours: the layers do not use them');
   assert.doesNotMatch(source, /createLinearGradient|createRadialGradient|shadowBlur|shadowColor|drawImage|new Image/, 'flat colour, and no logo or image');
@@ -516,9 +518,7 @@ test('the blue marker and the colours: blue and red are used for the example sit
   const trace = traceContext();
   run.renderers.fields.draw(trace.ctx, frameOf({ local: 1 }));
   const fills = new Set(trace.events.filter(event => event.op === 'fill').map(event => event.fill));
-  const blue = fills.has('#3b6cf0');
-  assert.ok(blue, 'the example site is blue');
-  assert.equal(trace.events.filter(event => event.op === 'fill' && event.fill === '#3b6cf0').length, 1, 'one blue shape on the map: the example site');
+  assert.ok(!fills.has('#3b6cf0'), 'no blue marker between the real projects');
   assert.ok(!trace.events.some(event => event.fill === '#c8463d' || event.stroke === '#c8463d'), 'no methane red');
   for (const colour of ['#d8a657', '#f3efe4', '#a9b6bb', '#2f5866']) assert.ok(fills.has(colour), `the group colour ${colour} is used`);
 });
@@ -532,7 +532,7 @@ test('static frame (reduced motion): the full map with the layers, the names, th
     const written = trace.events.filter(event => event.op === 'text').map(event => event.text);
     assert.ok(trace.events.every(event => event.alpha >= 0.5), `${width}x${height}: nothing is half drawn (the fill of an outline has 0.5, the names of the saline projects 0.9)`);
     assert.equal(trace.events.filter(event => event.op === 'text' && event.text === 'North Sea').length, 0, 'the static frame shows the large map');
-    assert.ok(written.includes('Example site'), 'with the example site');
+    assert.ok(!written.includes('Example site'), 'no example site');
     assert.ok(written.includes('Gas field that no longer produces') || written.includes('Ceased gas field'), 'with the key');
     if (width > 640) for (const project of data.projects) assert.ok(written.includes(project.short), `${width}x${height}: ${project.short} is on the map`);
     const { plan } = planOf(width, height, true);
@@ -634,7 +634,7 @@ test('the list "Map data and sources": a details element with every project, its
   const all = textOf(open);
   for (const heading of ['Projects in depleted gas fields', 'Pilots and studies', 'Projects in saline aquifers']) assert.ok(all.includes(heading), heading);
   assert.ok(all.includes(data.attribution.nsta) && all.includes(`${data.attribution.nlog} ${data.attribution.status}`), 'the attribution is in the list');
-  assert.ok(all.includes('example site') && all.includes('216 gas fields'), 'the list explains the example site and the grey points');
+  assert.ok(all.includes('simplified gas field') && all.includes('216 gas fields'), 'the list explains the field of the next steps and the grey points');
   for (const name of COMPANIES) assert.ok(!hasName(all, name), `the list has no "${name}"`);
   assert.doesNotMatch(all, /m\s*u\s*p\s*s\s*i/i);
   assert.ok(all.includes('Camelot CCS (UK). Withdrawing (2026).'));

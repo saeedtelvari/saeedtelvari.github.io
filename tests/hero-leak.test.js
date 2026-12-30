@@ -10,17 +10,16 @@ const MARK = '// ---- hero leak helpers';
 const block = source.slice(source.indexOf(MARK), source.indexOf('// ---- end hero leak helpers'));
 const H = new Function(`${block}
 return { HERO_LEAK_PEAK_RATE, HERO_LEAK_MAX_DROPS, heroLeakRandom, heroLeakRate, heroLeakRiseEnd, heroLeakSpreadLength, heroLeakLook,
-  heroLeakBuoyText, heroLeakLine, heroLeakScaleBar, heroLeakGauge, heroLeakFirstYears };`)();
+  heroLeakFirstYears };`)();
 const rng = H.heroLeakRandom;
 
-test('the emission rate is 0 without flow and scales with flow, speed and migration speed', () => {
-  assert.equal(H.heroLeakRate(0, 2, 60, 1), 0);
-  assert.equal(H.heroLeakRate(1, 0, 60, 1), 0, 'no peak, no flow scale');
-  assert.equal(H.heroLeakRate(2, 2, 100, 1), H.HERO_LEAK_PEAK_RATE, 'the peak flow at 100 years per second gives the peak rate');
-  const base = H.heroLeakRate(1, 4, 30, 1);
-  assert.ok(Math.abs(H.heroLeakRate(2, 4, 30, 1) - 2 * base) < 1e-12, 'twice the flow, twice the rate');
-  assert.ok(Math.abs(H.heroLeakRate(1, 4, 30, 4) - 4 * base) < 1e-12, 'four times the speed, four times the rate');
-  assert.ok(Math.abs(H.heroLeakRate(1, 4, 60, 1) - 2 * base) < 1e-12, 'twice the years per second, twice the rate');
+test('the emission rate is 0 without flow and scales with flow and migration speed', () => {
+  assert.equal(H.heroLeakRate(0, 2, 60), 0);
+  assert.equal(H.heroLeakRate(1, 0, 60), 0, 'no peak, no flow scale');
+  assert.equal(H.heroLeakRate(2, 2, 100), H.HERO_LEAK_PEAK_RATE, 'the peak flow at 100 years per second gives the peak rate');
+  const base = H.heroLeakRate(1, 4, 30);
+  assert.ok(Math.abs(H.heroLeakRate(2, 4, 30) - 2 * base) < 1e-12, 'twice the flow, twice the rate');
+  assert.ok(Math.abs(H.heroLeakRate(1, 4, 60) - 2 * base) < 1e-12, 'twice the years per second, twice the rate');
 });
 
 test('the rise ends on the fault line at the roof height', () => {
@@ -63,24 +62,6 @@ test('the same seed gives the same droplets', () => {
   assert.notEqual(rng(7)(), rng(8)());
 });
 
-test('the card reads "< 0.1" for a buoyancy that rounds to 0 while the fault leaks', () => {
-  assert.equal(H.heroLeakBuoyText(0), '< 0.1');
-  assert.equal(H.heroLeakBuoyText(0.04), '< 0.1');
-  assert.equal(H.heroLeakBuoyText(0.4), '0.4');
-  assert.equal(H.heroLeakLine({ state: 'above', buoyancy: 0, overpressure: 2.1, entry: 1.9 }), 'Buoyancy < 0.1 bar + overpressure 2.1 bar > seal limit 1.9 bar');
-  assert.equal(H.heroLeakLine({ state: 'above', buoyancy: 3.2, overpressure: 0, entry: 2.5 }), 'Buoyancy 3.2 bar > seal limit 2.5 bar');
-  assert.equal(H.heroLeakLine({ state: 'held', buoyancy: 1, overpressure: 0, entry: 2.5 }), 'Buoyancy held at the 2.5 bar seal limit');
-  assert.equal(H.heroLeakLine({ state: 'held', buoyancy: 1, overpressure: 1, entry: 2.5 }), 'Buoyancy + overpressure held at the 2.5 bar seal limit');
-});
-
-test('the push bar rounds its full scale up to a whole bar and places the parts as shares of it', () => {
-  assert.equal(H.heroLeakScaleBar([0.2, 3.01, 2]), 4);
-  assert.equal(H.heroLeakScaleBar([3]), 3);
-  assert.equal(H.heroLeakScaleBar([]), 1);
-  const gauge = H.heroLeakGauge({ buoyancy: 1, overpressure: 1, entry: 3 }, 4);
-  assert.deepEqual(gauge, { buoyancy: 0.25, push: 0.5, entry: 0.75 });
-});
-
 test('the first leak year of each fault', () => {
   const faults = 2, years = 100, flow = new Float32Array((years + 1) * faults);
   for (let y = 45; y <= 80; y++) flow[y * faults + 1] = 4;
@@ -121,12 +102,6 @@ test('the old leak marks are gone', () => {
   assert.doesNotMatch(css, /\.hero-leak-dots|\.hero-leak-halo|\.hero-leak \{/);
   assert.match(source, /className="hero-contact hero-contact--leaked"/);
   assert.match(css, /\.hero-contact--leaked \{ stroke: var\(--sim-glow-leaked\); \}/);
-});
-
-test('the player names the leaking fault and shows the band', () => {
-  assert.match(source, /, F\$\{leak\.fault \+ 1\} leaking/);
-  assert.match(source, /hero-player__leak">  ?· F\{leak\.fault \+ 1\} leaking/);
-  assert.match(css, /\.hero-leak-readout \{ display: none; \}/, 'the card stays hidden on phones');
 });
 
 test('the loop draws at 30 fps at most', () => {

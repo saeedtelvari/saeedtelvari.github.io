@@ -4,7 +4,7 @@
 //          grows. A round window opens at the North Sea marker and grows into a map card at the right.
 // fields   The card grows into a large map of the southern and central North Sea. The layers of the map come in the
 //          order: ceased gas fields, outlines of the project fields, markers, names. The layers are in StoryFields.jsx.
-// descent  The layers fade out, and the large map shrinks to the card and zooms in to the example site (the blue marker).
+// descent  The layers fade out, and the large map shrinks to the card and zooms in to the North Sea. It names no site: the next chapters use a simplified field.
 //          Then the card shrinks into the inset at the top right. The side view comes up behind it: sky, sea, platform,
 //          pipeline and well. At the end, CO2 moves in the pipeline and down the well.
 //
@@ -302,7 +302,7 @@ const storyEarthFit = (box, w, h) => {
 //   inset  The map at the end of descent.
 //   scene  The map from the side view to the screen: x = ox + s * x, y = oy + s * y. The side view has 800 by 450 units.
 //   maps   The scale of the map in the card (a), at the end of the zoom (b), in the inset (i) and in the large map (f).
-//   fieldsMarker  The place of the example site (the blue marker) in the large map.
+//   fieldsMarker  The place of the North Sea marker in the large map. The marker fades out there; the zoom uses the place.
 const storyEarthLayout = (width, height, still = false) => {
   const W = width;
   const H = height;
@@ -433,10 +433,10 @@ const storyEarthOrbitCamera = (local, layout) => {
 // A part of local that goes from 0 to 1 between the values from and to, with a gentle ease.
 const storyEarthStep = (u, from, to) => storyEarthSmooth((u - from) / (to - from));
 
-// Fields. The card grows into the large map until local 0.28. The label of the marker changes from "North Sea" to
-// "Example site", because the map now shows real projects and the blue marker is only the example of the story.
+// Fields. The card grows into the large map until local 0.28. The North Sea marker and its label fade out until local 0.2,
+// because the large map shows real projects only.
 // Then the layers come in, one after the other. reveal says how far each layer has come, from 0 to 1.
-// words are the label texts of the blue marker with their opacity.
+// words are the label texts with their opacity, and dot is the opacity of the blue marker.
 const storyEarthFieldsCamera = (local, layout) => {
   const u = storyEarthClamp(local);
   const grow = storyEarthInOut(u / STORY_EARTH_GROW);
@@ -452,12 +452,12 @@ const storyEarthFieldsCamera = (local, layout) => {
     ceased: storyEarthStep(u, 0.28, 0.46), key: storyEarthStep(u, 0.3, 0.46), outlines: storyEarthStep(u, 0.44, 0.6),
     markers: storyEarthStep(u, 0.58, 0.8), names: storyEarthStep(u, 0.68, 0.92),
   };
-  const words = [['North Sea', 1 - storyEarthStep(u, 0, 0.2)], ['Example site', storyEarthStep(u, 0.58, 0.74)]];
-  return { lens, reveal, words, size: storyEarthMix(layout.k, layout.kMap, grow) };
+  const dot = 1 - storyEarthStep(u, 0, 0.2);
+  return { lens, reveal, words: [['North Sea', dot]], dot, size: storyEarthMix(layout.k, layout.kMap, grow) };
 };
 
 // Descent. The layers of the large map fade out until local 0.1. The map then shrinks to the card and zooms in to
-// the example site until local 0.4. Then the card shrinks into the inset, and the side view comes up
+// the middle of the North Sea until local 0.4. No marker shows, because the side view is a simplified field and not a real site. Then the card shrinks into the inset, and the side view comes up
 // (fall goes from its full value to 0). From local 0.7 nothing moves, except the CO2 in the pipe.
 const storyEarthDescentCamera = (local, layout) => {
   const u = storyEarthClamp(local);
@@ -482,12 +482,12 @@ const storyEarthDescentCamera = (local, layout) => {
   };
   // The names go first, then the rest of the layers.
   const reveal = { ceased: 1 - away, key: 1 - away, outlines: 1 - away, markers: 1 - away, names: 1 - storyEarthStep(u, 0, STORY_EARTH_FADE * 0.6) };
-  const words = [['Example site', 1 - away], ['North Sea', away]];
-  // The size of the blue marker: it grows from its size on the large map to its size in the card while the map zooms,
+  const words = [['North Sea', away]];
+  // The size of the label: it grows from its size on the large map to its size in the card while the map zooms,
   // and then it shrinks with the card (as before the stage fields existed).
   const small = 0.8 * (layout.compact ? 1 : Math.min(layout.scene.s, 1.7));
   const size = storyEarthMix(storyEarthMix(layout.kMap, layout.k, zoom), small, shrink);
-  return { lens, shrink, fall: layout.fall * (1 - shrink), reveal, words, size };
+  return { lens, shrink, fall: layout.fall * (1 - shrink), reveal, words, dot: 0, size };
 };
 // ---- end story earth helpers
 
@@ -596,15 +596,19 @@ const storyEarthPlatform = (ctx, x, y, s = 1, legDepth = 0) => {
 };
 
 // The blue marker with its label. words are pairs of a text and an opacity. A text with opacity 0 is not drawn.
-// An opacity of 1 sets nothing, so the calls are the same as before the stage fields existed.
-const storyEarthMarker = (ctx, x, y, size, label, words = [['North Sea', 1]]) => {
-  ctx.beginPath();
-  ctx.arc(x, y, 7 * size, 0, 2 * Math.PI);
-  ctx.fillStyle = STORY_COLORS.co2;
-  ctx.fill();
-  ctx.lineWidth = 2 * size;
-  ctx.strokeStyle = STORY_EARTH_COLORS.white;
-  ctx.stroke();
+// An opacity of 1 sets nothing, so the calls are the same as before the stage fields existed. dot is the opacity of the marker.
+const storyEarthMarker = (ctx, x, y, size, label, words = [['North Sea', 1]], dot = 1) => {
+  if (dot > 0) {
+    if (dot < 1) ctx.globalAlpha = dot;
+    ctx.beginPath();
+    ctx.arc(x, y, 7 * size, 0, 2 * Math.PI);
+    ctx.fillStyle = STORY_COLORS.co2;
+    ctx.fill();
+    ctx.lineWidth = 2 * size;
+    ctx.strokeStyle = STORY_EARTH_COLORS.white;
+    ctx.stroke();
+    if (dot < 1) ctx.globalAlpha = 1;
+  }
   // At the globe the label is right and above the marker. In the inset it is below the marker, in the middle.
   ctx.font = `italic 400 ${14 * size}px ${STORY_EARTH_FONT}`;
   ctx.fillStyle = STORY_EARTH_COLORS.white;
@@ -663,7 +667,7 @@ const storyEarthMapLand = (ctx, lens) => {
 
 // The map card: sea, land, outline and the blue marker. layers (optional) is a function that draws the layers of the
 // stage fields on the land, inside the clip of the card. The blue marker stays on top of them.
-const storyEarthDrawLens = (ctx, lens, layout, label, size, layers = null, words = undefined) => {
+const storyEarthDrawLens = (ctx, lens, layout, label, size, layers = null, words = undefined, dot = 1) => {
   if (lens.w < 1 || lens.h < 1) return;
   ctx.save();
   ctx.beginPath();
@@ -679,7 +683,7 @@ const storyEarthDrawLens = (ctx, lens, layout, label, size, layers = null, words
   ctx.lineWidth = 1.2 * layout.k;
   ctx.strokeStyle = STORY_COLORS.ink;
   ctx.stroke();
-  storyEarthMarker(ctx, lens.mx, lens.my, size, label, words);
+  storyEarthMarker(ctx, lens.mx, lens.my, size, label, words, dot);
 };
 
 // The layers of the stage fields (StoryFields.jsx). The function is global. Before the file has loaded, there are no layers.
@@ -918,7 +922,7 @@ STORY_RENDERERS.descent = (() => {
       const state = storyEarthDescentCamera(frame.local, layout);
       storyEarthFill(ctx, layout);
       if (state.shrink > 0) storyEarthDrawScene(ctx, layout, state, frame.time);
-      storyEarthDrawLens(ctx, state.lens, layout, state.shrink, state.size, storyEarthLayers(state.lens, layout, state.reveal, frame), state.words);
+      storyEarthDrawLens(ctx, state.lens, layout, state.shrink, state.size, storyEarthLayers(state.lens, layout, state.reveal, frame), state.words, state.dot);
     },
   };
 })();

@@ -33,7 +33,7 @@ test('the pulses and the hose ease out over 0.8 s of real time', () => {
   near(at(0.8).travel, 0.8 / 3, 'the pulses travel a third of 0.8 s at full speed');
 });
 
-test('a scrub or a restart sets the end state at once', () => {
+test('later than the shut-in, the end state holds', () => {
   for (const year of [30, 31, 100, 400]) {
     const state = H.heroShutIn(year, 30);
     assert.equal(state.tubing, 'dim');
@@ -58,10 +58,9 @@ test('the dim tubing has no glow and a dim core, and the bright tubing keeps its
   assert.equal(H.heroShutCore(0), undefined);
 });
 
-test('the shut-in keeps the carrier connected until the hose is empty, and a pause or a scrub ends it at once', () => {
+test('the shut-in keeps the carrier connected until the hose is empty', () => {
   assert.match(source, /heroShipStep\(shipRef\.current, dt, injecting \|\| shutRef\.current < HERO_SHUTIN_SECONDS, shipSeconds\)/);
-  assert.match(source, /A pause stops the shut-in fade at once/);
-  assert.match(source, /A scrub sets the end state at once/);
+  assert.match(source, /A hero out of view stops the shut-in fade at once/);
   assert.match(source, /heroFlowPhase\(injectionYears\) \+ shut\.travel \* shutRate/, 'the tubing stays filled after shut-in');
 });
 
@@ -81,16 +80,16 @@ test('the injection droplets run only while CO2 flows, playback runs, the hero i
   assert.match(comp, /const go = canRun && \(injecting \|\| tail\);/);
   assert.match(comp, /if \(!go\) return undefined;/);
   assert.match(comp, /now - last < HERO_LEAK_FRAME_MS/, 'at most 30 fps');
-  assert.match(comp, /engine\.tick\(dt, live\.current\.injecting, live\.current\.speed, live\.current\.surveyRef\.current\.factor\)/);
+  assert.match(comp, /engine\.tick\(dt, live\.current\.injecting, live\.current\.surveyRef\.current\.factor\)/);
   assert.match(comp, /!live\.current\.injecting && !engine\.count\(\)/, 'the loop ends when the live droplets have finished');
   assert.match(comp, /Math\.min\(2, window\.devicePixelRatio \|\| 1\)/);
   assert.match(source, /<HeroInjectionFlow [^>]*injecting=\{!!run && year < injectionYears && ship\.phase === 'moored'\}/);
   assert.match(source, /heroLeakRandom\(HERO_INJ_SEED\)/);
   assert.match(source, /heroLeakDrawDrop\(ctx, q\)/, 'the droplets share the look of the leak droplets');
   const engine = source.slice(source.indexOf('const heroInjectionEngine'), source.indexOf('const HeroInjectionFlow ='));
-  assert.match(engine, /tick\(dt, emit, speed, emitScale = 1\)/);
+  assert.match(engine, /tick\(dt, emit, emitScale = 1\)/);
   assert.match(engine, /while \(emit && carry >= 1/, 'no new droplets start without emit');
-  assert.match(engine, /HERO_INJ_RATE \* speed \* dt \* emitScale/, 'the rate follows the playback speed and the survey factor');
+  assert.match(engine, /HERO_INJ_RATE \* dt \* emitScale/, 'the rate follows the survey factor');
 });
 
 test('a droplet is green, goes up to 52 px, does not enter the caprock and fades out', () => {

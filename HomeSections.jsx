@@ -269,4 +269,4 @@ const ContactSection = () => {
   );
 };
 
-Object.assign(window, { ResearchSection, ProjectsSection, PublicationsSection, ContactSection, ActivityList, siteCopy });
+Object.assign(window, { SectionStrata, ResearchSection, ProjectsSection, PublicationsSection, ContactSection, ActivityList, siteCopy });

@@ -85,7 +85,7 @@ test('the rock and the sheets have one colour for each section, and the text on 
   const rgb = y => color(y, tops, 'sandstone').match(/\d+/g).map(Number);
   for (let y = 0; y < 4000; y += 20) rgb(y).forEach((v, n) => assert.ok(Math.abs(v - rgb(y + 20)[n]) <= 8, `a colour jump at ${y}`));
   assert.ok(Math.max(...rgb(0)) <= 90, 'the first bed is as dark as the underburden');
-  assert.match(source, /<image filter="url\(#descent-grey\)"/, 'the photos give the grain only');
+  assert.match(source, /assets\/rock-\$\{material\}\.webp/, 'the photos give the grain only: grey tiles');
   const sections = rules.filter(rule => /--sec:/.test(rule.body));
   assert.equal(sections.length, 4);
   for (const { selector, body } of sections) {
