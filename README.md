@@ -104,6 +104,8 @@ The spec is `docs/superpowers/specs/2026-10-25-homepage-story-design.md`.
 - `hackathon.css` is the GeoHackathon page only. It loads after `colors_and_type.css`, uses the dark tokens and has only `hk-` classes.
 - `storage-map.css` is the storage map page only. That page is light, with the class `site-atlas` on `<html>`. The file loads after `colors_and_type.css` and has only `smap-` classes and `.site-atlas` rules.
 - `assets/land-<part>.json` are seven parts of a finer coast for that map. A part loads when the user zooms in there. `tools/land-parts.js` makes them from the `SMAP_PARTS` list in `StorageMapPage.jsx`.
+- `assets/storage-relief.webp` is the soft shading of the mountains on that map. It is the public domain picture "Gray Earth with shaded relief" of Natural Earth, in the projection of the map, as a grey picture of the land only. Grey of 50% changes nothing, a lighter grey makes the land lighter, and a darker grey makes it darker (`mix-blend-mode: soft-light`).
+- `assets/storage-map/` holds the React files of that page, so the page loads no code from other servers.
 - `tests/site-style.test.js` pins the border between the two files and keeps the shared rules unchanged.
 
 ## Repository structure
@@ -200,11 +202,17 @@ node tools/cv-pdf.js
 
 Do this every 6 to 12 months. `storage-map.html` reads `assets/co2-storage-sites.json` directly, so an update needs no build.
 
+The file has the sites, the stops of the guided tour (`tour`) and the credit lines (`credits`). The type `oil` is for oil fields that use CO₂ to produce more oil. The map hides this group at the start (`SMAP_HIDDEN` in `StorageMapPage.jsx`), and the page gives it a separate list. A link such as `storage-map.html?site=sleipner&compare=weyburn` opens a site or a comparison, so do not change an `id` that is in use.
+
 1. Run `node tools/check-storage-sites.js --registers`. It lists the entries that are older than 6 months, and the public registers.
 2. Open each register from that list. Compare its rows with the map, and write down each site that the map does not have.
 3. Open the source of each old entry. Change `status`, `stage`, `since`, `note` and `storedTonnes` where the source has new data. Write the new source and its date.
 4. Set `checked` of each entry that you compared to the date of today.
 5. Add the new sites. Copy an entry and change each field. A site needs its own public source, and a position from a source.
+   - Write only what the source says. Write "Our sources show no ...", not that something does not exist.
+   - Set `cancelled` only when a source shows that the plan stopped. A missing row is enough only in a register that lists all valid licences.
+   - Do not use a source that forbids automatic access or needs a sign-in. The checker has the list of these hosts. A person can open the live permit table of Louisiana, but a program must not read it.
+   - Add a line to `credits` when a new source asks for a credit.
 6. Set `updated` at the top of the file to the date of today. Set the new counts and `checked` in `tools/storage-registers.json`.
 7. Run the checker again, and `node --test tests/storage-map.test.js`.
 

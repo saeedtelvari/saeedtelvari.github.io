@@ -1,5 +1,5 @@
 {
-  "readme": "Public registers to compare with assets/co2-storage-sites.json at each update. rows = the number of rows on the checked date. When the number changes, look for new and closed sites.",
+  "readme": "Public registers to compare with assets/co2-storage-sites.json at each update. rows = the number of rows on the checked date. When the number changes, look for new and closed sites. Compare a type oil row only when the list is about CO2 storage. Many more oil fields use CO2.",
   "checked": "2026-12-29",
   "registers": [
     {
@@ -7,7 +7,7 @@
       "name": "Global Status of CCS, facility lists (each October)",
       "url": "https://www.globalccsinstitute.com/",
       "rows": null,
-      "note": "The yearly report. Rows for capture only and for oil production do not belong on the map."
+      "note": "The yearly report. Rows for capture only do not belong on the map. Rows for oil production belong to the type oil."
     },
     {
       "region": "World",
@@ -20,8 +20,22 @@
       "region": "World",
       "name": "London Register of Subsurface CO2 Storage",
       "url": "https://imperialcollegelondon.github.io/The-London-Register-of-Subsurface-CO2-Storage/",
-      "rows": null,
-      "note": "Stored amounts for each site and year."
+      "rows": 70,
+      "note": "Stored amounts for each site and year. The same data is a spreadsheet with an open licence (CC BY 4.0): https://zenodo.org/records/23400216. It also says how each amount was measured. Use only an amount of stored CO2, not an amount of injected CO2, for storedTonnes."
+    },
+    {
+      "region": "World",
+      "name": "CO2 Storage Resource Catalogue, spreadsheet (OGCI, cycle 5)",
+      "url": "https://www.ogci.com/ccus/co2-storage-catalogue/co2-storage-catalogue-about-the-catalogue",
+      "rows": 1571,
+      "note": "Most rows are estimates of the space in a basin or a layer. Compare only the rows with a project."
+    },
+    {
+      "region": "World",
+      "name": "Worldwide CCS database (NETL), map data of January 2023",
+      "url": "https://netl.doe.gov/carbon-management/carbon-storage/worldwide-ccs-database",
+      "rows": 417,
+      "note": "Rows with storage only. Many rows are old, so check the status in a newer source."
     },
     {
       "region": "Europe",
@@ -147,7 +161,7 @@
       "name": "US EPA, approved monitoring plans (Subpart RR)",
       "url": "https://www.epa.gov/ghgreporting/subpart-rr-geologic-sequestration-carbon-dioxide",
       "rows": 57,
-      "note": "Approved plans, and plans in review. Most rows are for oil production or a second plan of the same site."
+      "note": "Approved plans, and plans in review. A plan for oil production belongs to the type oil. Some rows are a second plan of the same site."
     },
     {
       "region": "United States",
