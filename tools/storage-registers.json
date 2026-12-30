@@ -27,7 +27,7 @@
       "region": "World",
       "name": "CO2 Storage Resource Catalogue, spreadsheet (OGCI, cycle 5)",
       "url": "https://www.ogci.com/ccus/co2-storage-catalogue/co2-storage-catalogue-about-the-catalogue",
-      "rows": 1571,
+      "rows": 1550,
       "note": "Most rows are estimates of the space in a basin or a layer. Compare only the rows with a project."
     },
     {
@@ -160,8 +160,8 @@
       "region": "United States",
       "name": "US EPA, approved monitoring plans (Subpart RR)",
       "url": "https://www.epa.gov/ghgreporting/subpart-rr-geologic-sequestration-carbon-dioxide",
-      "rows": 57,
-      "note": "Approved plans, and plans in review. A plan for oil production belongs to the type oil. Some rows are a second plan of the same site."
+      "rows": 75,
+      "note": "57 decisions and 18 plans in review. A plan for oil production belongs to the type oil. Some rows are a second plan of the same site."
     },
     {
       "region": "United States",
