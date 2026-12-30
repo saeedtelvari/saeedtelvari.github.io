@@ -218,7 +218,7 @@ The file has the sites, the stops of the guided tour (`tour`) and the credit lin
 6. Set `updated` at the top of the file to the date of today. Set the new counts and `checked` in `tools/storage-registers.json`.
 7. Run the checker again, and `node --test tests/storage-map.test.js`.
 
-The charts below the map (`SmapCharts` in `StorageMapPage.jsx`) count the same file, so they change with the data. They do not include the type `oil`.
+The charts below the map (`SmapCharts` in `StorageMapPage.jsx`) count the same file, so they change with the data. They do not include the type `oil`. A site in construction has its planned start year in `expected`, if a current source gives one. When the site starts, write `since` and remove `expected`.
 
 `tools/storage-registers.json` has each public list that we compared: permits, licences, project databases and reports. It also says how many rows each list had and why some rows are not on the map. The `readme` lines in the data file explain the fields. For a North Sea project that is also in `tools/north-sea-projects.json`, change both files. Use project names, not company names.
 

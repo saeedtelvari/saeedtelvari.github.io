@@ -282,8 +282,12 @@ test('the charts count each storage site one time, and no oil project', () => {
   const stores = data.sites.filter(site => site.type !== 'oil');
   const sum = list => list.reduce((total, item) => total + item, 0);
   assert.equal(sum(lib.smapStageRows(stores).map(row => row.count)), stores.length);
-  const { years, known, unknown } = lib.smapStartYears(stores, Number(data.updated.slice(0, 4)));
-  assert.equal(sum(years.map(item => item.operating.length + item.ended.length)), known, 'no site starts after the last update');
+  const now = Number(data.updated.slice(0, 4));
+  const { years, last, ahead, undated, known, unknown } = lib.smapStartYears(stores, now);
+  assert.equal(sum(years.filter(item => item.year <= now).map(item => item.operating.length + item.ended.length)), known, 'no site started after the last update');
+  assert.equal(sum(years.map(item => item.construction.length)), ahead);
+  assert.equal(ahead + undated, stores.filter(site => site.status === 'construction').length);
+  assert.equal(years[years.length - 1].year, last);
   assert.equal(known + unknown, stores.filter(site => ['operating', 'ended'].includes(site.status)).length);
   const stored = lib.smapStoredRows(stores, 8);
   assert.equal(stored.rows.length, 8);
@@ -293,10 +297,10 @@ test('the charts count each storage site one time, and no oil project', () => {
   assert.equal(sum(all.rows.map(row => row.sites.length)), all.total);
   // The note below the chart names these countries, so they must stay in the data.
   ['China', 'Russia'].forEach(country => assert.ok(all.rows.some(row => row.country === country)));
-  const small = [{ status: 'ended', since: '2004-05', storedTonnes: 1 }, { status: 'operating', since: 2006, storedTonnes: 3 }, { status: 'ended', until: 2018 }];
+  const small = [{ status: 'ended', since: '2004-05', storedTonnes: 1 }, { status: 'operating', since: 2006, storedTonnes: 3 }, { status: 'ended', until: 2018 }, { status: 'construction', expected: 2009 }, { status: 'construction' }];
   const few = lib.smapStartYears(small, 2007);
-  assert.deepEqual(few.years.map(item => [item.year, item.operating.length, item.ended.length]), [[2004, 0, 1], [2005, 0, 0], [2006, 1, 0], [2007, 0, 0]]);
-  assert.equal(few.unknown, 1);
+  assert.deepEqual(few.years.map(item => [item.year, item.operating.length, item.ended.length]), [[2004, 0, 1], [2005, 0, 0], [2006, 1, 0], [2007, 0, 0], [2008, 0, 0], [2009, 0, 0]]);
+  assert.deepEqual([few.known, few.unknown, few.ahead, few.undated, few.last], [2, 1, 1, 1, 2009]);
 });
 
 test('the UK part counts each UK site one time, by rock', () => {

@@ -417,7 +417,8 @@ const smapState = site => {
   const more = site.status === 'planned' && site.stage ? smapLabelOf(SMAP_STAGES, site.stage) : '';
   // A plan with an end year had a pilot before: 'Planned, permit requested, pilot 2024 to 2025'.
   const tested = site.status === 'planned' && site.until;
-  return [smapLabelOf(SMAP_STATUS, site.status) + (site.pilot && !tested ? ' (pilot)' : ''), more, (tested ? 'pilot ' : '') + smapYears(site)].filter(Boolean).join(', ');
+  const start = site.expected ? `start planned for ${site.expected}` : '';
+  return [smapLabelOf(SMAP_STATUS, site.status) + (site.pilot && !tested ? ' (pilot)' : ''), more, (tested ? 'pilot ' : '') + smapYears(site), start].filter(Boolean).join(', ');
 };
 // The sites of a group in words: '14 in operation, 3 in construction, 52 planned'.
 const smapMix = sites => SMAP_STATUS.map(([id, label]) => [sites.filter(site => site.status === id).length, label.toLowerCase()])
@@ -452,16 +453,21 @@ const smapStageRows = stores => {
     row('construction', 'In construction'), row('operating', 'In operation'), row('ended', 'Ended'), row('cancelled', 'Plan stopped'),
   ];
 };
-// The sites that started in each year, up to the last year. unknown: the sites without a start year.
-const smapStartYears = (stores, last) => {
+// The sites that started in each year, and the sites in construction at their planned year.
+// unknown: the sites that started without a known year. undated: the sites in construction without a planned year.
+const smapStartYears = (stores, now) => {
   const started = stores.filter(site => ['operating', 'ended'].includes(site.status));
-  const known = started.filter(site => site.since).map(site => ({ site, year: Number(String(site.since).slice(0, 4)) }));
-  const first = known.reduce((least, { year }) => Math.min(least, year), last);
+  const building = stores.filter(site => site.status === 'construction');
+  const known = [...started.filter(site => site.since), ...building.filter(site => site.expected)]
+    .map(site => ({ site, year: Number(String(site.status === 'construction' ? site.expected : site.since).slice(0, 4)) }));
+  const first = known.reduce((least, { year }) => Math.min(least, year), now);
+  const last = known.reduce((most, { year }) => Math.max(most, year), now);
   const years = Array.from({ length: last - first + 1 }, (_, k) => {
     const of = status => known.filter(({ site, year }) => year === first + k && site.status === status).map(({ site }) => site);
-    return { year: first + k, operating: of('operating'), ended: of('ended') };
+    return { year: first + k, operating: of('operating'), ended: of('ended'), construction: of('construction') };
   });
-  return { years, known: known.length, unknown: started.length - known.length };
+  const ahead = building.filter(site => site.expected).length;
+  return { years, last, ahead, undated: building.length - ahead, known: known.length - ahead, unknown: started.length - known.length + ahead };
 };
 // The sites with the largest stored amounts, and the share of the first five in all published amounts.
 const smapStoredRows = (stores, most) => {
@@ -1188,50 +1194,83 @@ const SmapList = ({ title, sites, onSelect }) => (
   </details>
 );
 
+// A chart below the map. The note says what the reader must know about the numbers.
 const SmapChart = ({ title, note, children }) => (
   <figure className="smap-chart">
-    <figcaption><h3>{title}</h3></figcaption>
+    <figcaption><h3>{title}</h3><p>{note}</p></figcaption>
     {children}
-    <p>{note}</p>
   </figure>
 );
+// Each dot is one site. A full dot is a site with CO₂ in the ground. A ring is a site that did not start.
+const smapSiteDots = (sites, color) => sites.map(site => <i key={site.id} data-site={site.id} className={`is-${color ? site[color] : site.status}${['operating', 'ended'].includes(site.status) ? '' : ' is-ring'}`} />);
+const SmapLegend = ({ list, rings = [] }) => <p className="smap-legend" aria-hidden="true">{list.map(id => <span key={id}><i className={`is-${id}${rings.includes(id) ? ' is-ring' : ''}`} />{smapLabelOf(SMAP_STATUS, id) || smapLabelOf(SMAP_TYPES, id)}</span>)}</p>;
 const SmapBar = ({ label, value, share, parts, tip }) => (
   <li className="smap-bar">
-    <span className="smap-bar__name">{label}</span>
+    <span>{label}</span>
     <span className="smap-bar__track">
-      <span className="smap-bar__fill" style={{ width: `${share * 100}%` }}>{parts.map(([status, size]) => size > 0 && <i key={status} className={`is-${status}`} style={{ flexGrow: size }} />)}</span>
+      <span className="smap-bar__fill" style={{ width: `${share * 100}%` }}>{parts.map(([color, size]) => size > 0 && <i key={color} className={`is-${color}`} style={{ flexGrow: size }} />)}</span>
       <b>{value}</b>
     </span>
     {tip && <span className="smap-bar__tip">{tip}</span>}
   </li>
 );
-const SmapLegend = ({ list }) => <p className="smap-legend" aria-hidden="true">{list.map(id => <span key={id}><i className={`is-${id}`} />{smapLabelOf(SMAP_STATUS, id) || smapLabelOf(SMAP_TYPES, id)}</span>)}</p>;
+
+// The dark part with the charts. It shows the name of a dot. A mouse click opens the site, and a finger gets a button for it.
+const SmapDotArea = ({ stores, onSelect, children }) => {
+  const box = useRef(null);
+  const [tip, setTip] = useState(null);
+  const show = event => {
+    const dot = event.target.closest('[data-site]');
+    if (!dot) { setTip(null); return; }
+    const [area, at] = [box.current.getBoundingClientRect(), dot.getBoundingClientRect()];
+    const half = Math.min(130, area.width / 2 - 8);
+    setTip({ site: stores.find(site => site.id === dot.dataset.site), x: Math.min(area.width - half - 8, Math.max(half + 8, at.left + at.width / 2 - area.left)), y: at.top - area.top - 7 });
+  };
+  const touch = () => window.matchMedia('(hover: none)').matches;
+  const click = event => {
+    const dot = event.target.closest('[data-site]');
+    if (touch()) { if (!event.target.closest('.smap-dot-tip')) show(event); } else if (dot) { setTip(null); onSelect(dot.dataset.site, true); }
+  };
+  return (
+    <section ref={box} className="smap-charts" id="smap-charts" aria-labelledby="smap-charts-title" onPointerOver={event => { if (event.pointerType === 'mouse') show(event); }} onPointerLeave={event => { if (event.pointerType === 'mouse') setTip(null); }} onClick={click}>
+      {children}
+      {tip && (
+        <div className="smap-dot-tip" style={{ left: tip.x, top: tip.y }}>
+          <strong>{tip.site.name}, {tip.site.country}</strong>{smapState(tip.site)}
+          {touch() && <button type="button" onClick={() => { setTip(null); onSelect(tip.site.id, true); }}>Show on the map</button>}
+        </div>
+      )}
+    </section>
+  );
+};
 
 // A part of its own for the United Kingdom, where the author of the site works. The colours show the rock.
 const SMAP_HOME = 'United Kingdom';
 const SMAP_HOME_BOX = [-7, 50, 4, 62];
 const SmapHome = ({ stores, onSelect, onPlace }) => {
-  const { list, rows, room, known, fields } = smapHome(stores, SMAP_HOME, 10);
+  const { list, rows, room, known, fields } = smapHome(stores, SMAP_HOME, 8);
   const count = status => list.filter(site => site.status === status).length;
-  const most = Math.max(...rows.map(row => row.count));
-  const rocks = sites => ['field', 'saline'].map(type => [type, sites.filter(site => site.type === type).length]);
   return (
-    <section aria-labelledby="smap-home-title">
-      <div className="smap-home__head">
+    <section className="smap-home" aria-labelledby="smap-home-title">
+      <div className="smap-charts__head">
         <h2 id="smap-home-title">In the United Kingdom</h2>
+        <SmapLegend list={['field', 'saline']} />
         <button type="button" onClick={() => onPlace(SMAP_HOME_BOX)}><SmapIcon name="pin" size={16} />Show on the map</button>
       </div>
-      <div className="smap-charts__grid">
+      <div className="smap-charts__pair">
         <SmapChart title={`${count('operating') || 'No'} UK ${count('operating') === 1 ? 'site is' : 'sites are'} in operation, and ${count('construction')} are in construction`}
-          note="Number of sites. A stopped plan includes a licence that the holder gave up. The licences come from the public register and the news of the North Sea Transition Authority.">
-          <SmapLegend list={['field', 'saline']} />
-          <ol>{rows.map(row => <SmapBar key={row.label} label={row.label} value={row.count} share={row.count / most} parts={rocks(row.sites)} tip={row.count > 0 && row.sites.map(site => site.name).join(', ')} />)}</ol>
+          note="From the public register and the news of the North Sea Transition Authority. A stopped plan can be a licence that the holder gave up.">
+          <ol>{rows.map(row => (
+            <li key={row.label} className="smap-bar">
+              <span>{row.label}</span>
+              <span className="smap-row-dots"><span className="smap-dots" aria-hidden="true">{smapSiteDots([...row.sites].sort((a, b) => a.type.localeCompare(b.type)), 'type')}</span><b>{row.count}</b></span>
+            </li>
+          ))}</ol>
         </SmapChart>
         <SmapChart title={`${fields}% of the published UK room is in old gas and oil fields`}
-          note={`Room for CO₂ in million tonnes, for the ${room.length} largest of the ${known} open UK sites that publish an amount. Some amounts are from permits, and others are early estimates. Some are for two stores together. Select a name to see the site on the map.`}>
-          <SmapLegend list={['field', 'saline']} />
+          note={`Million tonnes of CO₂, for the ${room.length} largest of ${known} open sites with an amount. Many are early estimates, and some are for two stores together.`}>
           <ol>{room.map(site => (
-            <SmapBar key={site.id} label={<button type="button" onClick={() => onSelect(site.id, true)}>{site.name}</button>} value={site.capacityMt} share={site.capacityMt / room[0].capacityMt} parts={[[site.type, 1]]} tip={`${smapState(site)}.`} />
+            <SmapBar key={site.id} label={<button type="button" onClick={() => onSelect(site.id, true)}>{site.name}</button>} value={site.capacityMt.toLocaleString('en-GB')} share={site.capacityMt / room[0].capacityMt} parts={[[site.type, 1]]} tip={`${smapState(site)}.`} />
           ))}</ol>
         </SmapChart>
       </div>
@@ -1244,51 +1283,47 @@ const SmapCharts = React.memo(({ stores, updated, onSelect, onPlace }) => {
   const stages = smapStageRows(stores);
   const planned = stores.filter(site => site.status === 'planned').length;
   const permits = stages.find(row => row.label === 'Permit granted').count;
-  const mostStages = Math.max(...stages.map(row => row.count));
-  const { years, known, unknown } = smapStartYears(stores, Number(updated.slice(0, 4)));
-  const late = years.filter(item => item.year >= 2019).reduce((sum, item) => sum + item.operating.length + item.ended.length, 0);
-  const top = Math.ceil(Math.max(...years.map(item => item.operating.length + item.ended.length)) / 5) * 5;
+  const now = Number(updated.slice(0, 4));
+  const { years, last, ahead, undated, known, unknown } = smapStartYears(stores, now);
+  const late = years.reduce((sum, item) => sum + (item.year >= 2019 ? item.operating.length + item.ended.length : 0), 0);
   const stored = smapStoredRows(stores, 8);
-  const countries = smapCountryRows(stores, 10);
+  const countries = smapCountryRows(stores, 8);
   const lead = countries.rows[0];
-  const million = tonnes => (tonnes / 1e6).toFixed(1);
   return (
-    <section className="smap-charts" id="smap-charts" aria-labelledby="smap-charts-title">
-      <h2 id="smap-charts-title">What the data shows</h2>
-      <div className="smap-charts__grid">
-        <SmapChart title={`${permits} of ${planned} planned sites have a storage permit`}
-          note="Number of sites. Each site is in one row, at the last step that our sources show. Some stopped plans are not in public lists, so their real number is probably higher.">
-          <ol>{stages.map(row => <SmapBar key={row.label} label={row.label} value={row.count} share={row.count / mostStages} parts={[[row.status, 1]]} />)}</ol>
-        </SmapChart>
-        <SmapChart title={`${late} of ${known} sites started in 2019 or later`}
-          note={`Number of sites that started in each year, with their status now. Small pilots count as one site.${unknown ? ` ${unknown} sites have no start year in our sources.` : ''}`}>
-          <SmapLegend list={['operating', 'ended']} />
-          <div className="smap-years">
-            {Array.from({ length: top / 5 }, (_, k) => <span key={k} className="smap-years__line" aria-hidden="true" style={{ bottom: `${(k + 1) * 500 / top}%` }}>{(k + 1) * 5}</span>)}
-            <ol>
-              {years.map(({ year, operating, ended }, k) => {
-                const count = operating.length + ended.length;
-                return (
-                  <li key={year} className={k > years.length / 2 ? 'is-late' : ''}>
-                    <span className="smap-years__stack" style={{ height: `${100 * count / top}%` }}>{[['operating', operating], ['ended', ended]].map(([status, list]) => list.length > 0 && <i key={status} className={`is-${status}`} style={{ flexGrow: list.length }} />)}</span>
-                    {year % 5 === 0 && <small aria-hidden="true">{year}</small>}
-                    <span className="smap-bar__tip"><strong>{year}: {count} {count === 1 ? 'site' : 'sites'}</strong>{[...operating, ...ended].map(site => site.name).join(', ')}</span>
-                  </li>
-                );
-              })}
-            </ol>
-          </div>
-        </SmapChart>
+    <SmapDotArea stores={stores} onSelect={onSelect}>
+      <div className="smap-charts__head">
+        <h2 id="smap-charts-title">Each dot is one storage site</h2>
+        <SmapLegend list={['operating', 'ended', 'construction', 'planned', 'cancelled']} rings={['construction', 'planned', 'cancelled']} />
+      </div>
+      <SmapChart title={`${late} of ${known} sites started in 2019 or later, and ${ahead} more plan to start by ${last}`}
+        note={`Sites in construction stand at their planned year. ${undated} of them have no current start year in our sources, and ${unknown} ended sites have no known year.`}>
+        <ol className="smap-years">
+          {years.map(({ year, operating, ended, construction }) => (
+            <li key={year} className={year === now + 1 ? 'is-next' : ''}>
+              <span className="visually-hidden">{year}: {smapMix([...operating, ...ended, ...construction]) || 'no sites'}</span>
+              {year === now + 1 && <em aria-hidden="true">Planned</em>}
+              <span className="smap-dots" aria-hidden="true">{smapSiteDots([...ended, ...operating, ...construction])}</span>
+              <small aria-hidden="true" className={year % 5 ? 'is-minor' : ''}>{year % 5 ? '' : year}</small>
+            </li>
+          ))}
+        </ol>
+      </SmapChart>
+      <SmapChart title={`${permits} of ${planned} planned sites have a storage permit`}
+        note="Each site stands at the last step that our sources show. Some stopped plans are not in public lists, so their real number is probably higher.">
+        <ol className="smap-steps">
+          {stages.map(row => <li key={row.label}><span className="smap-dots" aria-hidden="true">{smapSiteDots(row.sites)}</span><b>{row.count}</b><span>{row.label}</span></li>)}
+        </ol>
+      </SmapChart>
+      <div className="smap-charts__pair">
         <SmapChart title={`Five sites hold ${stored.share}% of the published stored CO₂`}
-          note={`Million tonnes of CO₂ stored, for the ${stored.rows.length} largest of the ${stored.known} sites that publish an amount. The dates of the amounts differ. Select a name to see the site on the map.`}>
+          note={`Million tonnes, for the ${stored.rows.length} largest of ${stored.known} sites with an amount. The dates of the amounts differ.`}>
           <ol>{stored.rows.map(site => (
-            <SmapBar key={site.id} label={<button type="button" onClick={() => onSelect(site.id, true)}>{site.name}</button>} value={million(site.storedTonnes)} share={site.storedTonnes / stored.rows[0].storedTonnes} parts={[[site.status, 1]]}
+            <SmapBar key={site.id} label={<button type="button" onClick={() => onSelect(site.id, true)}>{site.name}</button>} value={(site.storedTonnes / 1e6).toFixed(1)} share={site.storedTonnes / stored.rows[0].storedTonnes} parts={[[site.status, 1]]}
               tip={`${site.country}. ${smapLabelOf(SMAP_STATUS, site.status)}. ${site.storedQualifier ? `${site.storedQualifier} ` : ''}${smapAmount(site.storedTonnes)} by ${smapDate(site.storedTo)}.`} />
           ))}</ol>
         </SmapChart>
         <SmapChart title={`${lead.country}: ${lead.sites.length} of ${countries.total} open sites and plans`}
-          note="Number of sites, for the 10 countries or areas with the most entries. This is not a ranking of progress. Countries with open permit lists have more entries, and our sources are weaker for China and Russia.">
-          <SmapLegend list={['operating', 'construction', 'planned']} />
+          note="Not a ranking of progress. Countries with open permit lists have more entries, and our sources are weaker for China and Russia.">
           <ol>{countries.rows.map(({ country, sites }) => (
             <SmapBar key={country} label={country} value={sites.length} share={sites.length / lead.sites.length} tip={smapMix(sites)}
               parts={['operating', 'construction', 'planned'].map(status => [status, sites.filter(site => site.status === status).length])} />
@@ -1297,7 +1332,7 @@ const SmapCharts = React.memo(({ stores, updated, onSelect, onPlace }) => {
       </div>
       <SmapHome stores={stores} onSelect={onSelect} onPlace={onPlace} />
       <p className="smap-charts__note">The charts do not include the projects that use CO₂ to produce more oil.</p>
-    </section>
+    </SmapDotArea>
   );
 });
 
