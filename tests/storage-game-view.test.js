@@ -1,0 +1,308 @@
+// The picture of the storage game: the pure parts, and the view with stand-ins for the canvas.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const View = require('../storage-game-view.js');
+const V = View.internals;
+
+const LX = 20000, LY = 12000, NX = 80, NY = 48;
+
+// A wide dome on a gentle slope. A fault is a straight step: the down side gets the throw.
+const makeGeometry = ({ relief = 90, dip = 20, faultDown = null, throwM = 40, oldWells = [] } = {}) => {
+  const fault = faultDown ? { line: [13000, -1000, 14000, 13000], throw: throwM, limitBar: 30 } : null;
+  const onDownSide = (x, y) => {
+    if (!fault) return false;
+    const [x0, y0, x1, y1] = fault.line;
+    const east = (x - x0) * (y1 - y0) - (y - y0) * (x1 - x0) > 0;
+    return faultDown === 'east' ? east : !east;
+  };
+  const depth = (x, y) => 1300 + dip * x / LX - relief * Math.exp(-0.5 * (((x - 9000) / 4000) ** 2 + ((y - 6500) / 2800) ** 2)) + (onDownSide(x, y) ? throwM : 0);
+  const grid = (nx, ny, x0, y0, x1, y1, f) => {
+    const values = new Float32Array(nx * ny);
+    for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) values[j * nx + i] = f(x0 + (x1 - x0) * i / (nx - 1), y0 + (y1 - y0) * j / (ny - 1));
+    return values;
+  };
+  return {
+    id: 'test', lx: LX, ly: LY, nx: NX, ny: NY, dx: LX / NX, dy: LY / NY,
+    top: { nx: 241, ny: 145, values: grid(241, 145, 0, 0, LX, LY, depth) },
+    thick: { nx: 241, ny: 145, values: grid(241, 145, 0, 0, LX, LY, () => 40) },
+    around: { x0: -12000, y0: -9000, x1: 32000, y1: 21000, nx: 89, ny: 61, values: grid(89, 61, -12000, -9000, 32000, 21000, depth) },
+    faults: fault ? [fault] : [], licence: [1000, 1000, 19000, 11000], oldWells, closed: false, wellLimitBar: 64, site: { id: 'test' }
+  };
+};
+
+const makeFrame = ({ time = 5, rate = 1, phase = 'inject', wells = true } = {}) => {
+  const h = new Float32Array(NX * NY), trail = new Float32Array(NX * NY), p = new Float32Array(NX * NY);
+  for (let j = 0; j < NY; j++) {
+    for (let i = 0; i < NX; i++) {
+      const r = Math.hypot(i - 32, j - 24);
+      h[j * NX + i] = Math.max(0, 12 - 2 * r);
+      p[j * NX + i] = Math.max(0, 30 - r);
+    }
+  }
+  return {
+    phase, time, h, trail, p,
+    wells: wells ? [{ id: 1, name: 'A', kind: 'co2', x: 8125, y: 6125, rate, asked: rate, canMove: false }] : [],
+    faults: [], events: []
+  };
+};
+
+const SIZES = [[1000, 640], [1440, 900], [390, 300], [320, 260], [700, 900]];
+
+test('depth maps to height: deeper is lower, the stretch is 15 and a long slope gets less', () => {
+  const dome = V.makeSurface(makeGeometry());
+  assert.equal(dome.stretch, 15);
+  assert.ok(dome.zOf(dome.minDepth) > dome.zOf(dome.maxDepth));
+  assert.ok(Math.abs((dome.zOf(1200) - dome.zOf(1300)) - 1.5) < 1e-9, '100 m of depth is 1.5 km on the screen');
+  assert.ok(dome.zTop > dome.zMax + 2, 'the layers above have room');
+  assert.ok(dome.zBase < dome.zMin - 40 * 15 / 1000 - 1, 'the base is below the reservoir');
+  const slope = V.makeSurface(makeGeometry({ relief: 0, dip: 350 }));
+  assert.ok(slope.stretch < 10 && slope.stretch >= 8);
+});
+
+test('the layers of one column stay in order and below the sea floor', () => {
+  for (const geometry of [makeGeometry(), makeGeometry({ relief: 0, dip: 350 }), makeGeometry({ faultDown: 'east' })]) {
+    const s = V.makeSurface(geometry);
+    for (let x = 0; x <= LX; x += 500) {
+      for (const y of [0, 6500, LY]) {
+        const floor = s.zAt(x, y);
+        const H = s.horizons(x, y, floor, x / 1000, (x - s.crest.x) / 1000);
+        assert.equal(H.length, 9);
+        assert.ok(H[0] > s.zBase, 'the salt base is above the block base');
+        for (let k = 1; k < H.length; k++) assert.ok(H[k] > H[k - 1], `boundary ${k} at ${x}, ${y}`);
+        assert.ok(H[8] < s.zTop);
+      }
+    }
+  }
+});
+
+test('a fault is a clean step in the surface and in the mesh', () => {
+  const geometry = makeGeometry({ faultDown: 'east' });
+  const s = V.makeSurface(geometry);
+  const f = s.faults[0];
+  const west = s.depthAt(f.mx - 5, f.my), east = s.depthAt(f.mx + 5, f.my);
+  assert.ok(Math.abs(east - west - 40) < 2, `the step is ${(east - west).toFixed(1)} m`);
+  const mesh = V.floorMesh(s, geometry);
+  assert.ok(mesh.walls.length > 100, 'the step has a wall');
+  assert.ok(mesh.vertices.every(Number.isFinite));
+  const count = mesh.vertices.length / mesh.stride;
+  assert.ok(mesh.indices.every(i => i < count));
+  const faces = V.faceMeshes(s, mesh.walls);
+  assert.ok(faces.vertices.every(Number.isFinite));
+});
+
+test('the camera looks from the side that shows the wall of the step', () => {
+  assert.equal(V.makeSurface(makeGeometry({ faultDown: 'east' })).turn, -24);
+  assert.equal(V.makeSurface(makeGeometry({ faultDown: 'west' })).turn, 24);
+  assert.equal(V.makeSurface(makeGeometry()).turn, 24);
+});
+
+test('project and pick are inverse for both cameras at several sizes', () => {
+  for (const geometry of [makeGeometry(), makeGeometry({ faultDown: 'east' }), makeGeometry({ faultDown: 'west' }), makeGeometry({ relief: 0, dip: 350 })]) {
+    const s = V.makeSurface(geometry);
+    for (const [width, height] of SIZES) {
+      for (const [az, el] of [[s.turn, 48], [0, 90]]) {
+        const camera = V.makeCamera(s, az, el, width, height);
+        let checked = 0;
+        for (let x = 40; x < LX; x += 830) {
+          for (let y = 40; y < LY; y += 710) {
+            // A point close to a step can hide behind it.
+            if (s.faults.some(f => Math.abs(s.sideOf(f, x, y)) < 900)) continue;
+            const at = V.projectPoint(s, camera, x, y, 'top');
+            assert.ok(at.visible, `${x}, ${y} is off the canvas at ${width} x ${height}`);
+            const back = V.pickPoint(s, camera, at.left, at.top);
+            assert.ok(back, `no pick for ${x}, ${y} at ${width} x ${height}, el ${el}`);
+            assert.ok(Math.hypot(back.x - x, back.y - y) < 3, `${x}, ${y} came back as ${back.x}, ${back.y}`);
+            checked++;
+          }
+        }
+        assert.ok(checked > 200);
+      }
+    }
+  }
+});
+
+test('the whole block is on the canvas, and pick gives null outside the reservoir top', () => {
+  const s = V.makeSurface(makeGeometry());
+  for (const [width, height] of SIZES) {
+    const camera = V.makeCamera(s, 24, 48, width, height);
+    for (const x of [-LX / 2000, LX / 2000 + 0.6]) {
+      for (const y of [-LY / 2000, LY / 2000 + 0.6]) {
+        for (const z of [s.zBase, s.zTop]) {
+          const [left, top] = camera.toScreen([x, y, z]);
+          assert.ok(left >= 0 && left <= width && top >= 0 && top <= height);
+        }
+      }
+    }
+    assert.equal(V.pickPoint(s, camera, 1, 1), null);
+    assert.equal(V.pickPoint(s, camera, width - 1, height - 1), null);
+    // Just below the front edge of the floor is a cut face, not the reservoir top.
+    const edge = V.projectPoint(s, camera, 10000, 0, 'top');
+    assert.equal(V.pickPoint(s, camera, edge.left, edge.top + 6), null);
+    assert.ok(V.pickPoint(s, camera, edge.left, edge.top - 6));
+    const roof = V.projectPoint(s, camera, 9000, 6000, 'roof');
+    const top = V.projectPoint(s, camera, 9000, 6000, 'top');
+    assert.ok(roof.top < top.top && Math.abs(roof.left - top.left) < 1e-6, 'a well hangs straight down');
+  }
+});
+
+test('the pixel limits keep the canvas small', () => {
+  for (const [width, height] of [[1920, 1080], [1000, 640], [390, 300], [2560, 1440]]) {
+    for (const dpr of [1, 1.5, 2, 3]) {
+      for (const lite of [0, 1]) {
+        const k = V.renderScale(width, height, dpr, lite);
+        assert.ok(width * height * k * k <= (lite ? 0.9e6 : 1.6e6) + 1, `${width} x ${height}, dpr ${dpr}, lite ${lite}`);
+        assert.ok(k <= Math.min(dpr, 2) + 1e-9);
+      }
+    }
+  }
+});
+
+test('wells take the position from the newest list and the rate from the frame', () => {
+  const frame = makeFrame({ rate: 0 }), next = makeFrame({ rate: 1.5 });
+  const list = [{ id: 1, x: 500, y: 700 }, { id: 2, x: 900, y: 900, kind: 'water' }];
+  const still = V.mergeWells(list, frame, next, 0, 2);
+  assert.deepEqual(still.map(w => [w.x, w.rate, w.kind, w.chosen]), [[500, 0, 'co2', false], [900, 0, 'water', true]]);
+  assert.equal(V.mergeWells(list, frame, next, 0.5, null)[0].rate, 1.5);
+  assert.equal(V.mergeWells(null, frame, null, 0, 1)[0].x, 8125);
+});
+
+test('the leak starts where the CO2 meets the fault', () => {
+  const geometry = makeGeometry({ faultDown: 'east' });
+  const s = V.makeSurface(geometry);
+  const h = new Float32Array(NX * NY);
+  assert.equal(V.leakPlaces(s, geometry, h), null);
+  for (let j = 20; j < 28; j++) for (let i = 52; i < 56; i++) h[j * NX + i] = 3;
+  const found = V.leakPlaces(s, geometry, h);
+  assert.equal(found.fault, 0);
+  const f = s.faults[0];
+  for (const km of found.at) {
+    const y = f.y0 + (f.y1 - f.y0) * km * 1000 / (2 * f.half);
+    assert.ok(y > 4500 && y < 7500, `a leak at y ${y.toFixed(0)}`);
+  }
+});
+
+// ------------------------------------------------------------------ the view with stand-ins
+
+const stubCanvas = gl => {
+  const calls = { draws: 0, deleted: 0 };
+  const listeners = {};
+  const flat = new Proxy({}, {
+    get: (store, name) => {
+      if (name in store) return store[name];
+      if (name === 'createLinearGradient') return () => ({ addColorStop() {} });
+      return () => { if (name === 'clearRect') calls.draws++; };
+    },
+    set: (store, name, value) => { store[name] = value; return true; }
+  });
+  const webgl = new Proxy({}, {
+    get: (_, name) => {
+      if (/^[A-Z_0-9]+$/.test(name)) return name;
+      return (...args) => {
+        if (name === 'clear') calls.draws++;
+        if (name.startsWith('delete')) calls.deleted++;
+        if (name === 'getProgramParameter') return args[1] === 'LINK_STATUS' ? true : 0;
+        if (name === 'isContextLost') return false;
+        return name.startsWith('create') ? {} : undefined;
+      };
+    }
+  });
+  const canvas = {
+    width: 300, height: 150,
+    getContext: type => (type === '2d' ? flat : gl ? webgl : null),
+    addEventListener: (type, f) => { listeners[type] = f; },
+    removeEventListener: type => { delete listeners[type]; }
+  };
+  return { canvas, calls, listeners };
+};
+
+test('without WebGL2, or with lite 2, the view draws the map from above', () => {
+  for (const [gl, options] of [[false, {}], [true, { force2d: true }], [true, { lite: 2 }]]) {
+    const { canvas, calls } = stubCanvas(gl);
+    const view = View.create(canvas, options);
+    assert.equal(view.kind, 'canvas');
+    view.setGeometry(makeGeometry({ faultDown: 'east', oldWells: [{ x: 5000, y: 5000 }] }));
+    assert.equal(calls.draws, 0, 'no size yet, so no picture');
+    view.resize(1000, 640, 1);
+    view.setFrame(makeFrame(), null, 0);
+    assert.ok(calls.draws >= 2);
+    const at = view.project(4000, 9000, 'top');
+    const back = view.pick(at.left, at.top);
+    assert.ok(Math.hypot(back.x - 4000, back.y - 9000) < 3);
+    const above = view.project(4000, 9500, 'top');
+    assert.ok(above.top < at.top && Math.abs(above.left - at.left) < 1e-6, 'north is up');
+    assert.equal(view.pick(1, 1), null);
+    view.destroy();
+  }
+});
+
+test('it draws only when something changed', () => {
+  for (const gl of [true, false]) {
+    const { canvas, calls } = stubCanvas(gl);
+    const view = View.create(canvas, {});
+    assert.equal(view.kind, gl ? 'webgl' : 'canvas');
+    view.setGeometry(makeGeometry());
+    view.resize(1000, 640, 2);
+    const frame = makeFrame(), next = makeFrame({ time: 5 + 1 / 12 });
+    view.setFrame(frame, next, 0.25);
+    view.setWells(frame.wells, 1);
+    const before = calls.draws;
+    view.draw();
+    view.draw();
+    view.setFrame(frame, next, 0.25);
+    view.resize(1000, 640, 2);
+    view.setLayers({ pressure: true });
+    view.setCamera('block', true);
+    assert.equal(calls.draws, before);
+    view.setFrame(frame, next, 0.5);
+    assert.equal(calls.draws, before + 1);
+    view.setLayers({ pressure: false });
+    assert.equal(calls.draws, before + 2);
+    view.destroy();
+    view.setFrame(makeFrame(), null, 0);
+    assert.equal(calls.draws, before + 2, 'nothing after destroy');
+    if (gl) assert.ok(calls.deleted > 10, 'destroy frees the GPU objects');
+  }
+});
+
+test('the canvas size follows the pixel limit', () => {
+  const { canvas } = stubCanvas(true);
+  const view = View.create(canvas, { lite: 1 });
+  view.setGeometry(makeGeometry());
+  view.resize(1400, 900, 2);
+  assert.ok(canvas.width * canvas.height <= 0.9e6);
+  assert.ok(Math.abs(canvas.width / canvas.height - 1400 / 900) < 0.01);
+  view.destroy();
+});
+
+test('a lost context reports one time and stops the drawing', () => {
+  const { canvas, calls, listeners } = stubCanvas(true);
+  let lost = 0;
+  const view = View.create(canvas, { onLost: () => { lost++; } });
+  view.setGeometry(makeGeometry());
+  view.resize(800, 500, 1);
+  const before = calls.draws;
+  const event = { preventDefault() {} };
+  listeners.webglcontextlost(event);
+  listeners.webglcontextlost(event);
+  view.setFrame(makeFrame(), null, 0);
+  assert.equal(lost, 1);
+  assert.equal(calls.draws, before);
+  view.destroy();
+});
+
+test('a lost game draws with reduced motion, and a rewind clears it', () => {
+  const { canvas, calls } = stubCanvas(true);
+  const view = View.create(canvas, { reduced: true });
+  view.setGeometry(makeGeometry({ faultDown: 'east' }));
+  view.resize(1000, 640, 1);
+  for (const cause of ['fault-co2', 'fault-pressure', 'old-well', 'licence', 'time']) {
+    const frame = { ...makeFrame({ phase: 'failed' }), faults: [{ bar: 31, ratio: 1.02, distance: 0 }], events: [{ type: 'lost', cause }] };
+    const before = calls.draws;
+    view.setFrame(frame, null, 0);
+    assert.ok(calls.draws > before, cause);
+    view.setCamera('above', true);
+    view.setCamera('block', true);
+    view.setFrame(makeFrame(), null, 0);
+  }
+  view.destroy();
+});
