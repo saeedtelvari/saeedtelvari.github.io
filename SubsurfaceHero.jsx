@@ -2017,7 +2017,7 @@ const HeroName = ({ variant }) => {
   }, []);
 
   return (
-    <h1 ref={titleRef} id="hero-name" className="hero-name" data-name-style={variant} aria-label="Sa’eed Telvari">
+    <h1 ref={titleRef} id="hero-name" className="hero-name" data-name-style={variant} data-flow={heroNameFlows() ? 'dry' : undefined} aria-label="Sa’eed Telvari">
       {['Sa\u2019eed', 'Telvari'].map((word, index) => (
         <React.Fragment key={word}>
           {index > 0 && ' '}
@@ -2034,6 +2034,7 @@ const HeroName = ({ variant }) => {
           </span>
         </React.Fragment>
       ))}
+      <HeroNameFlow titleRef={titleRef} />
     </h1>
   );
 };

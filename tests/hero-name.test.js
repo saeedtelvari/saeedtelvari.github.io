@@ -28,7 +28,7 @@ test('name interaction stays bounded and stops for touch, reduced motion, scroll
   let effect, frame;
   vm.runInNewContext(bundle.slice(start, end) + '\nHeroName({ variant: "contour" });', {
     useRef: () => ({ current: title }), useEffect: fn => { effect = fn; },
-    React: { createElement: () => ({}) },
+    React: { createElement: () => ({}) }, HeroNameFlow: () => null, heroNameFlows: () => false,
     window: { ...events, matchMedia: () => motion,
       requestAnimationFrame: fn => { frame = fn; return 1; },
       cancelAnimationFrame: () => { frame = null; } },

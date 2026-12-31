@@ -1012,6 +1012,7 @@ body:has(#app-loader) .hero-rain-drop { animation-play-state: paused; }
 
 .hero-name {
   display: inline-block;
+  position: relative;
   margin: 0;
   /* Paint the fill on the ink only: the global h1 gradient fills outline copies too. */
   background: none;
@@ -1086,10 +1087,30 @@ body:has(#app-loader) .hero-rain-drop { animation-play-state: paused; }
 
 .hero-name[data-name-style="contour"] .hero-name-ink {
   background-image:
-    repeating-linear-gradient(174deg, transparent 0 6px, rgba(37, 67, 90, .2) 6px 6.6px, transparent 6.6px 12px),
+    var(--name-lines, repeating-linear-gradient(174deg, transparent 0 6px, rgba(37, 67, 90, .2) 6px 6.6px, transparent 6.6px 12px)),
     linear-gradient(165deg, #f6f9fc 12%, #d5e4ef 44%, #b0c7da 72%, #d9e7f1);
-  animation: heroContourFill 850ms var(--ease-emil-out) var(--name-delay) both;
+  background-size: var(--name-lines-size, auto), auto;
+  background-position: var(--name-lines-at, 0 0), 0 0;
+  background-repeat: var(--name-lines-repeat, repeat), repeat;
+  animation: none;
 }
+
+/* The flow through the name (HeroNameArt.jsx). The letters are dry rock first, so the name is readable at once.
+   The canvas has the same letters. It draws the fluid, then it fades and the text of the page stays. */
+.hero-name[data-flow="dry"] .hero-name-ink { background-image: linear-gradient(#a2b6c9, #a2b6c9); }
+.hero-name[data-flow="ready"] .hero-name-ink { background-image: linear-gradient(#96aabf, #96aabf); }
+.hero-name[data-flow="wet"] .hero-name-ink { opacity: 0; }
+.hero-name[data-flow]:not([data-flow="done"]) .hero-name-contours { opacity: 0; }
+.hero-name-contours { transition: opacity 600ms ease; }
+.hero-name-flow {
+  position: absolute;
+  z-index: 2;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 350ms ease;
+}
+.hero-name[data-flow="ready"] .hero-name-flow,
+.hero-name[data-flow="wet"] .hero-name-flow { opacity: 1; }
 
 .hero-name[data-name-style="contour"] .hero-name-ink::before { display: none; }
 
@@ -1102,7 +1123,6 @@ body:has(#app-loader) .hero-rain-drop { animation-play-state: paused; }
   -webkit-text-stroke: 0.55px currentColor;
   pointer-events: none;
   opacity: .09;
-  animation: heroContourCore 850ms var(--ease-emil-out) var(--name-delay) both;
 }
 
 .hero-name-contours {
@@ -1121,7 +1141,6 @@ body:has(#app-loader) .hero-rain-drop { animation-play-state: paused; }
   opacity: calc(.18 - var(--contour-depth) * .018);
   transform: translate(calc(var(--contour-depth) * .3px), calc(var(--contour-depth) * .2px));
   transition: transform 240ms var(--ease-emil-out), opacity 200ms ease;
-  animation: heroContourTrace 700ms var(--ease-emil-out) calc(var(--name-delay) + var(--contour-depth) * 45ms) backwards;
 }
 
 .hero-name-contour:nth-child(even) { color: #719baa; }
@@ -1136,24 +1155,6 @@ body:has(#app-loader) .hero-rain-drop { animation-play-state: paused; }
   opacity: 0;
   clip-path: ellipse(28% 160% at var(--name-light-x, 30%) 50%);
   transition: opacity 200ms ease;
-}
-
-@keyframes heroContourFill {
-  0%, 18% { opacity: 0; clip-path: inset(0 100% 0 0); }
-  55% { opacity: .82; }
-  100% { opacity: 1; clip-path: inset(0 0 0 0); }
-}
-
-@keyframes heroContourCore {
-  0% { opacity: 0; clip-path: inset(0 0 0 0); }
-  5%, 20% { opacity: .85; clip-path: inset(0 0 0 0); }
-  100% { opacity: .09; clip-path: inset(0 0 0 0); }
-}
-
-@keyframes heroContourTrace {
-  0% { opacity: 0; clip-path: inset(0 100% 0 0); }
-  35% { opacity: calc(.65 - var(--contour-depth) * .045); }
-  100% { opacity: calc(.18 - var(--contour-depth) * .018); clip-path: inset(0 0 0 0); }
 }
 
 @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {

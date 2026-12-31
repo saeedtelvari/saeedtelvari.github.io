@@ -33,6 +33,7 @@ https.get('https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.5/babel.
       'HeroWaterLive.jsx',
       'HeroWaterLife.js',
       'HeroSurvey.jsx',
+      'HeroNameFlow.js', 'HeroNameArt.jsx',
       'SubsurfaceHero.jsx',
       'GeologicalBones.js', 'GeologicalDescent.jsx',
       'HomeSections.jsx',

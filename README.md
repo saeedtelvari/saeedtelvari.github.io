@@ -33,7 +33,8 @@ React 18 (UMD) components. Babel precompiles them into three bundles. There are 
      - **Memory.** The rock photos are grey tiles with no seam, made before (`assets/rock-*.webp`), because filters and masks inside SVG patterns keep many large copies in graphics memory. The soft light in the lower rock has a canvas at a third of the resolution, and the skeletons that the light finds have a second canvas that is only as large as necessary. The model worker stops after its one run.
      - **Phones and tablets (`SiteLite.js`).** A touch screen gets a light version, because its browser closes a page that uses too much graphics memory: no rock photos, no blending or blur, no WebGL sea, no canvas over the lower rock, low-resolution canvases and fewer frames. A mark in `localStorage` shows that the page is open and in view. If the mark is still there at the next visit, the browser closed the page by itself, and a still version loads for a week. To see the versions on a computer, open `index.html#lite=1` or `index.html#lite=2`.
      - **Fast first paint.** `#app-loader` in `index.html` holds a static copy of the role, the name and the summary, with the same classes as the React hero. The visitor reads them before React runs. The loader is `aria-hidden`, so screen readers hear the text once. The Google Fonts stylesheet loads without blocking the render.
-   - **Hero model (`hero-geology.js`).** The page, `hero-simulation-worker.js` and the tests share it. It is a conservative sharp-interface VE model:
+   - **Name (`HeroNameFlow.js`, `HeroNameArt.jsx`, `hero-name-worker.js`).** The name is a small reservoir. The letters are sand with random beds, the gaps are tight rock, and the apostrophe is the well. A worker solves a two-phase flow (Darcy pressure, upwind saturation) on about 165 × 18 cells one time per page load. The two ends of the name are the producers, and each one shuts when the fluid reaches it. Wet sand then soaks the sand that the flow left behind. The canvas draws the front in about 3 seconds, then it goes away and the text of the page stays. The fine lines in the finished letters are the positions of the front in that run. Reduced motion and the still version show the finished name at once.
+  - **Hero model (`hero-geology.js`).** The page, `hero-simulation-worker.js` and the tests share it. It is a conservative sharp-interface VE model:
      - residual-trapping hysteresis;
      - fault contacts that balance the gas-water level;
      - fault leakage into an overlying aquifer once the mobile column passes the fault rock's entry height;
@@ -91,7 +92,7 @@ The spec is `docs/superpowers/specs/2026-10-25-homepage-story-design.md`.
 
 | Bundle | Source files | Loaded by |
 | --- | --- | --- |
-| `bundle.js` | `Primitives.jsx`, `site-content.js`, `Header.jsx`, `Footer.jsx`, `hero-geology.js`, `HeroTransfer.js`, `HeroLight.js`, `HeroWeather.js`, `HeroPace.js`, `HeroWaves.js`, `HeroSea.jsx`, `SubsurfaceHero.jsx`, `GeologicalBones.js`, `GeologicalDescent.jsx`, `HomeSections.jsx`, `CVPage.jsx`, `App.jsx` | All four pages. It is last on each page. |
+| `bundle.js` | `Primitives.jsx`, `site-content.js`, `Header.jsx`, `Footer.jsx`, `hero-geology.js`, `HeroTransfer.js`, `HeroLight.js`, `HeroWeather.js`, `HeroPace.js`, `HeroWaves.js`, `HeroSea.jsx`, `HeroNameFlow.js`, `HeroNameArt.jsx`, `SubsurfaceHero.jsx`, `GeologicalBones.js`, `GeologicalDescent.jsx`, `HomeSections.jsx`, `CVPage.jsx`, `App.jsx` | All four pages. It is last on each page. |
 | `story-bundle.js` | `story-content.js`, `ve2d-model.js`, `story-geometry.js`, `StoryStage.jsx`, `StoryChapters.jsx`, `StoryEarth.jsx`, `StoryFields.jsx`, `StoryRock.jsx`, `StoryBlock.jsx`, `StoryPage.jsx` | `ve-story.html` only, before `bundle.js`. |
 | `hackathon-bundle.js` | `hackathon-data.js`, `HackathonPage.jsx`, `HackathonAgent.jsx`, `HackathonBuilder.jsx` | `geohackathon.html` only, before `bundle.js`. |
 | `storage-map-bundle.js` | `StorageMapPage.jsx` | `storage-map.html` only, before `bundle.js`. |
@@ -125,6 +126,7 @@ The spec is `docs/superpowers/specs/2026-10-25-homepage-story-design.md`.
 | `hero-geology.js`, `hero-simulation-worker.js`, `SubsurfaceHero.jsx` | The hero's geometry, model and rendering, with the platform and the carrier. |
 | `HeroWater.jsx`, `HeroWaterLive.jsx`, `HeroWaterLife.js` | The hero's water band: the jacket to the seabed, the seabed and what stands on it, the live water canvas, and the animals and the ROV. The mouse or a tap leads the ROV. |
 | `HeroPace.js` | The light mode for slow computers. |
+| `HeroNameFlow.js`, `HeroNameArt.jsx`, `hero-name-worker.js` | The flow through the name in the hero. |
 | `HeroWaves.js` | The sea state: the wave spectrum and its slow change. |
 | `HeroSea.jsx` | The hero sea: the WebGL shader and its SVG fallback. |
 | `HeroTransfer.js` | The hose, the cargo of the carrier and the fill of the line to the well. |
