@@ -200,6 +200,7 @@ html:root.site-bet .app-header--site.is-scrolled .app-header__bar { background: 
   .ibet-play, .ibet--result .ibet-play { grid-template-columns: minmax(0, 1fr); gap: 18px; padding-bottom: 28px; }
   .ibet-bet-area { order: 1; }
   .ibet-result { order: 2; }
+  .ibet--result .ibet-result { order: 0; }
   .ibet-know { order: 3; }
   .ibet-graph { flex: none; height: 320px; }
   .ibet-section { height: 300px; }

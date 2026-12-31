@@ -173,7 +173,7 @@ const IbCracks = ({ x, y, reach, shown }) => {
   if (!shown) return null;
   return (
     <g className="ibet-cracks" transform={`translate(${x} ${y}) scale(${reach})`}>
-      {paths.map((d, i) => <path key={i} d={d} pathLength="1" strokeWidth={1.6 / reach} />)}
+      {paths.map((d, i) => <path key={i} d={d} pathLength="1" strokeWidth={1.1 / reach} />)}
     </g>
   );
 };
@@ -338,7 +338,7 @@ const IbSection = React.memo(({ state, flow, label }) => {
           {flow.year > 0 && <text x={gauge.x + 18} y={(limitY + gauge.base) / 2 + 3} className="ibet-gauge__year">year {ibYearOf(flow.year)} of {flow.years}</text>}
         </g>
 
-        <IbCracks x={mid} y={sandTop + thick / 2} reach={ibClamp(blockWidth * 0.2, 34, 110)} shown={flow.cracked} />
+        <IbCracks x={mid} y={sandTop + thick / 2} reach={ibClamp(blockWidth * 0.11, 24, 54)} shown={flow.cracked} />
       </svg>
     );
   }
@@ -536,10 +536,13 @@ const IbResult = ({ result, last, onNext }) => {
 // ---- the end
 const IbMini = ({ item }) => {
   const x = years => 4 + 112 * years / 30;
-  const y = rate => 66 - 60 * Math.min(rate, item.rateMax * 1.05) / item.rateMax;
+  const top = item.rateMax * 1.05;
+  const y = rate => 66 - 60 * Math.min(rate, top) / item.rateMax;
+  // The curve starts where it enters the picture.
+  const from = Math.max(0.3, InjectionBet.safeYears(item.truth, top));
   const points = [];
   for (let i = 0; i <= 30; i++) {
-    const years = 0.3 + 29.7 * Math.pow(i / 30, 1.6);
+    const years = from + (30 - from) * Math.pow(i / 30, 1.6);
     points.push([x(years), y(InjectionBet.safeRate(item.truth, years))]);
   }
   return (
@@ -822,7 +825,7 @@ const InjectionBetPage = () => {
                 </div>
                 <div className="ibet-send">
                   <fieldset className="ibet-stake" disabled={phase !== 'bet'}>
-                    <legend>Stake {ibChips(chips * stake)} chips</legend>
+                    <legend>Stake {ibChips(chips * stake)} chips, win up to {ibChips(chips * stake * 2)}</legend>
                     {InjectionBet.STAKES.map(value => (
                       <label key={value}>
                         <input type="radio" name="ibet-stake" checked={stake === value} onChange={() => setStake(value)} />
