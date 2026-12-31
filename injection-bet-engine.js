@@ -185,7 +185,7 @@
 
   // The top of the rate axis of a field. It comes from the data of all players, not from the real field.
   const rateTop = spec => {
-    const raw = safeRate(spec.medians, YEARS_MIN) * 1.5;
+    const raw = safeRate(spec.medians, YEARS_MIN) * 1.15;
     const unit = Math.pow(10, Math.floor(Math.log10(raw)));
     return [1, 1.2, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10].find(step => step * unit >= raw) * unit;
   };

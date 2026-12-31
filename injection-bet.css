@@ -1,0 +1,249 @@
+/* injection-bet.css: "The injection bet" (injection-bet.html) only.
+   Light and quiet: one section through the rock, then the data and the bet on the same pale ground. */
+html.site-bet {
+  --ibet-ground: #edf0ea;
+  --ibet-floor: #e4e5d8;
+  --ibet-ink: #22323a;
+  --ibet-soft: #55656b;
+  --ibet-rule: #c5ccc4;
+  --ibet-water: #2c6a94;
+  --ibet-limit: #a9432c;
+  --ibet-type: 'Alegreya Sans', 'Segoe UI', system-ui, sans-serif;
+  --ibet-title: 'Alegreya', Georgia, serif;
+  --site-header-h: 56px;
+  --sim-bg: var(--ibet-ground);
+  --sim-surface: #f6f7f2;
+  --sim-ink: var(--ibet-ink);
+  --sim-ink-muted: var(--ibet-soft);
+  --sim-rule: var(--ibet-rule);
+  --sim-rule-strong: #a9b3ab;
+  --sim-accent: #235a80;
+  --sim-accent-soft: #dfe6e4;
+  --sim-focus: #235a80;
+  --sim-font-head: var(--ibet-type);
+  --sim-font-ui: var(--ibet-type);
+  color-scheme: light;
+}
+
+/* The shared header on the light page. */
+.site-bet .app-header--site .app-header__bar,
+html:root.site-bet .app-header--site.is-scrolled .app-header__bar { background: var(--ibet-ground); border-bottom: 1px solid var(--ibet-rule); -webkit-backdrop-filter: none; backdrop-filter: none; }
+.site-bet .app-header__logo--named { display: flex; align-items: center; gap: 10px; text-decoration: none; }
+.site-bet .app-header__logo img { width: 34px; height: 34px; }
+.site-bet .app-header__brand strong { color: var(--ibet-ink); font: 700 16px var(--ibet-type); }
+.site-bet .app-header__brand small, .site-bet .app-nav__link[aria-current]::after { display: none; }
+.site-bet .app-nav__link { font-size: 15.5px; }
+.site-bet .app-nav__link[aria-current] { background: none; border-color: transparent; }
+.site-bet .app-header__menu { background: transparent; }
+.site-bet .app-drawer__backdrop { background: rgba(34, 50, 58, .45); }
+.site-bet .btn--quiet { border-color: var(--sim-rule-strong); }
+
+.ibet { padding-top: var(--site-header-h); color: var(--ibet-ink); background: var(--ibet-ground); font: 16px/1.4 var(--ibet-type); font-variant-numeric: tabular-nums lining-nums; }
+.ibet h1, .ibet h2, .ibet p, .ibet ul, .ibet ol, .ibet dl, .ibet dd, .ibet fieldset { margin: 0; padding: 0; text-align: left; letter-spacing: 0; }
+.ibet ul, .ibet ol { list-style: none; }
+.ibet h2 { color: inherit; font: 700 19px/1.3 var(--ibet-type); }
+.ibet p { font-size: 16px; line-height: 1.4; }
+.ibet strong { font-weight: 700; }
+.ibet button, .ibet input { font: inherit; color: inherit; }
+.ibet button { min-height: 38px; padding: 0 14px; border-radius: 6px; cursor: pointer; touch-action: manipulation; }
+.ibet button:disabled { cursor: default; }
+.ibet :focus-visible { outline: 2px solid var(--ibet-water); outline-offset: 2px; box-shadow: none; }
+.ibet-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.ibet-defs { position: absolute; }
+
+/* ---- the first screen */
+.ibet-stage { position: relative; display: flex; flex-direction: column; scroll-margin-top: var(--site-header-h); }
+.ibet-top { position: absolute; z-index: 1; top: 0; right: 0; left: 0; display: flex; align-items: baseline; gap: 6px 28px; padding: 10px clamp(16px, 2.6vw, 44px) 0; pointer-events: none; }
+.ibet .ibet-top h1 { color: inherit; font: 500 32px/1.15 var(--ibet-title); }
+.ibet .ibet-top__field { font-size: 17px; }
+.ibet .ibet-top__chips { margin-left: auto; font-size: 17px; white-space: nowrap; }
+.ibet .ibet-top__chips strong { font-size: 30px; line-height: 1; }
+.ibet-section { height: clamp(215px, calc(100svh - var(--site-header-h) - 500px), 420px); overflow: hidden; }
+.ibet-section svg { display: block; }
+
+/* the rock */
+.ibet-mark { fill: none; stroke: rgba(34, 50, 58, .26); stroke-width: 1; }
+.ibet-mark--pale { stroke: rgba(34, 50, 58, .15); }
+.ibet-mark-sand { fill: rgba(112, 82, 34, .36); }
+.ibet-bedline { fill: none; stroke: rgba(34, 50, 58, .28); stroke-width: .8; }
+.ibet-bedline--strong { stroke: rgba(34, 50, 58, .55); stroke-width: 1.1; }
+.ibet-fault { stroke: var(--ibet-ink); stroke-width: 1.6; }
+.ibet-surface { fill: none; stroke: var(--ibet-ink); stroke-width: 1.4; }
+.ibet-well path, .ibet-well line { fill: none; stroke: var(--ibet-ink); stroke-width: 1.8; }
+.ibet-unused rect { fill: none; stroke: var(--ibet-ink); stroke-width: 1; stroke-dasharray: 3 4; opacity: .6; }
+.ibet-unused text { fill: var(--ibet-ink); font: 500 15px var(--ibet-type); paint-order: stroke; stroke: #dfc08a; stroke-width: 5px; }
+.ibet-gauge text { fill: var(--ibet-ink); font: 500 14px var(--ibet-type); paint-order: stroke; stroke: rgba(237, 240, 234, .85); stroke-width: 3.5px; stroke-linejoin: round; }
+.ibet-gauge text.ibet-gauge__year { font-weight: 700; font-size: 17px; }
+.ibet-gauge__tube { fill: #f8f9f5; stroke: var(--ibet-ink); stroke-width: 1.2; }
+.ibet-gauge__fill { fill: var(--ibet-water); }
+.ibet-gauge__fill.is-over { fill: var(--ibet-limit); }
+.ibet-gauge__limit { stroke: var(--ibet-limit); stroke-width: 2.2; }
+.ibet-gauge__doubt { fill: var(--ibet-limit); opacity: .2; }
+.ibet-cracks path { fill: none; stroke: #3b231d; stroke-linejoin: round; stroke-dasharray: 1; animation: ibet-draw .6s ease-out both; }
+@keyframes ibet-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+
+/* ---- the two columns under the section. The pale rock goes on behind them. */
+.ibet-play {
+  display: grid; grid-template-columns: minmax(0, 6fr) minmax(0, 7fr); gap: 0 clamp(24px, 3.6vw, 64px);
+  padding: 6px clamp(16px, 2.6vw, 44px) 14px;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='640' height='190' fill='none' stroke='%2322323a' stroke-opacity='.07'%3E%3Cpath d='M0 36C110 28 210 46 330 39S540 27 640 36M0 101C130 110 250 92 380 99S560 112 640 101M0 158C90 151 230 166 350 160S540 149 640 158'/%3E%3Cpath d='M40 68h22M190 130h30M420 64h18M520 134h26M300 176h20' /%3E%3C/svg%3E"),
+    linear-gradient(var(--ibet-floor), var(--ibet-ground) 75%);
+}
+.ibet--result .ibet-play { grid-template-columns: minmax(0, 10fr) minmax(0, 11fr) minmax(0, 12fr); gap: 0 clamp(20px, 2.4vw, 44px); }
+.ibet-know, .ibet-bet-area, .ibet-result { min-width: 0; }
+
+.ibet .ibet-know__story { margin-top: 2px; color: var(--ibet-soft); }
+.ibet-rows { margin-top: 6px !important; }
+.ibet-rows li { display: grid; grid-template-columns: 108px minmax(50px, 1fr) 108px 188px; align-items: center; gap: 12px; min-height: 48px; border-top: 1px solid var(--ibet-rule); }
+.ibet-rows__name { font-weight: 500; }
+.ibet-rows__band { display: block; width: 100%; height: 22px; }
+.ibet-rows__band rect.is-tested { filter: saturate(1.3); }
+.ibet-rows__axis { stroke: var(--ibet-rule); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.ibet-rows__truth { stroke: var(--ibet-ink); stroke-width: 2.5; vector-effect: non-scaling-stroke; }
+.ibet-rows__range { white-space: nowrap; }
+.ibet-rows__range strong, .ibet-rows__range small { display: block; line-height: 1.2; }
+.ibet-rows__range small { color: var(--ibet-soft); font-size: 14px; }
+.ibet .ibet-clue { justify-self: stretch; border: 1px solid #8d9b93; background: rgba(255, 255, 255, .45); font-size: 15px; line-height: 1.2; white-space: nowrap; padding: 0 8px; }
+.ibet .ibet-clue span { color: var(--ibet-soft); }
+.ibet .ibet-clue:hover:not(:disabled) { border-color: var(--ibet-water); background: #fff; }
+.ibet .ibet-clue:disabled { opacity: .5; }
+.ibet-rows__done { justify-self: center; color: var(--ibet-soft); font-size: 14.5px; }
+.ibet-rows.is-locked li { grid-template-columns: 104px minmax(40px, 1fr) 108px; }
+.ibet .ibet-know__note { margin-top: 6px; color: var(--ibet-soft); font-size: 14px; }
+
+.ibet-bet-area { display: flex; flex-direction: column; }
+.ibet-bet-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 26px; }
+.ibet-switch { display: inline-flex; align-items: center; gap: 7px; min-height: 26px; font-size: 15px; cursor: pointer; }
+.ibet-switch input { width: 17px; height: 17px; margin: 0; accent-color: var(--ibet-water); }
+.ibet .ibet-intro { margin-top: 2px; font-size: 15px; font-weight: 500; }
+.ibet-graph { flex: 1 1 192px; min-height: 150px; margin-top: 2px; position: relative; }
+.ibet-graph svg { position: absolute; inset: 0; display: block; overflow: visible; user-select: none; }
+.ibet-graph text { fill: var(--ibet-soft); font: 400 14px var(--ibet-type); }
+.ibet-graph text.ibet-halo { paint-order: stroke; stroke: var(--ibet-floor); stroke-width: 4px; }
+.ibet-grid { stroke: var(--ibet-rule); stroke-width: 1; opacity: .7; }
+.ibet-axis { fill: none; stroke: var(--ibet-soft); stroke-width: 1.2; }
+.ibet-bet { fill: rgba(44, 106, 148, .16); }
+.ibet-bet.is-lost { fill: rgba(169, 67, 44, .18); }
+.ibet-bet__fill { fill: rgba(44, 106, 148, .34); }
+.ibet-bet__edge { fill: none; stroke: var(--ibet-water); stroke-width: 2; }
+.ibet-hatchline { stroke: rgba(34, 50, 58, .5); stroke-width: 1.4; }
+.ibet-rent { stroke: var(--ibet-soft); stroke-width: 1; stroke-dasharray: 5 4; }
+.ibet-line { fill: none; stroke: #4d7180; stroke-width: 1; opacity: .42; }
+.ibet-line.is-cut { stroke: var(--ibet-limit); opacity: .62; }
+.ibet--result .ibet-line { opacity: .24; }
+.ibet-real { fill: none; stroke: var(--ibet-ink); stroke-width: 2.4; }
+.ibet-graph .ibet-real { stroke-dasharray: 1; animation: ibet-draw 1.1s ease-out both; }
+.ibet-handle { cursor: grab; touch-action: none; }
+.ibet-handle:active { cursor: grabbing; }
+.ibet-handle__hit { fill: transparent; touch-action: none; }
+.ibet-handle__ring { fill: #fff; stroke: var(--ibet-water); stroke-width: 2.4; }
+.ibet-handle__dot { fill: var(--ibet-water); }
+.ibet .ibet-caption { margin-top: 2px; color: var(--ibet-soft); font-size: 14px; line-height: 1.35; }
+
+.ibet-sliders { display: grid; grid-template-columns: 1fr 1fr; gap: 0 28px; margin-top: 6px; }
+.ibet-sliders label { display: block; }
+.ibet-sliders input { display: block; width: 100%; height: 28px; margin: 0; accent-color: var(--ibet-water); cursor: pointer; }
+.ibet-send { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 6px 24px; margin-top: 2px; }
+.ibet-stake { display: flex; border: 0; }
+.ibet-stake legend { padding: 0; font-size: 14px; color: var(--ibet-soft); }
+.ibet-stake label { position: relative; display: block; }
+.ibet-stake input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.ibet-stake span { display: flex; align-items: center; justify-content: center; min-width: 58px; height: 38px; border: 1px solid #8d9b93; margin-left: -1px; pointer-events: none; }
+.ibet-stake label:first-of-type span { border-radius: 6px 0 0 6px; margin-left: 0; }
+.ibet-stake label:last-of-type span { border-radius: 0 6px 6px 0; }
+.ibet-stake input:checked + span { background: var(--ibet-ink); border-color: var(--ibet-ink); color: #fff; }
+.ibet-stake input:focus-visible + span { outline: 2px solid var(--ibet-water); outline-offset: 2px; }
+.ibet .ibet-total { margin-left: auto; padding-bottom: 8px; white-space: nowrap; }
+.ibet .ibet-go { min-height: 42px; padding: 0 24px; border: 1px solid var(--ibet-water); background: var(--ibet-water); color: #fff; font-weight: 700; font-size: 17px; }
+.ibet .ibet-go:hover:not(:disabled) { background: #235a80; }
+.ibet .ibet-go:disabled { opacity: .65; }
+.ibet .ibet-plain { min-height: 42px; border: 1px solid #8d9b93; background: transparent; }
+
+/* ---- the result of one field */
+.ibet-result { display: flex; flex-direction: column; gap: 9px; }
+.ibet .ibet-result__head { font-size: 19px; font-weight: 700; line-height: 1.3; }
+.ibet .ibet-result__head.is-lost { color: var(--ibet-limit); }
+.ibet-marks { display: block; width: 100%; max-width: 330px; height: auto; }
+.ibet-mark-held { fill: var(--ibet-water); }
+.ibet-mark-cracked { fill: none; stroke: var(--ibet-limit); stroke-width: 2; }
+.ibet .ibet-result__odds p { margin-top: 3px; }
+.ibet-bars div { display: grid; grid-template-columns: 148px minmax(30px, 1fr) auto; align-items: center; gap: 10px; min-height: 22px; font-size: 14.5px; }
+.ibet-bar { display: block; height: 10px; }
+.ibet-bar--you { background: var(--ibet-water); }
+.ibet-bar--best { background: var(--ibet-ink); }
+.ibet-bar--room { background: #dfc08a; box-shadow: inset 0 0 0 1px rgba(34, 50, 58, .35); }
+.ibet-bars__value { white-space: nowrap; }
+.ibet .ibet-result__sum, .ibet .ibet-result__wise { font-size: 14.5px; line-height: 1.38; color: var(--ibet-soft); }
+.ibet-result .ibet-go { align-self: flex-start; }
+
+/* ---- the end */
+.ibet-end { padding: 18px clamp(16px, 2.6vw, 44px) 36px; background: linear-gradient(var(--ibet-floor), var(--ibet-ground) 75%); }
+.ibet .ibet-end h2 { font: 500 30px/1.2 var(--ibet-title); }
+.ibet .ibet-end p { margin-top: 6px; }
+.ibet .ibet-end ol { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 18px; margin-top: 18px; max-width: 1100px; }
+.ibet-end li svg { display: block; width: 100%; height: auto; }
+.ibet-end li svg .ibet-real { stroke-width: 1.6; }
+.ibet .ibet-end li p { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 8px; margin-top: 2px; }
+.ibet-end li strong.is-lost { color: var(--ibet-limit); }
+.ibet-end__actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 20px; }
+.ibet .ibet-end__copied { min-height: 22px; color: var(--ibet-soft); }
+
+/* ---- the text below the game */
+.ibet-about { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 32px 64px; max-width: 1100px; margin: 0 auto; padding: 56px clamp(16px, 2.6vw, 44px) 64px; }
+.ibet .ibet-about p { margin-top: 10px; max-width: 66ch; line-height: 1.55; }
+.ibet .ibet-about .ibet-formula { font-size: 18px; font-weight: 500; overflow-wrap: anywhere; }
+
+/* ---- a middle screen: one column for the data below the bet */
+@media (max-width: 1099px) {
+  .ibet-play, .ibet--result .ibet-play { grid-template-columns: minmax(0, 1fr); gap: 18px; padding-bottom: 28px; }
+  .ibet-bet-area { order: 1; }
+  .ibet-result { order: 2; }
+  .ibet-know { order: 3; }
+  .ibet-graph { flex: none; height: 320px; }
+  .ibet-section { height: 300px; }
+  .ibet-stage + .ibet-sr + .ibet-play { padding-top: 10px; }
+}
+
+@media (max-width: 960px) {
+  html.site-bet { --site-header-h: 50px; }
+  .site-bet .app-header__menu { width: 38px; height: 38px; }
+}
+
+/* ---- a phone */
+@media (max-width: 699px) {
+  .ibet-top { position: static; flex-wrap: wrap; padding-top: 8px; padding-bottom: 4px; }
+  .ibet .ibet-top h1 { font-size: 24px; }
+  .ibet .ibet-top__chips { font-size: 15px; }
+  .ibet .ibet-top__chips strong { font-size: 24px; }
+  .ibet .ibet-top__field { order: 3; width: 100%; font-size: 16px; }
+  .ibet-section { height: 190px; }
+  .ibet-graph { height: 270px; }
+  .ibet-sliders { grid-template-columns: 1fr; gap: 6px; }
+  .ibet-send { gap: 10px; }
+  .ibet .ibet-total { padding-bottom: 8px; }
+  .ibet-send .ibet-go { width: 100%; }
+  .ibet-rows li, .ibet-rows.is-locked li { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "name range" "band act"; gap: 2px 12px; padding: 8px 0; }
+  .ibet-rows.is-locked li { grid-template-areas: "name range" "band band"; }
+  .ibet-rows__name { grid-area: name; }
+  .ibet-rows__range { grid-area: range; text-align: right; }
+  .ibet-rows__band { grid-area: band; }
+  .ibet .ibet-clue, .ibet-rows__done { grid-area: act; justify-self: end; text-align: right; }
+  .ibet-bars div { grid-template-columns: minmax(0, 1fr) auto; gap: 0 10px; margin-bottom: 4px; }
+  .ibet-bars dd:first-of-type { grid-area: 2 / 1 / 3 / 3; }
+  .ibet-bars__value { grid-area: 1 / 2; }
+  .ibet .ibet-end ol { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ibet-end__actions button { width: 100%; }
+  .ibet-about { grid-template-columns: minmax(0, 1fr); padding-top: 36px; }
+}
+
+/* Fingers need larger targets. */
+@media (pointer: coarse) {
+  .ibet button, .ibet .ibet-go, .ibet .ibet-plain { min-height: 44px; }
+  .ibet-sliders input, .ibet-switch { min-height: 44px; height: 44px; }
+  .ibet-stake span { height: 44px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ibet-cracks path, .ibet-graph .ibet-real { animation: none; }
+}

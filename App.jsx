@@ -194,6 +194,20 @@ const StorageMapStandalone = () => {
   );
 };
 
+// The injection bet game. InjectionBetPage comes from injection-bet-bundle.js, which only injection-bet.html loads.
+const InjectionBetStandalone = () => {
+  const navigate = (id, event) => siteNavigate('injection-bet', id, event);
+  useEffect(() => dismissLoader(), []);
+  return (
+    <React.Fragment>
+      <SkipLink />
+      <Header active="projects" onNavigate={navigate} brandName />
+      <main id="main-content" tabIndex={-1}><InjectionBetPage /></main>
+      <Footer onNavigate={navigate} />
+    </React.Fragment>
+  );
+};
+
 const rootEl = document.getElementById('root');
 const sitePage = rootEl && typeof rootEl.getAttribute === 'function' ? rootEl.getAttribute('data-page') : null;
 const root = ReactDOM.createRoot(rootEl);
@@ -205,5 +219,6 @@ root.render(
     : sitePage === 'story' && storyAvailable ? <StoryPage />
     : sitePage === 'hackathon' && typeof HackathonPage === 'function' ? <HackathonStandalone />
     : sitePage === 'storage-map' && typeof StorageMapPage === 'function' ? <StorageMapStandalone />
+    : sitePage === 'injection-bet' && typeof InjectionBetPage === 'function' ? <InjectionBetStandalone />
     : <SiteHome />
 );
