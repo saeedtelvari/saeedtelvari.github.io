@@ -1248,7 +1248,7 @@ const SmapIslands = ({ list, d, color }) => (
 const SMAP_NAMED = ['sleipner', 'snohvit', 'gorgon', 'northern-lights', 'endurance'];
 const SmapTimeline = ({ years, now, w }) => {
   const step = w / years.length;
-  const d = Math.min(step * 0.74, 20);
+  const d = Math.min(step * 0.74, 17);
   const up = d * 1.14;
   const top = Math.max(...years.map(item => item.operating.length + item.ended.length + item.construction.length));
   const reach = (step - d) / 2 + 0.35 * d;
@@ -1257,6 +1257,12 @@ const SmapTimeline = ({ years, now, w }) => {
   const place = years.flatMap(({ year, operating, ended, construction }) => [...ended, ...operating, ...construction]
     .sort((a, b) => SMAP_NAMED.includes(a.id) - SMAP_NAMED.includes(b.id)).map((site, k) => ({ site, at: [x(year), base - d * 0.8 - k * up] })));
   const line = x(now) + step / 2;
+  // A name keeps away from the line of the plans and from a higher column on its right side.
+  const named = ({ site, at: [px, py] }) => {
+    const higher = place.some(item => item.at[0] > px && item.at[0] < px + step * 1.5 && item.at[1] < py - 1);
+    const near = line > px && line - px < 60;
+    return { site, px, py, end: higher || near, tx: near ? line - 7 : higher ? px + 6 : px };
+  };
   return (
     <svg className="smap-years" aria-hidden="true" width={w} height={base + 32}>
       <clipPath id="smap-ground"><rect x="-60" y="-60" width={w + 120} height={base + 60} /></clipPath>
@@ -1265,8 +1271,8 @@ const SmapTimeline = ({ years, now, w }) => {
       <path className="smap-axis is-now" d={`M${line} ${base}V0`} />
       <text x={line + 8} y="12">Planned</text>
       {place.map(({ site, at }) => <SmapDot key={site.id} site={site} at={at} d={d} />)}
-      {w >= 1000 && place.filter(({ site }) => SMAP_NAMED.includes(site.id)).map(({ site, at: [px, py] }) => (
-        <g key={site.id}><path className="smap-axis" d={`M${px} ${py - d * 0.7}V${py - d / 2 - reach - 5}`} /><text className="is-name" x={px} y={py - d / 2 - reach - 12} textAnchor="middle">{site.name}</text></g>
+      {w >= 1000 && place.filter(({ site }) => SMAP_NAMED.includes(site.id)).map(named).map(({ site, px, py, end, tx }) => (
+        <g key={site.id}><path className="smap-axis" d={`M${px} ${py - d * 0.7}V${py - d / 2 - reach - 5}`} /><text className="is-name" x={tx} y={py - d / 2 - reach - 12} textAnchor={end ? 'end' : 'middle'}>{site.name}</text></g>
       ))}
       {years.filter(({ year }) => year % 5 === 0).map(({ year }) => <text key={year} x={x(year)} y={base + 22} textAnchor="middle">{year}</text>)}
     </svg>
@@ -1278,7 +1284,7 @@ const SmapRoute = ({ stages, w }) => {
   const path = stages.filter(row => !['ended', 'cancelled'].includes(row.status));
   const [ended, stopped] = ['ended', 'cancelled'].map(status => stages.find(row => row.status === status));
   const wide = w >= 900;
-  const d = wide ? Math.min(23, w / 104) : w >= 600 ? 13 : 10.5;
+  const d = wide ? Math.min(11.5, w / 104) : w >= 600 ? 9.5 : 8;
   const radius = row => smapPackRadius(row.count, d);
   const items = [];
   let height;
@@ -1377,7 +1383,7 @@ const SmapHomeMap = ({ list, room, land, part, onNeedPart, onSelect }) => {
   }, []);
   const names = w < 500 ? 150 : 190;
   const [north, south] = [smapY(61.95), smapY(49.7)];
-  const s = Math.min((w - names) / 10.6, 800 / (south - north));
+  const s = Math.min((w - names) / 10.6, 660 / (south - north));
   const h = Math.round(s * (south - north));
   const left = Math.max(0, w - names - 10.6 * s) * 0.45;
   const at = site => [left + (site.lon + 7) * s, (smapY(site.lat) - north) * s];
@@ -1426,7 +1432,7 @@ const SmapHome = ({ stores, w, land, part, onNeedPart, onSelect, onPlace }) => {
         <SmapLegend list={['field', 'saline']} />
         <SmapChart title={`${count('operating') || 'No'} UK ${count('operating') === 1 ? 'site is' : 'sites are'} in operation, and ${count('construction')} are in construction`}
           note="From the public register and the news of the North Sea Transition Authority. A stopped plan can be a licence that the holder gave up.">
-          <SmapIslands list={rows.map(row => ({ ...row, sites: [...row.sites].sort((a, b) => a.type.localeCompare(b.type)) }))} d={w > 1700 ? 25 : 17} color="type" />
+          <SmapIslands list={rows.map(row => ({ ...row, sites: [...row.sites].sort((a, b) => a.type.localeCompare(b.type)) }))} d={17} color="type" />
         </SmapChart>
         <div className="smap-chart">
           <h3>{fields}% of the published UK room is in old gas and oil fields</h3>
@@ -1455,9 +1461,10 @@ const SmapCharts = React.memo(({ stores, updated, land, part, onNeedPart, onSele
   const lead = countries.rows[0];
   // Two charts stand side by side on a wide page.
   const half = w > 900 ? (w - 80) / 2 : w;
+  const four = w > 1700;
   const wide = site => 2 * Math.sqrt(site.storedTonnes / 1e6);
-  const unit = Math.min(21, Math.max(11, (half - 8 * 30) / stored.rows.reduce((sum, site) => sum + wide(site), 0)));
-  const dot = Math.min(13, Math.max(8, (half - 7 * 14) / countries.rows.reduce((sum, row) => sum + 2 * (smapPackRadius(row.sites.length, 1) + 1.5), 0)));
+  const unit = Math.min(21, Math.max(w > 900 ? 7.5 : 11, (half - 8 * 36) / stored.rows.reduce((sum, site) => sum + wide(site), 0)));
+  const dot = Math.min(11, Math.max(8, ((four ? half : w) - 7 * 14) / countries.rows.reduce((sum, row) => sum + 2 * (smapPackRadius(row.sites.length, 1) + 1.5), 0)));
   return (
     <SmapDotArea stores={stores} onSelect={onSelect} boxRef={box}>
       <div ref={sheet} className="smap-charts__head">
@@ -1466,16 +1473,12 @@ const SmapCharts = React.memo(({ stores, updated, land, part, onNeedPart, onSele
       </div>
       {w > 0 && (
         <React.Fragment>
-          <SmapChart title={`${late} of ${known} sites started in 2019 or later, and ${ahead} more plan to start by ${last}`}
-            note={`Sites in construction stand at their planned year. ${undated} of them have no current start year in our sources, and ${unknown} ended sites have no known year.`}>
-            <ul className="visually-hidden">{years.map(({ year, operating, ended, construction }) => <li key={year}>{year}: {smapMix([...operating, ...ended, ...construction]) || 'no sites'}</li>)}</ul>
-            <SmapTimeline years={years} now={now} w={w} />
-          </SmapChart>
-          <SmapChart title={`${permits} of ${planned} planned sites have a storage permit`}
-            note="The line shows the order of the steps. Each site is at the last step that our sources show. Some stopped plans are not in public lists, so their real number is probably higher.">
-            <SmapRoute stages={stages} w={w} />
-          </SmapChart>
           <div className="smap-charts__pair">
+            <SmapChart title={`${late} of ${known} sites started in 2019 or later, and ${ahead} more plan to start by ${last}`}
+              note={`Sites in construction stand at their planned year. ${undated} of them have no current start year in our sources, and ${unknown} ended sites have no known year.`}>
+              <ul className="visually-hidden">{years.map(({ year, operating, ended, construction }) => <li key={year}>{year}: {smapMix([...operating, ...ended, ...construction]) || 'no sites'}</li>)}</ul>
+              <SmapTimeline years={years} now={now} w={half} />
+            </SmapChart>
             <SmapChart title={`Five sites hold ${stored.share}% of the published stored CO₂`}
               note={`Million tonnes, for the ${stored.rows.length} largest of ${stored.known} sites with an amount. The dates of the amounts differ.`}>
               <ul className="smap-coins">{stored.rows.map(site => (
@@ -1485,6 +1488,12 @@ const SmapCharts = React.memo(({ stores, updated, land, part, onNeedPart, onSele
                   </button>
                 </li>
               ))}</ul>
+            </SmapChart>
+          </div>
+          <div className={four ? 'smap-charts__pair' : undefined}>
+            <SmapChart title={`${permits} of ${planned} planned sites have a storage permit`}
+              note="The line shows the order of the steps. Each site is at the last step that our sources show. Some stopped plans are not in public lists, so their real number is probably higher.">
+              <SmapRoute stages={stages} w={four ? half : w} />
             </SmapChart>
             <SmapChart title={`${lead.country}: ${lead.sites.length} of ${countries.total} open sites and plans`}
               note="Not a ranking of progress. Countries with open permit lists have more entries, and our sources are weaker for China and Russia.">
