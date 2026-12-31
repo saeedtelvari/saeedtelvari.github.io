@@ -4,7 +4,7 @@
 //               then { type: 'done', id, years } or { type: 'error', id, message }.
 // h is the gas thickness in m on the model grid. ch4 is the methane share of the gas, from 0 to 1.
 // The buffers of h and ch4 move to the page with the message.
-importScripts('./ve2d-model.js?v=5', './story-geometry.js?v=1');
+importScripts('./ve2d-model.js?v=6', './story-geometry.js?v=1');
 
 self.onmessage = ({ data }) => {
   const { type, id } = data;

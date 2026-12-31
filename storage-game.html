@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en" class="site-game">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Run the storage site: a CO₂ storage game</title>
+  <meta name="description" content="A small game about CO₂ storage in the browser. Drill wells, set the rates, and keep the pressure and the CO₂ in their place.">
+  <link rel="canonical" href="https://saeedtelvari.github.io/storage-game.html">
+  <meta name="theme-color" content="#e9eef0">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Run the storage site: a CO₂ storage game">
+  <meta property="og:description" content="Drill wells, set the rates, and keep the pressure and the CO₂ in their place.">
+  <meta property="og:url" content="https://saeedtelvari.github.io/storage-game.html">
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebPage","name":"Run the storage site: a CO₂ storage game","url":"https://saeedtelvari.github.io/storage-game.html","about":["Carbon dioxide storage","Reservoir simulation"]}</script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <!-- The font sheet loads without blocking the first paint. The text shows in a system font until Cabin arrives. -->
+  <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Cabin:wdth,wght@75..100,400..700&display=swap" onload="this.onload=null;this.rel='stylesheet'">
+  <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cabin:wdth,wght@75..100,400..700&display=swap"></noscript>
+  <link rel="stylesheet" href="./colors_and_type.css?v=73">
+  <link rel="stylesheet" href="./storage-game.css?v=1">
+  <link rel="icon" href="./favicon.ico?v=2" sizes="48x48">
+  <link rel="icon" href="./assets/logo-s.svg?v=1" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="./assets/apple-touch-icon.png?v=2">
+  <script defer src="./assets/storage-map/react-18.3.1.min.js"></script>
+  <script defer src="./assets/storage-map/react-dom-18.3.1.min.js"></script>
+  <script defer src="./storage-game-bundle.js?v=1"></script>
+  <script defer src="./bundle.js?v=84"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; }
+    body { background: #e9eef0; color: #2a2947; overflow-x: hidden; }
+  </style>
+</head>
+<body>
+  <div id="root" data-page="storage-game"></div>
+  <noscript>
+    <main style="max-width:700px;margin:0 auto;padding:48px 20px;font-family:'Gill Sans MT',Calibri,sans-serif;line-height:1.6">
+      <h1 style="font-size:30px;line-height:1.2">Run the storage site</h1>
+      <p>This game about CO₂ storage needs JavaScript. The <a href="./simulator.html">VE simulator</a> shows the model behind it.</p>
+    </main>
+  </noscript>
+</body>
+</html>

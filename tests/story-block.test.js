@@ -698,7 +698,7 @@ test('live: mount builds real controls, the player runs from year 30 and the wor
   assert.equal(live.animated, true, 'the first draw follows at once, and the player runs');
   assert.equal(page.storyLive.redraw, null, 'the requestDraw of the stage comes with the first draw');
   assert.equal(page.workers.length, 1);
-  assert.equal(page.workers[0].url, './story-worker.js?v=1');
+  assert.equal(page.workers[0].url, './story-worker.js?v=2');
   assert.deepEqual(page.workers[0].messages, [{ type: 'run', id: 1 }]);
   assert.equal(typeof page.document.listeners.visibilitychange, 'function');
   assert.equal(page.storyLive.playing, true);
@@ -907,7 +907,7 @@ const runWorker = () => {
 
 test('story-worker.js imports the model and the geometry and posts one frame for each year', () => {
   const run = runWorker();
-  assert.deepEqual(run.imports, ['./ve2d-model.js?v=5', './story-geometry.js?v=1']);
+  assert.deepEqual(run.imports, ['./ve2d-model.js?v=6', './story-geometry.js?v=1']);
   assert.equal(typeof run.self.onmessage, 'function');
   run.self.onmessage({ data: { type: 'stop', id: 3 } });
   assert.equal(run.messages.length, 0, 'an unknown message does nothing');
@@ -981,7 +981,7 @@ test('the Story block controls are the last part of the Story styles, in style C
 
 test('the story worker file has the protocol in its header and pins the model versions', () => {
   const source = read('story-worker.js');
-  assert.match(source, /importScripts\('\.\/ve2d-model\.js\?v=5', '\.\/story-geometry\.js\?v=1'\)/);
+  assert.match(source, /importScripts\('\.\/ve2d-model\.js\?v=6', '\.\/story-geometry\.js\?v=1'\)/);
   assert.match(source, /Protocol in:\s+\{ type: 'run', id \}/);
   assert.match(source, /snapshotYears: 1/);
   assert.match(source, /StoryGeometry\.STORY_SCENARIO/);

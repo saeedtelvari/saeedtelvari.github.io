@@ -194,6 +194,20 @@ const StorageMapStandalone = () => {
   );
 };
 
+// The game "Run the storage site". StorageGamePage comes from storage-game-bundle.js, which only storage-game.html loads.
+const StorageGameStandalone = () => {
+  const navigate = (id, event) => siteNavigate('storage-game', id, event);
+  useEffect(() => dismissLoader(), []);
+  return (
+    <React.Fragment>
+      <SkipLink />
+      <Header onNavigate={navigate} brandName />
+      <main id="main-content" tabIndex={-1}><StorageGamePage /></main>
+      <Footer onNavigate={navigate} />
+    </React.Fragment>
+  );
+};
+
 const rootEl = document.getElementById('root');
 const sitePage = rootEl && typeof rootEl.getAttribute === 'function' ? rootEl.getAttribute('data-page') : null;
 const root = ReactDOM.createRoot(rootEl);
@@ -205,5 +219,6 @@ root.render(
     : sitePage === 'story' && storyAvailable ? <StoryPage />
     : sitePage === 'hackathon' && typeof HackathonPage === 'function' ? <HackathonStandalone />
     : sitePage === 'storage-map' && typeof StorageMapPage === 'function' ? <StorageMapStandalone />
+    : sitePage === 'storage-game' && typeof StorageGamePage === 'function' ? <StorageGameStandalone />
     : <SiteHome />
 );

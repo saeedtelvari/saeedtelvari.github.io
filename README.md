@@ -2,10 +2,11 @@
 
 The homepage, the story page, the CV and the browser-based VE simulator of Sa'eed Telvari, PhD candidate in Petroleum Engineering at Heriot-Watt University.
 
-React 18 (UMD) components. Babel precompiles them into three bundles. There are two looks:
+React 18 (UMD) components. Babel precompiles them into six bundles. These are the main looks:
 
 - The homepage, the CV and the simulator use the dark "North Sea night" look. The simulator gets it from its default palette, `north-sea`.
 - The story page uses a light flat look: art direction C, the textbook cutaway.
+- The storage game looks like a printed sheet of a geological map.
 
 ---
 
@@ -70,6 +71,14 @@ React 18 (UMD) components. Babel precompiles them into three bundles. There are 
    - **Plant builder (`HackathonBuilder.jsx`).** Visitors choose doublets, depth, heat top-up, CHP, chiller, free cooling and an aquifer store. `HK_BUILDER_ENGINE.run` looks the plant up in the 720-plant screen and says when a choice is snapped to the nearest simulated plant. A live mode (for example the design models in the browser through Pyodide) can replace `run` and keep its interface.
    - **Names.** Every top-level name in `HackathonPage.jsx` starts with `hk` or `Hk`, and every class with `hk-`, because the page shares the global scope and the dark stylesheet with `bundle.js`.
    - **Motion.** Sections reveal once on scroll; the year and the agent replays play once when they come into view. Under reduced motion everything shows at once and nothing plays.
+6. **Run the storage site (`storage-game.html`, `StorageGamePage.jsx`, `storage-game.css`).** A small game about CO₂ storage with five sites. The page is not public yet: the sitemap and the menu do not list it.
+   - **Play.** Drill wells on the block, set the rate of each well, and start the injection. Keep the pressure below the limits. Keep the CO₂ away from old wells, faults and the licence line.
+   - **Files.** `storage-game-engine.js` has the sites and the rules. It uses `ve2d-model.js` and runs in `storage-game-worker.js`. `storage-game-view.js` draws the block with WebGL, or in 2D without WebGL.
+   - **Change a site.** Edit its entry in `SITES` in `storage-game-engine.js`. The page reads all numbers and texts of a site from that entry: task, hint, lesson and third mark. `SG_SITES` in `StorageGamePage.jsx` has only the order and the names of the tabs.
+   - **Two numbers in two places.** The warning at 85 % and the distance of 750 m are in the engine and in the page (`SG_WARN` and `sgMessage`). Change both places.
+   - **After a change.** Bump `?v=` of the engine in the worker. Bump `?v=` of the worker in `SG_WORKER`. Run `node --test tests/storage-*.test.js`.
+   - **Best results.** The browser stores them with the key `storage-game-v1`.
+   - **Design.** `docs/superpowers/specs/2026-12-31-storage-game-design.md`.
 
 ## The seven stages of the story page
 
@@ -87,7 +96,7 @@ The spec is `docs/superpowers/specs/2026-10-25-homepage-story-design.md`.
 
 ## Bundles and page load
 
-`node build.js` makes five bundles. A page loads only the bundles that it needs.
+`node build.js` makes six bundles. A page loads only the bundles that it needs.
 
 | Bundle | Source files | Loaded by |
 | --- | --- | --- |
@@ -95,6 +104,7 @@ The spec is `docs/superpowers/specs/2026-10-25-homepage-story-design.md`.
 | `story-bundle.js` | `story-content.js`, `ve2d-model.js`, `story-geometry.js`, `StoryStage.jsx`, `StoryChapters.jsx`, `StoryEarth.jsx`, `StoryFields.jsx`, `StoryRock.jsx`, `StoryBlock.jsx`, `StoryPage.jsx` | `ve-story.html` only, before `bundle.js`. |
 | `hackathon-bundle.js` | `hackathon-data.js`, `HackathonPage.jsx`, `HackathonAgent.jsx`, `HackathonBuilder.jsx` | `geohackathon.html` only, before `bundle.js`. |
 | `storage-map-bundle.js` | `StorageMapPage.jsx` | `storage-map.html` only, before `bundle.js`. |
+| `storage-game-bundle.js` | `storage-game-view.js`, `StorageGamePage.jsx` | `storage-game.html` only, before `bundle.js`. |
 | `simulator-bundle.js` | `ve2d-model.js`, `sim-block3d.js`, `GuidePage.jsx`, `SimCharts.jsx`, `SimViews.jsx`, `SimFirstRun.jsx`, `SimReport.jsx`, `SimulatorPage.jsx` | `simulator.html` only, before `bundle.js`. |
 
 `bundle.js` and `story-bundle.js` have no comments and no extra white space. `index.html` does not load `story-bundle.js`, `story.css`, the story JSON files or `land-110m.json`. `App.jsx` works on a page where `story-bundle.js` is absent.
@@ -107,7 +117,8 @@ The spec is `docs/superpowers/specs/2026-10-25-homepage-story-design.md`.
 - `storage-map.css` is the storage map page only. That page is light with a dark map, and it has the class `site-atlas` on `<html>`. The file loads after `colors_and_type.css` and has only `smap-` classes and `.site-atlas` rules.
 - `assets/land-<part>.json` are seven parts of a finer coast for that map. A part loads when the user zooms in there. `tools/land-parts.js` makes them from the `SMAP_PARTS` list in `StorageMapPage.jsx`.
 - `assets/storage-relief.webp` is the picture of the mountains and the sea bottom on that map. Phones load `assets/storage-relief-small.webp`. Both come from the public domain picture "Gray Earth with shaded relief and ocean bottom" of Natural Earth. `tools/storage-relief.js` gives that picture the colours and the projection of the map. An update of the sites does not need this tool.
-- `assets/storage-map/` holds the React files of that page, so the page loads no code from other servers.
+- `assets/storage-map/` holds the React files of that page and of the storage game. These pages load no code from other servers.
+- `storage-game.css` is the storage game page only. That page has the class `site-game` on `<html>`. The file has only `sg` classes and `.site-game` rules.
 - `tests/site-style.test.js` pins the border between the two files and keeps the shared rules unchanged.
 
 ## Repository structure
@@ -149,7 +160,9 @@ The spec is `docs/superpowers/specs/2026-10-25-homepage-story-design.md`.
 | `ve2d-model.js` | The VE model. The simulator, the live chapter and the tests share it. |
 | `HomeSections.jsx`, `CVPage.jsx`, `App.jsx` | The homepage sections, the CV and the page entries. |
 | `sim-block3d.js`, `SimulatorPage.jsx`, `SimViews.jsx`, `SimCharts.jsx`, `GuidePage.jsx`, `SimFirstRun.jsx`, `SimReport.jsx`, `simulation-worker.js` | The VE simulator, its first-run guide and its screening report. |
-| `bundle.js`, `story-bundle.js`, `simulator-bundle.js` | Generated by `node build.js`. Do not edit. |
+| `storage-game.html`, `StorageGamePage.jsx`, `storage-game.css` | The storage site game: the page, the controls and the words. |
+| `storage-game-engine.js`, `storage-game-worker.js`, `storage-game-view.js` | The sites and the rules of the game, its worker, and the picture of the block. |
+| `bundle.js`, `story-bundle.js`, `simulator-bundle.js`, `storage-game-bundle.js` | Generated by `node build.js`. Do not edit. |
 | `assets/` | Logo, favicons, the story data files, six geology textures (see `docs/geology-textures.md`), the project image and the social cards. |
 | `docs/superpowers/` | Specs, plans and audits for the redesigns. |
 | `tests/`, `tools/` | The tests, the script that makes the stored story run, the North Sea map tool and the CV PDF tool. |
@@ -176,7 +189,7 @@ Open `http://localhost:8000` (or `:8080`).
 
 ## Rebuild and test
 
-After you change a source file, rebuild the three bundles and run the checks:
+After you change a source file, rebuild the bundles and run the checks:
 
 ```bash
 node build.js
@@ -186,7 +199,7 @@ node tests/site-smoke.js
 
 `node build.js` loads the Babel compiler from cdnjs, so it needs a network connection. The tests that read `bundle.js` need a fresh build.
 
-Assets use `?v=N` for cache busting. When `bundle.js` or `colors_and_type.css` change, bump the version on all four pages together. `tests/site-smoke.js` checks that they match. `story-bundle.js`, `story.css`, `simulator-bundle.js` and `simulator-workbench.css` have their own version, on the page that loads them. `tests/site-smoke.js` also pins the current `simulator-bundle.js` version: change it there when you bump it.
+Assets use `?v=N` for cache busting. When `bundle.js` or `colors_and_type.css` change, bump the version on each page that loads them. `tests/site-smoke.js` checks that they match. `story-bundle.js`, `story.css`, `simulator-bundle.js` and `simulator-workbench.css` have their own version, on the page that loads them. `tests/site-smoke.js` also pins the current `simulator-bundle.js` version: change it there when you bump it.
 
 If you change the story scenario or `ve2d-model.js`, write the stored run again:
 

@@ -349,7 +349,7 @@ const useSimSimulation = scenario => {
       }
       if (!workerRef.current) {
         try {
-          const worker = new Worker('./simulation-worker.js?v=3');
+          const worker = new Worker('./simulation-worker.js?v=4');
           worker.onmessage = ({ data }) => {
             if (data.type === 'done' || data.type === 'error') busyRef.current = false;
             setRun(current => simApplyWorkerMessage(current, data));
@@ -705,7 +705,7 @@ const SimUncertainty = ({ scenario, onLoad, theme, hidden, reportRef }) => {
     const base = { ...scenario, grid: grid === 'same' ? scenario.grid : 'coarse' };
     const scenarios = VE2D.sampleBatch(base, active.map(({ key, min, max, log }) => ({ key, min: Math.min(min, max), max: Math.max(min, max), log })), runs, seed);
     try {
-      const worker = new Worker('./simulation-worker.js?v=3');
+      const worker = new Worker('./simulation-worker.js?v=4');
       workerRef.current = worker;
       worker.onmessage = ({ data }) => {
         if (data.type === 'progress') setState(current => ({ ...current, done: data.done, total: data.total }));

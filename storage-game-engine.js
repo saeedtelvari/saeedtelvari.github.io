@@ -40,7 +40,7 @@
       task: 'Store 20 Mt in 25 years with 1 or 2 wells.',
       lesson: 'The CO₂ ran uphill and collected under the dome. A dome holds a light fluid like an upside-down bowl.',
       target: 20, years: 25, waitYears: 300, maxWells: 2, relief: false, maxRate: 5, maxWater: 0,
-      extra: { kind: 'wells', value: 1, text: 'Use one well.' },
+      extra: { kind: 'wells', value: 1, text: 'Use one well only.' },
       licence: inside(500), oldWells: [], faultLimits: [],
       perm: { spread: 0.4, seed: 11 },
       scenario: { ...ROCK, depth: 1300, permMd: 150, thickness: 120, porosity: 0.3, dipDeg: 0.2, dipAz: 90, domes: 1, domeRelief: 120, dome: { x: 10, y: 6, along: 4, across: 2.8, angle: 10 }, seed: 21 }
@@ -49,9 +49,9 @@
       id: 'tight', name: 'Tight rock',
       hook: 'This rock lets fluid through only slowly. Wells that stand close together add their pressure.',
       task: 'Store 28 Mt in 25 years with up to 4 wells.',
-      lesson: 'Wells far apart and a slow start kept the pressure low. A well takes more CO₂ after the CO₂ has pushed the water away.',
+      lesson: 'Wells far apart and a slow start keep the pressure low. A well takes more CO₂ after the CO₂ has pushed the water away.',
       target: 28, years: 25, waitYears: 300, maxWells: 4, relief: false, maxRate: 1.1, maxWater: 0,
-      extra: { kind: 'amount', value: 40, text: 'Store 40 Mt.' },
+      extra: { kind: 'amount', value: 40, text: 'Store 40 Mt or more.' },
       licence: [500, 500, LX - 500, LY], oldWells: [], faultLimits: [],
       perm: { spread: 0.4, seed: 12 },
       scenario: { ...ROCK, depth: 1900, permMd: 33, thickness: 80, porosity: 0.27, dipDeg: 0, dipAz: 90, domes: 2, domeRelief: 90, dome: { x: 7, y: 6, along: 3, across: 2.4, angle: 70 }, seed: 819 }
@@ -74,7 +74,7 @@
       task: 'Store 20 Mt in 20 years with up to 3 wells. Keep the CO₂ away from the old wells and the licence line for 500 years.',
       lesson: 'The CO₂ crept up the slope for centuries. The rock and the salt water held it on the way, so it stopped before the old wells.',
       target: 20, years: 20, waitYears: 500, maxWells: 3, relief: false, maxRate: 2, maxWater: 0,
-      extra: { kind: 'still', value: 0.9, text: '90 % of the CO₂ no longer moves.' },
+      extra: { kind: 'still', value: 0.9, text: 'At the end, 90 % of the CO₂ no longer moves.' },
       licence: [1500, 0, LX, LY], oldWells: [{ x: 8125, y: 3625 }, { x: 7375, y: 6125 }, { x: 8375, y: 8375 }], faultLimits: [],
       perm: { spread: 0.4, seed: 14 },
       scenario: { ...ROCK, depth: 2000, permMd: 200, thickness: 35, porosity: 0.22, thicknessVar: 30, sgr: 0.3, disRate: 0.5, dipDeg: 1, dipAz: 90, domes: 0, seed: 311 }
@@ -85,7 +85,7 @@
       task: 'Store 20 Mt in 25 years with up to 3 wells and 1 relief well. A relief well takes salt water out.',
       lesson: 'A closed rock has little room for new fluid. The relief well took water out, so the pressure stayed low.',
       target: 20, years: 25, waitYears: 300, maxWells: 3, relief: true, maxRate: 2, maxWater: 2,
-      extra: { kind: 'amount', value: 25, text: 'Store 25 Mt.' },
+      extra: { kind: 'amount', value: 25, text: 'Store 25 Mt or more.' },
       licence: null, oldWells: [], faultLimits: [],
       perm: { spread: 0.4, seed: 15 },
       scenario: { ...ROCK, boundary: 'closed', depth: 1600, permMd: 80, thickness: 40, dipDeg: 0.3, dipAz: 90, domes: 1, domeRelief: 80, dome: { x: 8, y: 6, along: 3, across: 2.4, angle: 30 }, seed: 99 }
