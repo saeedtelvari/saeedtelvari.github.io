@@ -896,14 +896,22 @@
       }
     }
 
-    const injecting = state.t < p.injEnd && p.rate > 0;
-    const volumeRate = injecting ? p.rate / p.rhoG : 0;
+    const injecting = !model.wells && state.t < p.injEnd && p.rate > 0;
+    let volumeRate = injecting ? p.rate / p.rhoG : 0;
     net[model.well] += volumeRate;
 
     // Explicit stability: the smallest storage coefficient (imbibition) bounds the step,
     // and one step may fill at most a quarter of the injector cell's pore volume.
     const storage = p.phi * Math.max(1e-3, 1 - p.swr - p.sgr) * area;
     let dt = volumeRate > 0 ? Math.min(dtMax, 0.25 * p.phi * (1 - p.swr) * Hc[model.well] * area / volumeRate) : dtMax;
+    // model.wells replaces the single well. The step limit applies to each of them.
+    for (const { cell, rate: massRate } of model.wells || []) {
+      const q = massRate / p.rhoG;
+      if (!(q > 0)) continue;
+      net[cell] += q;
+      volumeRate += q;
+      dt = Math.min(dt, 0.25 * p.phi * (1 - p.swr) * Hc[cell] * area / q);
+    }
     for (let c = 0; c < n; c++) if (rate[c] > 0) dt = Math.min(dt, CFL * storage / rate[c]);
     // Never let a column go negative: shrink the step instead of clipping mass.
     for (let c = 0; c < n; c++) {
@@ -963,7 +971,9 @@
     const acc = p.phi * p.ct * area / dt;
     old.set(state.p);
     for (let c = 0; c < n; c++) { diag[c] = acc * Hc[c]; rhs[c] = diag[c] * state.p[c]; }
-    if (injecting) rhs[model.well] += p.rate / p.rhoG;
+    // With model.wells, a well can also take salt water out (water, m³/s).
+    if (model.wells) for (const well of model.wells) rhs[well.cell] += well.rate / p.rhoG - (well.water || 0);
+    else if (injecting) rhs[model.well] += p.rate / p.rhoG;
 
     for (let j = 0; j < ny; j++) {
       for (let f = 0; f <= nx; f++) {
@@ -1142,12 +1152,23 @@
     }
   };
 
+  // Pressure of a well in one cell: the cell value plus the near-well term of Peaceman.
+  // volumeRate is in m³/s. It is negative for a well that takes water out.
+  const wellPressure = (model, state, cell, volumeRate) => {
+    if (!volumeRate) return state.p[cell];
+    const { p, Hc } = model;
+    const a = p.krg / p.muG;
+    const b = 1 / p.muW;
+    const Hw = Hc[cell];
+    const hw = Math.min(state.h[cell], Hw);
+    const lamT = a * hw + b * (Hw - hw);
+    return state.p[cell] + volumeRate * Math.log(0.198 * model.dx / 0.1) / (2 * Math.PI * p.k * lamT);
+  };
+
   // Key performance indicators at the current state (SI). Footprint, column and migration
   // count the CO2 part of the gas only.
   const kpis = (model, state) => {
-    const { n, nx, p, Hc, area, xc, yc } = model;
-    const a = p.krg / p.muG;
-    const b = 1 / p.muW;
+    const { n, nx, p, area, xc, yc } = model;
     let footprint = 0;
     let maxColumn = 0;
     let migration = 0;
@@ -1161,13 +1182,7 @@
       if (column > 0.1) migration = Math.max(migration, Math.hypot(xc[c % nx] - wx, yc[Math.floor(c / nx)] - wy));
       if (state.p[c] > pMax) pMax = state.p[c];
     }
-    let bhp = state.p[model.well];
-    if (state.t < p.injEnd && p.rate > 0) {
-      const Hw = Hc[model.well];
-      const hw = Math.min(state.h[model.well], Hw);
-      const lamT = a * hw + b * (Hw - hw);
-      bhp += (p.rate / p.rhoG) * Math.log(0.198 * model.dx / 0.1) / (2 * Math.PI * p.k * lamT);
-    }
+    const bhp = wellPressure(model, state, model.well, state.t < p.injEnd && p.rate > 0 ? p.rate / p.rhoG : 0);
     return { footprint, maxColumn, migration, bhp, pMax };
   };
 
@@ -1534,6 +1549,7 @@
     normalizeScenario, topDepth, depthField, thicknessField, buildModel, trapAnalysis, contourSegments,
     RANDOM_STYLES, randomStructure, faultSeal,
     createState, advance, kpis, inventory, run,
+    solvePressure, stepTransport, wellPressure,
     UQ_PARAMS, mulberry32, latinHypercube, spearman, sampleBatch, summarize, runBatch
   };
 });

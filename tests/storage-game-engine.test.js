@@ -1,0 +1,431 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+const VE2D = require('../ve2d-model.js');
+const StorageGame = require('../storage-game-engine.js');
+
+const { SITES, create } = StorageGame;
+const { YEAR, BAR, MT } = VE2D;
+const root = path.join(__dirname, '..');
+
+// ---------------------------------------------------------------- a simple player
+
+// Positions are in km. A step is [year, rate in Mt/yr].
+const well = (x, y, rate) => ({ x, y, steps: [[0, rate]] });
+const ramp = (x, y, rate, first = 0.5) => ({ x, y, steps: [[0, rate * first], [1, rate * (1 + first) / 2], [2, rate]] });
+const water = (x, y, rate) => ({ ...well(x, y, rate), kind: 'water' });
+const MAX = 99;
+
+const balanced = frame => {
+  const sum = frame.where.dome + frame.where.pores + frame.where.dissolved + frame.where.moving;
+  assert.ok(Math.abs(sum - frame.stored) < 1e-6, `where ${sum} and stored ${frame.stored}`);
+};
+
+// delay: each later rate change comes so many years late. shift: each well is moved by cells.
+const play = (game, wells, { stop = 'target', delay = 0, shift = [[0, 0]], wait = true } = {}) => {
+  const { dx, dy, site } = game.geometry;
+  const ids = wells.map((w, k) => {
+    const [i, j] = shift[k % shift.length];
+    const result = game.addWell({ x: w.x * 1000 + i * dx, y: w.y * 1000 + j * dy, kind: w.kind });
+    assert.ok(result.ok, `${site.id}: well ${k} refused: ${result.reason}`);
+    return result.id;
+  });
+  assert.ok(game.start().ok);
+  let frame = game.frame();
+  const events = [];
+  let trips = 0;
+  for (let month = 0; frame.phase === 'inject'; month++) {
+    wells.forEach((w, k) => {
+      let want = 0;
+      for (const [from, rate] of w.steps) if (from === 0 || month / 12 >= from + delay - 1e-9) want = rate;
+      const now = frame.wells.find(entry => entry.id === ids[k]);
+      if (now.closedUntil === null && now.asked !== want) game.setRate(ids[k], want);
+    });
+    frame = game.step();
+    events.push(...frame.events);
+    if (stop === 'target' && frame.phase === 'inject' && frame.stored >= site.target - 1e-6) {
+      assert.ok(game.stop().ok);
+      frame = game.frame();
+    }
+  }
+  while (wait && frame.phase === 'wait') {
+    frame = game.step();
+    events.push(...frame.events);
+  }
+  trips = events.filter(event => event.type === 'trip').length;
+  balanced(frame);
+  return { frame, events, trips };
+};
+
+const allThree = frame => frame.phase === 'done' && frame.marks.target && frame.marks.calm && frame.marks.extra;
+const lostBy = events => events.find(event => event.type === 'lost')?.cause;
+
+// good: all three marks. second: other places, the target. careless: the top, at the maximum rate.
+const PLANS = {
+  dome: {
+    good: [well(8.125, 4.125, 1.1)],
+    second: [well(11.875, 7.375, 0.6), well(8.625, 6.625, 0.6)],
+    careless: [well(8.875, 5.875, MAX)]
+  },
+  tight: {
+    good: [ramp(4.125, 3.375, 0.5, 0.4), ramp(4.375, 7.625, 0.5, 0.4), ramp(13.875, 3.125, 0.5, 0.4), ramp(13.375, 7.625, 0.5, 0.4)],
+    stop: 'end',
+    second: [ramp(4.125, 5.875, 0.6, 0.4), ramp(9.125, 3.125, 0.6, 0.4), ramp(14.875, 7.125, 0.6, 0.4)],
+    careless: [well(7, 6, MAX), well(7.5, 6, MAX), well(7, 6.5, MAX), well(6.5, 6, MAX)]
+  },
+  fault: {
+    good: [ramp(13.625, 3.125, 0.62, 0.4), ramp(12.625, 7.625, 0.62, 0.4)],
+    second: [ramp(15.375, 2.125, 0.5, 0.4), ramp(11.125, 9.375, 0.4, 0.4), ramp(16.875, 7.875, 0.5, 0.4)],
+    careless: [well(10.5, 6, MAX)]
+  },
+  slope: {
+    good: [well(15.125, 4.875, 0.6), well(15.125, 7.875, 0.6)],
+    second: [well(15.375, 3.875, 0.35), well(15.125, 6.625, 0.35), well(15.125, 8.125, 0.35)],
+    careless: [well(10, 6, MAX)]
+  },
+  box: {
+    good: [ramp(5.375, 5.625, 0.55), ramp(7.375, 9.375, 0.5), water(16.625, 5.875, 1.6)],
+    stop: 'end',
+    second: [ramp(6.875, 2.875, 0.45), ramp(5.875, 8.625, 0.45), water(17.125, 9.125, 1.35)],
+    careless: [well(8, 6, MAX)]
+  }
+};
+const SHIFT = [[1, 0], [0, 1], [-1, 0], [0, -1]];
+
+// ---------------------------------------------------------------- sites and texts
+
+test('the five sites are frozen, in the order of the table, with simple texts', () => {
+  assert.deepEqual(SITES.map(site => site.id), ['dome', 'tight', 'fault', 'slope', 'box']);
+  assert.ok(Object.isFrozen(SITES) && SITES.every(site => Object.isFrozen(site) && Object.isFrozen(site.scenario)));
+  for (const site of SITES) {
+    for (const text of [site.name, site.hook, site.task, site.lesson, site.extra.text]) {
+      assert.ok(text.length > 0, `${site.id} needs each text`);
+      assert.doesNotMatch(text, /['’]|methane|and\/or|first game/i, `${site.id}: ${text}`);
+      for (const sentence of text.split(/(?<=\.)\s+/)) assert.ok(sentence.split(/\s+/).length <= 25, `long sentence: ${sentence}`);
+    }
+    assert.equal(site.faultLimits.length, site.scenario.faults.length);
+  }
+});
+
+test('geometry has the grids and the hazards of the contract', () => {
+  for (const site of SITES) {
+    const { geometry } = create(site.id);
+    assert.deepEqual([geometry.nx, geometry.ny, geometry.dx, geometry.dy], [80, 48, 250, 250]);
+    assert.deepEqual([geometry.top.nx, geometry.top.ny, geometry.top.values.length], [241, 145, 241 * 145]);
+    assert.equal(geometry.thick.values.length, 241 * 145);
+    assert.equal(geometry.around.values.length, geometry.around.nx * geometry.around.ny);
+    assert.equal(geometry.closed, site.scenario.boundary === 'closed');
+    assert.equal(geometry.faults.length, site.faultLimits.length);
+    assert.equal(geometry.oldWells.length, site.oldWells.length);
+    assert.equal(geometry.site, site);
+    // 0.9 × 0.055 bar/m × depth at the centre; the dome and the rough roof move it a little.
+    assert.ok(Math.abs(geometry.wellLimitBar / (0.9 * 0.055 * site.scenario.depth) - 1) < 0.12, `${site.id} ${geometry.wellLimitBar}`);
+  }
+});
+
+// ---------------------------------------------------------------- the sites are good
+
+for (const site of SITES) {
+  const plan = PLANS[site.id];
+
+  test(`${site.id}: the good plan gets all three marks, fast`, () => {
+    const game = create(site.id);
+    const before = process.cpuUsage();
+    const { frame } = play(game, plan.good, { stop: plan.stop });
+    const used = process.cpuUsage(before);
+    assert.ok(allThree(frame), `${frame.phase} ${JSON.stringify(frame.marks)}`);
+    // The limit is 2 s on a desktop computer. The factor 1.5 allows for a busy machine.
+    assert.ok((used.user + used.system) / 1e6 < 2 * 1.5, `${(used.user + used.system) / 1e6} s`);
+  });
+
+  test(`${site.id}: the good plan still wins when it is late and one cell off`, () => {
+    const { frame } = play(create(site.id), plan.good, { stop: plan.stop, delay: 0.5, shift: SHIFT });
+    assert.ok(allThree(frame), `${frame.phase} ${JSON.stringify(frame.marks)}`);
+  });
+
+  test(`${site.id}: other places reach the target, the careless plan does not get all marks`, () => {
+    const second = play(create(site.id), plan.second);
+    assert.ok(second.frame.phase === 'done' && second.frame.marks.target, `second: ${second.frame.phase} ${lostBy(second.events)}`);
+    const careless = play(create(site.id), plan.careless);
+    assert.ok(!allThree(careless.frame), 'the careless plan must not get all three marks');
+    assert.ok(careless.trips > 0 || careless.frame.phase === 'failed');
+  });
+}
+
+// ---------------------------------------------------------------- what each site teaches
+
+test('tight: near wells trip, the same wells far apart do not; a slow start helps', () => {
+  const run = wells => play(create('tight'), wells, { stop: 'end', wait: false });
+  const a = ramp(4.125, 3.375, 0.75, 0.4);
+  assert.ok(run([a, ramp(4.625, 3.375, 0.75, 0.4)]).trips > 0, 'two near wells');
+  const far = run([a, ramp(13.875, 3.125, 0.75, 0.4)]);
+  assert.equal(far.trips, 0, 'two far wells');
+  assert.ok(far.frame.stored >= 28);
+  assert.ok(run([well(4.125, 3.375, 1.05)]).trips > 0, 'full rate from the first month');
+  assert.equal(run([ramp(4.125, 3.375, 1.05, 0.4)]).trips, 0, 'slow start');
+  // One well cannot take it all: even the maximum rate in all years gives less than the target.
+  assert.ok(SITES[1].maxRate * SITES[1].years < SITES[1].target);
+});
+
+test('fault: the pressure reaches the fault long before the CO2', () => {
+  const { frame, events } = play(create('fault'), [ramp(11, 4, 0.65, 0.4), ramp(11, 8, 0.65, 0.4)]);
+  assert.equal(lostBy(events), 'fault-pressure');
+  assert.ok(events.some(event => event.type === 'warn-fault'));
+  assert.ok(frame.time < 6 && frame.faults[0].distance > 3000, `${frame.time} years, ${frame.faults[0].distance} m`);
+});
+
+test('slope: a plan that is good at the end of injection loses in the wait', () => {
+  const { frame, events } = play(create('slope'), [well(14, 6, 1)]);
+  assert.ok(events.some(event => event.type === 'closed'), 'the target is stored');
+  assert.equal(lostBy(events), 'old-well');
+  assert.ok(events.some(event => event.type === 'near' && event.kind === 'old-well'));
+  assert.ok(frame.time > 100, `lost at year ${frame.time}`);
+});
+
+test('box: without a relief well the target is out of reach', () => {
+  const { events } = play(create('box'), [ramp(5.375, 5.625, 0.45), ramp(7.375, 9.375, 0.45)]);
+  assert.equal(lostBy(events), 'time');
+});
+
+test('dome: the CO2 of a good run ends under the dome', () => {
+  const { frame } = play(create('dome'), PLANS.dome.good);
+  assert.ok(frame.where.dome > 0.6 * frame.stored, JSON.stringify(frame.where));
+});
+
+// ---------------------------------------------------------------- rules
+
+test('a well is refused on a hazard, outside, on a well and past the number of wells', () => {
+  const dome = create('dome');
+  assert.equal(dome.start().reason, 'no-well');
+  assert.equal(dome.addWell({ x: 100, y: 6000 }).reason, 'outside');
+  assert.equal(dome.addWell({ x: -5, y: 6000 }).reason, 'outside');
+  const a = dome.addWell({ x: 8000, y: 5000 });
+  assert.equal(dome.addWell({ x: 8010, y: 5010 }).reason, 'on-well');
+  assert.equal(dome.addWell({ x: 9000, y: 5000, kind: 'water' }).reason, 'too-many');
+  const b = dome.addWell({ x: 12000, y: 5000 });
+  assert.equal(dome.addWell({ x: 13000, y: 5000 }).reason, 'too-many');
+  assert.deepEqual(dome.frame().wells.map(w => [w.name, w.x, w.y, w.asked, w.canMove]), [['A', 8125, 5125, 1, true], ['B', 12125, 5125, 1, true]]);
+  assert.ok(dome.moveWell(b.id, { x: 11000, y: 7000 }).ok);
+  assert.ok(dome.removeWell(a.id).ok);
+  assert.equal(dome.addWell({ x: 7000, y: 5000 }).ok && dome.frame().wells[1].name, 'A');
+  assert.ok(dome.start().ok);
+  assert.equal(dome.stop().reason, 'target');
+  dome.step();
+  assert.equal(dome.moveWell(b.id, { x: 9000, y: 7000 }).reason, 'fixed');
+  assert.equal(dome.removeWell(b.id).reason, 'fixed');
+
+  const fault = create('fault');
+  const [x0, y0, x1, y1] = fault.geometry.faults[0].line;
+  assert.equal(fault.addWell({ x: (x0 + x1) / 2, y: (y0 + y1) / 2 }).reason, 'on-hazard');
+  assert.equal(create('slope').addWell(create('slope').geometry.oldWells[0]).reason, 'on-hazard');
+});
+
+test('a trip closes the well for 12 months, then the player can open it again', () => {
+  const game = create('dome');
+  const { id } = game.addWell({ x: 8875, y: 5875 });
+  game.setRate(id, 99);
+  assert.equal(game.frame().wells[0].asked, 5);
+  game.start();
+  let frame;
+  const seen = [];
+  do {
+    frame = game.step();
+    seen.push(...frame.events.map(event => event.type));
+  } while (!frame.events.some(event => event.type === 'trip') && frame.phase === 'inject');
+  const closed = frame.wells[0];
+  assert.deepEqual([closed.rate, closed.asked, frame.marks.calm], [0, 0, false]);
+  assert.ok(Math.abs(closed.closedUntil - frame.time - 1) < 1e-9);
+  assert.equal(game.setRate(id, 1).reason, 'closed');
+  let months = 0;
+  do { frame = game.step(); months++; } while (!frame.events.some(event => event.type === 'reopen'));
+  assert.equal(months, 12);
+  assert.deepEqual([frame.wells[0].closedUntil, frame.wells[0].rate], [null, 0]);
+  assert.ok(game.setRate(id, 1).ok);
+  assert.equal(game.step().wells[0].rate, 1);
+});
+
+test('CO2 on the licence line or on the fault loses the game', () => {
+  const edge = play(create('dome'), [well(1, 6, 1)]);
+  assert.equal(lostBy(edge.events), 'licence');
+  assert.deepEqual(edge.frame.marks, { target: false, calm: false, extra: false });
+  assert.equal(lostBy(play(create('fault'), [well(6.2, 6, 0.1)]).events), 'fault-co2');
+});
+
+test('a relief well closes for good when the CO2 reaches it', () => {
+  const { events, frame } = play(create('box'), [ramp(8, 6, 0.8), water(10, 6, 1.4)], { wait: false });
+  assert.equal(events.filter(event => event.type === 'relief-closed').length, 1);
+  const relief = frame.wells.find(w => w.name === 'W');
+  assert.deepEqual([relief.closedUntil, relief.rate], [Infinity, 0]);
+});
+
+// ---------------------------------------------------------------- rewind
+
+test('after a rewind the same actions give the same result to the last bit', () => {
+  const start = () => {
+    const game = create('box');
+    const ids = [game.addWell({ x: 5400, y: 5600 }), game.addWell({ x: 16600, y: 5900, kind: 'water' })].map(r => r.id);
+    game.setRate(ids[0], 0.8);
+    game.start();
+    return { game, ids };
+  };
+  // Rate changes at odd months, so a solve of the pressure is under way at each stored year.
+  const changes = { 19: [0, 1.6], 31: [1, 0.4], 55: [0, 0.3], 70: [1, 1.2] };
+  const run = ({ game, ids }, from, to) => {
+    let frame;
+    for (let month = from; month < to; month++) {
+      if (changes[month]) game.setRate(ids[changes[month][0]], changes[month][1]);
+      frame = game.step();
+    }
+    return frame;
+  };
+  const straight = start();
+  const expected = run(straight, 0, 96);
+
+  const back = start();
+  run(back, 0, 30);
+  back.game.setRate(back.ids[0], 2);
+  run(back, 30, 96);
+  assert.equal(back.game.rewind(2).time, 2);
+  assert.deepEqual(run(back, 24, 96), expected);
+
+  // Year 0 is the plan with the same wells.
+  const plan = back.game.rewind(0);
+  assert.deepEqual([plan.phase, plan.time, plan.stored, plan.wells.length, plan.wells[0].canMove], ['plan', 0, 0, 2, true]);
+  back.game.setRate(back.ids[0], 0.8);
+  back.game.setRate(back.ids[1], 1);
+  assert.ok(back.game.start().ok);
+  assert.deepEqual(run(back, 0, 96), expected);
+});
+
+test('a rewind inside the wait gives the same end', () => {
+  const game = create('slope');
+  const { frame } = play(game, PLANS.slope.good);
+  const again = game.rewind(250);
+  assert.ok(again.phase === 'wait' && again.time <= 250);
+  let last = again;
+  while (last.phase === 'wait') last = game.step();
+  assert.deepEqual({ ...last, events: [] }, { ...frame, events: [] });
+});
+
+// ---------------------------------------------------------------- physics of several wells
+
+const closedBox = () => VE2D.buildModel({ ...SITES[4].scenario });
+const poreCompression = model => {
+  // m³ of fluid for each Pa of mean pressure rise
+  let volume = 0;
+  for (let c = 0; c < model.n; c++) volume += model.Hc[c] * model.area;
+  return model.p.phi * model.p.ct * volume;
+};
+const meanPressure = (model, p) => {
+  let sum = 0;
+  let weight = 0;
+  for (let c = 0; c < model.n; c++) {
+    sum += p[c] * model.Hc[c];
+    weight += model.Hc[c];
+  }
+  return sum / weight;
+};
+
+test('one well in a closed box: the mean pressure rise is volume / compressibility', () => {
+  const model = closedBox();
+  const cell = 20 * model.nx + 20;
+  const rate = 1 * MT / YEAR;
+  model.wells = [{ cell, rate, water: 0 }];
+  const state = VE2D.createState(model);
+  const dt = 0.5 * YEAR;
+  for (let k = 1; k <= 8; k++) {
+    VE2D.solvePressure(model, state, dt, false);
+    while (state.t < k * dt - 1) VE2D.stepTransport(model, state, k * dt - state.t);
+  }
+  const expected = rate / model.p.rhoG * state.t / poreCompression(model);
+  assert.ok(Math.abs(meanPressure(model, state.p) / expected - 1) < 1e-4, `${meanPressure(model, state.p) / BAR} vs ${expected / BAR} bar`);
+  assert.ok(Math.abs(state.injected / (rate * state.t) - 1) < 1e-9);
+  assert.ok(VE2D.wellPressure(model, state, cell, rate / model.p.rhoG) > state.p[cell]);
+  assert.equal(VE2D.wellPressure(model, state, cell, 0), state.p[cell]);
+});
+
+test('a relief well takes out the exact volume of the CO2', () => {
+  const model = closedBox();
+  const rate = 1 * MT / YEAR;
+  model.wells = [{ cell: 20 * model.nx + 20, rate, water: 0 }, { cell: 20 * model.nx + 60, rate: 0, water: rate / model.p.rhoG }];
+  const state = VE2D.createState(model);
+  VE2D.solvePressure(model, state, 5 * YEAR, false);
+  const alone = rate / model.p.rhoG * 5 * YEAR / poreCompression(model);
+  assert.ok(Math.abs(meanPressure(model, state.p)) < 1e-4 * alone);
+  assert.ok(state.p[model.wells[0].cell] > 0 && state.p[model.wells[1].cell] < 0);
+});
+
+test('two far wells at a low rate add up almost like each well alone', () => {
+  const places = [{ x: 4125, y: 3375 }, { x: 13875, y: 3125 }];
+  const run = chosen => {
+    const game = create('tight');
+    for (const place of chosen) game.setRate(game.addWell(place).id, 0.1);
+    game.start();
+    for (let month = 0; month < 36; month++) game.step();
+    return game.frame();
+  };
+  const both = run(places);
+  const [a, b] = places.map(place => run([place]));
+  let largest = 0;
+  let difference = 0;
+  for (let c = 0; c < both.p.length; c++) {
+    largest = Math.max(largest, both.p[c]);
+    difference = Math.max(difference, Math.abs(both.p[c] - a.p[c] - b.p[c]));
+  }
+  // Not equal: the CO2 near a well changes the mobility there, so the equation is not linear.
+  // The flow from the other well meets that change.
+  assert.ok(difference > 0 && difference < 0.02 * largest, `${difference} bar of ${largest} bar`);
+});
+
+test('a run through model.wells with one constant well agrees with VE2D.run', () => {
+  const scenario = { dipDeg: 0.4, domes: 1, rateMt: 1, injYears: 100, years: 100, wellX: 12, wellY: 6, roughness: 3 };
+  const short = VE2D.run(scenario, { maxSteps: 1e6, keepSnapshots: false }).history[10];
+  const model = VE2D.buildModel(scenario);
+  model.wells = [{ cell: model.well, rate: model.p.rate, water: 0 }];
+  const state = VE2D.createState(model);
+  for (let year = 1; year <= 10; year++) VE2D.advance(model, state, year * YEAR);
+  const inventory = VE2D.inventory(model, state);
+  for (const key of ['injected', 'free', 'structural', 'residual', 'dissolved']) assert.equal(inventory[key], short[key], key);
+  assert.equal(VE2D.kpis(model, state).bhp, short.bhp);
+});
+
+// ---------------------------------------------------------------- the worker
+
+test('the worker loads both files and answers the messages', () => {
+  const sent = [];
+  const scope = { structuredClone, console };
+  scope.self = scope;
+  scope.postMessage = (message, transfer) => sent.push({ message, transfer });
+  const loaded = [];
+  scope.importScripts = (...urls) => {
+    for (const url of urls) {
+      loaded.push(url);
+      vm.runInContext(fs.readFileSync(path.join(root, url.split('?')[0]), 'utf8'), context);
+    }
+  };
+  const context = vm.createContext(scope);
+  vm.runInContext(fs.readFileSync(path.join(root, 'storage-game-worker.js'), 'utf8'), context);
+  assert.deepEqual(loaded, ['./ve2d-model.js?v=6', './storage-game-engine.js?v=1']);
+  const ask = data => {
+    scope.onmessage({ data });
+    return sent.at(-1);
+  };
+
+  assert.equal(ask({ type: 'step', id: 1 }).message.type, 'error');
+  const opened = ask({ type: 'open', id: 2, site: 'dome' });
+  assert.equal(opened.message.type, 'opened');
+  assert.equal(opened.message.geometry.nx, 80);
+  const { frame } = opened.message;
+  assert.deepEqual([...opened.transfer], [frame.h.buffer, frame.trail.buffer, frame.p.buffer]);
+  const added = ask({ type: 'do', id: 3, call: 'addWell', args: [{ x: 8000, y: 5000 }] }).message;
+  assert.ok(added.type === 'frame' && added.result.ok && added.frame.wells.length === 1);
+  assert.ok(ask({ type: 'do', id: 4, call: 'start' }).message.result.ok);
+  const stepped = ask({ type: 'step', id: 5, count: 12 }).message;
+  assert.deepEqual([stepped.id, stepped.frame.time, stepped.result], [5, 1, null]);
+  const back = ask({ type: 'do', id: 6, call: 'rewind', args: [0] }).message;
+  assert.deepEqual([back.frame.phase, back.result], ['plan', null]);
+  assert.equal(ask({ type: 'do', id: 7, call: 'constructor' }).message.type, 'error');
+  assert.equal(ask({ type: 'open', id: 8, site: 'nowhere' }).message.type, 'error');
+});

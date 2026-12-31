@@ -1,0 +1,44 @@
+// storage-game-worker.js — runs the game off the main thread.
+// In:  { type: 'open', id, site } | { type: 'do', id, call, args } | { type: 'step', id, count }
+// Out: { type: 'opened', id, geometry, frame } | { type: 'frame', id, frame, result }
+//      | { type: 'error', id, message }. args is the list of arguments of the call.
+importScripts('./ve2d-model.js?v=6', './storage-game-engine.js?v=1');
+
+const CALLS = new Set(['addWell', 'moveWell', 'removeWell', 'setRate', 'start', 'stop', 'rewind', 'frame']);
+let game = null;
+
+const send = (message, frame) => self.postMessage(message, [frame.h.buffer, frame.trail.buffer, frame.p.buffer]);
+
+self.onmessage = ({ data }) => {
+  const { type, id } = data;
+  try {
+    if (type === 'open') {
+      game = StorageGame.create(data.site);
+      const frame = game.frame();
+      send({ type: 'opened', id, geometry: game.geometry, frame }, frame);
+      return;
+    }
+    if (!game) throw new Error('no site is open');
+    if (type === 'do') {
+      if (!CALLS.has(data.call)) throw new Error(`unknown call: ${data.call}`);
+      const value = game[data.call](...(data.args || []));
+      // rewind and frame give a frame. The other calls give a result.
+      const isFrame = data.call === 'rewind' || data.call === 'frame';
+      const frame = isFrame ? value : game.frame();
+      send({ type: 'frame', id, frame, result: isFrame ? null : value ?? null }, frame);
+    } else if (type === 'step') {
+      // Several steps give one frame. It holds the events of all of them.
+      const events = [];
+      let frame;
+      for (let k = 0; k < Math.max(1, data.count || 1); k++) {
+        frame = game.step();
+        events.push(...frame.events);
+        if (frame.phase !== 'inject' && frame.phase !== 'wait') break;
+      }
+      frame.events = events;
+      send({ type: 'frame', id, frame, result: null }, frame);
+    } else throw new Error(`unknown message: ${type}`);
+  } catch (error) {
+    self.postMessage({ type: 'error', id, message: String((error && error.message) || error) });
+  }
+};
