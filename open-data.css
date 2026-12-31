@@ -56,7 +56,7 @@ html:root.site-cores .app-header--site.is-scrolled .app-header__bar { background
 
 .odx {
   min-height: calc(100vh - 180px);
-  --label: clamp(376px, 27vw, 430px);
+  --label: clamp(376px, calc(100vw - 870px), 420px);
   --light: linear-gradient(180deg, rgba(20, 30, 36, .34) 0, rgba(255, 255, 255, .06) 10%, rgba(255, 255, 255, .42) 26%, rgba(255, 255, 255, .03) 50%, rgba(20, 30, 36, .14) 68%, rgba(20, 30, 36, .46) 90%, rgba(20, 30, 36, .3) 100%);
   --ends: linear-gradient(90deg, rgba(20, 30, 36, .3), rgba(20, 30, 36, 0) 5px, rgba(20, 30, 36, 0) calc(100% - 5px), rgba(20, 30, 36, .34));
   padding-top: var(--site-header-h);
@@ -81,7 +81,7 @@ html:root.site-cores .app-header--site.is-scrolled .app-header__bar { background
 .odx-rock--none { --rock: linear-gradient(#aeb8bb, #aeb8bb); --side: #7f8c90; }
 
 .odx-page { display: grid; grid-template-columns: minmax(0, 1fr) var(--label); gap: 0 28px; max-width: 1760px; margin: 0 auto; padding: 16px clamp(16px, 2.2vw, 36px) 36px; }
-.odx-main { --name: clamp(212px, 25cqw, 300px); --size: 74px; container-type: inline-size; min-width: 0; }
+.odx-main { --name: clamp(212px, 24cqw, 292px); --size: 100px; container-type: inline-size; min-width: 0; }
 
 /* ---- title and search */
 .odx-top { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 24px; }
@@ -137,7 +137,7 @@ html:root.site-cores .app-header--site.is-scrolled .app-header__bar { background
 .odx-slot { position: relative; border-top: 1px solid rgba(31, 46, 55, .07); scroll-margin-top: calc(var(--site-header-h) + 62px); }
 .odx-slot:first-child { border-top: 0; }
 .odx-row { position: relative; width: 100%; min-height: 37px; border: 0; background: none; text-align: left; }
-.odx-row__name { display: -webkit-box; overflow: hidden; font: 400 15px/1.12 var(--od-head); font-stretch: 87.5%; -webkit-line-clamp: 3; -webkit-box-orient: vertical; }
+.odx-row__name { display: -webkit-box; overflow: hidden; font: 400 15px/1.12 var(--od-head); font-stretch: 87.5%; -webkit-line-clamp: 3; -webkit-box-orient: vertical; text-wrap: balance; }
 /* One channel of the tray. The end block is at the left, and the decades are cut into the steel. */
 .odx-row__bed { position: relative; z-index: 0; display: block; height: 29px; border-radius: 2px; background: linear-gradient(180deg, #cad3d3, #d4dcdb 35%, #e8eded); box-shadow: inset 0 1px 2px rgba(31, 46, 55, .17); }
 .odx-row__bed::before { content: ''; position: absolute; z-index: -2; top: 0; right: -1px; bottom: 0; left: 8%; --cuts: repeating-linear-gradient(90deg, rgba(31, 46, 55, .18) 0 1px, transparent 1px calc((100% - 2px) / 7)); background: var(--cuts) 0 0 / 100% 5px no-repeat, var(--cuts) 0 100% / 100% 5px no-repeat; }
@@ -183,47 +183,48 @@ html:root.site-cores .app-header--site.is-scrolled .app-header__bar { background
 .odx-label__bed .odx-rock { background-size: 100% 100%, 100% 100%, 384px 48px; }
 .odx-label__bed .odx-chips { width: 30px; }
 .odx-label__bed .odx-core.is-broken::after { right: 26px; }
-.odx .odx-label__good { font-size: 15px; line-height: 1.45; }
-.odx .odx-label__watch { margin-top: 7px; }
+.odx .odx-label__good { font-size: 15px; line-height: 1.45; text-wrap: pretty; }
+.odx .odx-label__watch { margin-top: 7px; text-wrap: pretty; }
 .odx-label__watch strong { margin-right: 4px; font-weight: 700; }
 .odx .odx-label__has { display: grid; gap: 5px; margin-top: 10px; padding-top: 9px; border-top: 1px solid #d3dcdd; }
-.odx-label__has li { display: flex; align-items: flex-start; gap: 9px; line-height: 1.35; }
+.odx-label__has li { display: flex; align-items: flex-start; gap: 9px; line-height: 1.35; text-wrap: pretty; }
 .odx-label__has .odx-plug { width: 17px; height: 17px; margin-top: 1px; background-size: auto, auto, 160px 20px; box-shadow: inset 0 0 0 1px rgba(20, 30, 36, .38), 0 2px 0 var(--side); --px: -12px; }
 .odx-label__has .odx-rock--seismic { --px: -86px; }
 .odx-label__has b { margin-right: 3px; font: 600 14px var(--od-head); font-stretch: 87.5%; }
 .odx .odx-label__list { margin-top: 9px; padding-top: 8px; border-top: 1px solid #d3dcdd; }
-.odx .odx-label__list + .odx-label__list { margin-top: 0; padding-top: 0; border-top: 0; }
-.odx-label__list div { display: grid; grid-template-columns: 70px minmax(0, 1fr); gap: 8px; }
-.odx-label dt { color: var(--od-soft); }
+.odx-label__list > div + div { margin-top: 5px; }
+/* The name of a fact stands in the line, as in "Watch out". */
+.odx-label dt { display: inline; margin-right: 4px; font-weight: 700; }
+.odx-label dd { display: inline; text-wrap: pretty; }
+.odx .odx-label dd.odx-label__facts, .odx .odx-label dd.odx-label__note { display: block; }
+.odx-label__facts span { display: inline-block; margin-right: 4px; }
+.odx-label__facts b { font-weight: 600; }
+.odx .odx-label dd.odx-label__note { color: var(--od-soft); font-size: 12.5px; line-height: 1.4; }
+.odx-label__checked { color: var(--od-soft); font-size: 12.5px; white-space: nowrap; }
+/* One quiet mark for each field that no source confirms. */
+.odx-doubt { color: var(--od-soft); font-style: italic; white-space: nowrap; }
 /* Below a row, the row shows the name. The heading stays for screen readers. */
 .odx .odx-label.is-inline h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .odx .odx-label.is-inline .odx-label__from { margin: 0 0 8px; }
-.odx .odx-label__facts { display: grid; grid-template-columns: repeat(3, auto); margin: 5px 0; border: 1px solid #c4cfd1; border-radius: 3px; background: #eef2f2; }
-.odx-label__facts div { display: flex; flex-direction: column; justify-content: space-between; gap: 2px; padding: 4px 7px 5px; border-left: 1px solid #c4cfd1; }
-.odx-label__facts div:first-child { border-left: 0; }
-.odx-label__facts dt { font-size: 11.5px; line-height: 1.3; }
-.odx .odx-label__facts dd { display: flex; align-items: baseline; gap: 5px; font: 600 13.5px/1.25 var(--od-head); font-stretch: 87.5%; white-space: nowrap; }
-/* A shape for each answer, so that it does not depend on colour. A full square, a cross or an empty broken square. */
-.odx-label__facts dd::before { content: ''; flex: none; width: 9px; height: 9px; }
-.odx-label__facts .is-yes dd::before, .odx-label__facts .is-same dd::before { background: var(--od-ink); }
-.odx-label__facts .is-no dd::before { background: linear-gradient(45deg, transparent 41%, var(--od-ink) 41% 59%, transparent 59%), linear-gradient(-45deg, transparent 41%, var(--od-ink) 41% 59%, transparent 59%); }
-.odx-label__facts .is-unclear dd::before { box-sizing: border-box; border: 1.5px dashed var(--od-ink); }
-.odx .odx-label__note { margin-bottom: 4px; color: var(--od-soft); font-size: 12.5px; line-height: 1.4; }
 .odx .odx-label__links { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; margin-top: 11px; }
 .odx-label__links a { display: inline-flex; align-items: center; min-height: 40px; color: var(--od-blue); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
 .odx-label__links a.odx-open { padding: 0 16px; border-radius: 3px; background: var(--od-blue); box-shadow: 0 2px 0 #123f5d; color: #fff; text-decoration: none; }
-.odx .odx-label__checked { margin-top: 7px; color: var(--od-soft); font-size: 12px; }
 
 /* On a low screen the label takes less height, so that it fits without its own scroll. */
 @media (min-width: 1024px) and (max-height: 940px) {
   .odx-label { line-height: 1.36; }
   .odx-side .odx-label { padding-top: 16px; }
-  .odx-label__bed { height: 56px; margin-block: 8px; }
-  .odx-label__bed .odx-core { height: 38px; margin-top: -21px; }
-  .odx .odx-label__good { font-size: 14.5px; line-height: 1.4; }
-  .odx .odx-label__has { gap: 3px; margin-top: 8px; padding-top: 7px; }
-  .odx .odx-label__list { margin-top: 7px; padding-top: 6px; }
-  .odx .odx-label__links { margin-top: 8px; }
+  .odx-label h2 { font-size: 21px; }
+  .odx-label__bed { height: 40px; margin-block: 7px; }
+  .odx-label__bed .odx-core { height: 28px; margin-top: -15px; }
+  .odx-label__bed .odx-rock { background-size: 100% 100%, 100% 100%, 256px 32px; }
+  .odx-label__bed .odx-chips { width: 20px; }
+  .odx .odx-label__good { font-size: 14.5px; line-height: 1.38; }
+  .odx .odx-label__watch { margin-top: 5px; }
+  .odx .odx-label__has { gap: 2px; margin-top: 7px; padding-top: 6px; }
+  .odx .odx-label__list { margin-top: 6px; padding-top: 5px; }
+  .odx-label__list > div + div { margin-top: 3px; }
+  .odx .odx-label__links { margin-top: 7px; }
   .odx-label__links a { min-height: 36px; }
 }
 
@@ -305,7 +306,6 @@ html:root.site-cores .app-header--site.is-scrolled .app-header__bar { background
   .odx-tray__tally { position: absolute; top: 7px; right: 12px; display: flex; align-items: center; gap: 14px; height: 20px; color: var(--od-soft); font: 400 13px var(--od-head); font-stretch: 87.5%; }
   .odx .odx-tray__tally button { min-height: 44px; margin: -12px -8px; padding: 0 8px; border: 0; background: none; color: var(--od-blue); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
   .odx-label { padding: 17px 14px 13px; }
-  .odx-label__facts dt { font-size: 11px; }
 }
 @media (max-width: 1023px) {
   .odx-bar { position: fixed; z-index: 900; top: var(--site-header-h); right: 0; left: 0; display: flex; align-items: center; justify-content: space-between; gap: 6px; min-height: 56px; padding: 0 8px 0 4px; border-bottom: 1px solid var(--od-edge); background: linear-gradient(180deg, #e9eeee, #d3dcdd); box-shadow: 0 8px 12px -8px rgba(31, 46, 55, .5); }
@@ -314,13 +314,22 @@ html:root.site-cores .app-header--site.is-scrolled .app-header__bar { background
   .odx-bar .odx-need__socket, .odx-bar .odx-plug { width: 30px; height: 30px; }
   .odx-bar .odx-need__name { display: none; }
   .odx-bar .odx-need[aria-pressed="true"] { background: #fbfcfc; }
-  .odx-bar .odx-need[aria-pressed="true"] .odx-need__name { display: block; font-size: 13.5px; text-align: left; }
+  .odx-bar .odx-need[aria-pressed="true"] .odx-need__name { display: block; margin: 0; font-size: 13.5px; text-align: left; }
   .odx-bar .odx-need__socket::after { inset: -4px -5px -6px -4px !important; border-width: 2.5px !important; }
   .odx .odx-bar p { flex: none; color: var(--od-ink); font: 600 14px var(--od-head); font-stretch: 87.5%; }
+  .odx-bar p b { font-weight: 600; }
 }
-/* On a phone all six plugs stay in view in the bar, and the crayon ring shows each chosen one. */
+/* On a phone all six plugs stay in view in the bar. The crayon ring shows each chosen need. Its name
+   shows too, when one or two needs are chosen and the row has room. */
 @media (max-width: 640px) {
+  .odx-bar .odx-need { gap: 6px; min-width: 40px; padding-inline: 3px; }
+  .odx-bar .odx-need__socket, .odx-bar .odx-plug { width: 28px; height: 28px; }
   .odx-bar .odx-need[aria-pressed="true"] .odx-need__name { display: none; }
+  .odx-bar .has-names:not(.is-tight) .odx-need[aria-pressed="true"] { padding-inline: 4px 5px; }
+  .odx-bar .has-names:not(.is-tight) .odx-need[aria-pressed="true"] .odx-need__name { display: block; font-size: 13px; }
+  .odx .odx-bar p { display: flex; flex-direction: column; align-items: flex-end; line-height: 1.05; }
+  .odx-bar p b { font-size: 16px; }
+  .odx-bar p span { color: var(--od-soft); font-weight: 400; font-size: 11.5px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

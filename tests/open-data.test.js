@@ -10,7 +10,7 @@ const read = file => fs.readFileSync(path.join(root, file), 'utf8');
 const exists = file => fs.existsSync(path.join(root, file));
 const page = read('OpenDataPage.jsx');
 const block = page.slice(page.indexOf('// ---- pure helpers'), page.indexOf('// ---- end pure helpers'));
-const names = ['OD_DATA', 'OPEN_DATA_START', 'odOpen', 'odAccess', 'odDoubt', 'OD_NEEDS', 'OD_TRAYS', 'OD_FILTERS', 'OD_MARKS', 'OD_ACCESS', 'OD_EMPTY', 'odBytes', 'odKinds', 'odAt', 'odLength', 'odShape',
+const names = ['OD_DATA', 'OPEN_DATA_START', 'odOpen', 'odEndless', 'odDoubt', 'OD_NEEDS', 'OD_TRAYS', 'OD_FILTERS', 'OD_MARKS', 'OD_ACCESS', 'OD_EMPTY', 'odBytes', 'odKinds', 'odAt', 'odLength', 'odShape',
   'odSizeShort', 'odSizeLine', 'odFacts', 'odDate', 'odSafe', 'odSpoken', 'odFits', 'odShown', 'odNeedCount', 'odRemovals', 'odGroups',
   'odRead', 'odWrite', 'odOurs', 'odClip'];
 const lib = new Function(`${block}\nreturn { ${names.join(', ')} };`)();
@@ -84,9 +84,21 @@ test('a size that is not confirmed is not used', () => {
   const doubt = make('f', 'field', ['wells'], 3e9, { unconfirmed: ['size'] });
   assert.equal(lib.odBytes(doubt), null);
   assert.equal(lib.odSizeShort(doubt), 'size not confirmed');
-  assert.match(lib.odSizeLine(doubt), /not confirmed$/);
+  assert.equal(lib.odSizeLine(doubt), '3 GB, sum of the files', 'the label adds the mark after this text');
   assert.equal(lib.odSizeShort(entries[4]), 'no single size');
-  assert.equal(lib.odSizeLine(entries[0]), '40 GB, sum of the listed files');
+  assert.equal(lib.odSizeLine(entries[0]), '40 GB, sum of the files');
+  assert.equal(lib.odSizeLine(make('h', 'lab', ['lab'], null)), '', 'the label then has the mark only');
+});
+
+test('a service or a collection without one size has a faded core, in each tray', () => {
+  const service = make('i', 'lab', ['lab'], null, { size: { text: null, bytes: null, basis: 'open' }, unconfirmed: [] });
+  assert.equal(lib.odShape(service).end, 'faded');
+  assert.equal(lib.odSizeShort(service), 'no single size');
+  assert.equal(lib.odSizeLine(service), 'No single size');
+  assert.equal(lib.odShown([service], state({ filters: ['size'] })).length, 0);
+  // Known sizes, then broken cores, then cores without an end.
+  const tray = lib.odGroups([service, make('j', 'lab', ['lab'], null), make('k', 'lab', ['lab'], 5e12)])[0];
+  assert.deepEqual(ids(tray.entries), ['k', 'j', 'i']);
 });
 
 test('the trays have their order, small before large, and an empty tray goes', () => {
@@ -94,6 +106,7 @@ test('the trays have their order, small before large, and an empty tray goes', (
   assert.deepEqual(groups.map(group => group.id), ['co2-site', 'lab', 'portal']);
   assert.deepEqual(ids(groups[0].entries), ['a', 'b', 'c']);
   assert.deepEqual(lib.OD_TRAYS.map(([id]) => id), ['co2-site', 'synthetic', 'field', 'lab', 'regional', 'portal']);
+  assert.deepEqual(lib.OD_TRAYS.slice(4).map(([, title]) => title), ['Maps and registers', 'Collections and portals']);
 });
 
 test('the address keeps the choice and ignores unknown values', () => {
@@ -110,18 +123,21 @@ test('the address keeps the choice and ignores unknown values', () => {
 });
 
 test('the three facts of a licence say only what the data shows', () => {
-  assert.deepEqual(lib.odFacts(entries[3].licence), [['Commercial use', 'no', 'No'], ['Changed copies', 'same', 'Same licence'], ['Credit needed', 'yes', 'Yes']]);
+  assert.deepEqual(lib.odFacts(entries[3].licence), [['Commercial use', 'no'], ['Changed copies', 'same licence'], ['Credit', 'needed']]);
   const none = { name: null, commercial: 'unclear', changed: 'unclear', credit: 'maybe' };
-  assert.deepEqual(lib.odFacts(none).map(([, value, words]) => [value, words]), Array(3).fill(['unclear', 'Not clear']));
+  assert.deepEqual(lib.odFacts(none).map(([, words]) => words), Array(3).fill('not clear'));
+  assert.equal(lib.odFacts({ ...none, credit: 'no' })[2][1], 'not needed');
 });
 
-test('a way of access that is not confirmed is said, and it is not "No sign-up"', () => {
-  assert.equal(lib.odAccess({ type: null, note: null }), 'Access not confirmed');
-  assert.equal(lib.odAccess({ type: 'form', note: 'Test note' }), 'Fill in a form first. Test note');
+test('the label knows each field that no source confirms, and such access is not "No sign-up"', () => {
+  const doubts = (unconfirmed, field) => lib.odDoubt({ unconfirmed }, field);
+  assert.ok(doubts(['grid'], 'grid') && doubts(['has.wells'], 'wells') && doubts(['has'], 'lab'));
+  assert.ok(doubts(['links.data'], 'links') && doubts(['licence'], 'licence') && doubts(['size.bytes'], 'size'));
+  assert.ok(!doubts(['size'], 'grid') && !doubts(['has'], 'licence') && !lib.odDoubt({}, 'size'));
   const open = make('g', 'lab', ['lab'], 1e6, { access: { type: null, note: null } });
   assert.equal(lib.odShown([open], state({ filters: ['signup'] })).length, 0);
-  assert.ok(lib.odDoubt({ unconfirmed: ['grid'] }, 'grid') && lib.odDoubt({ unconfirmed: ['has.wells'] }, 'wells'));
-  assert.ok(!lib.odDoubt({ unconfirmed: ['size'] }, 'grid'));
+  // Each of these fields has the same mark in the label.
+  ['place', 'publisher', 'good', 'watch', 'size', 'licence', 'access', 'links'].forEach(field => assert.ok(page.includes(`doubt('${field}')`), field));
 });
 
 test('a wide screen starts with the chosen dataset when the results have it', () => {
@@ -138,7 +154,7 @@ test('a wide screen starts with the chosen dataset when the results have it', ()
 });
 
 test('dates, links, spoken names and breaks', () => {
-  assert.equal(lib.odDate('2026-12-31'), '31 December 2026');
+  assert.equal(lib.odDate('2026-12-31'), '31 Dec 2026');
   assert.equal(lib.odSafe('javascript:alert(1)'), null);
   assert.equal(lib.odSafe('https://example.org/a'), 'https://example.org/a');
   assert.equal(lib.odSpoken(entries[0]), 'Test b. Grid and wells. 40 GB.');
@@ -156,6 +172,8 @@ test('the checker accepts a good file and finds each kind of error', () => {
   assert.match(wrong({ size: { text: null, bytes: 5, basis: 'sum' } })[0], /size\.text is necessary/);
   assert.match(wrong({ size: { text: 'about 2 MB of files', bytes: 2e6, basis: 'sum' } })[0], /short form/);
   assert.deepEqual(wrong({ access: { type: null, note: null }, year: '2019', unconfirmed: ['grid', 'access'] }), []);
+  assert.deepEqual(wrong({ size: { text: null, bytes: null, basis: 'open' } }), []);
+  assert.match(wrong({ size: { text: '2 MB', bytes: 2e6, basis: 'open' } })[0], /open needs/);
   assert.match(wrong({ year: 'soon' })[0], /year/);
   assert.match(wrong({ name: 'x'.repeat(81) })[0], /more than 80/);
   assert.match(wrong({ has: { grid: null, maps: null, wells: null, seismic: null, injection: null, lab: null } })[0], /has is empty/);

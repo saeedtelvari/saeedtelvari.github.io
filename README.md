@@ -223,7 +223,7 @@ The file has the sites, the stops of the guided tour (`tour`) and the credit lin
 
 ## Open data page
 
-`open-data.html` helps a reader find public datasets for CO₂ storage models. It has our notes and the links only. The data stays with its publishers. Each dataset is a core in a tray. The length of the core shows the download size, on a log scale from 1 MB to 10 TB.
+`open-data.html` helps a reader find public datasets for CO₂ storage models. It has our notes and the links only. The data stays with its publishers. Each dataset is a core in a tray. The length of the core shows the download size, on a log scale from 1 MB to 10 TB. A core without an end (it fades out) is a collection or a service without one size.
 
 | File | Role |
 | --- | --- |
@@ -246,9 +246,9 @@ The data file has `checked` (a date) and `entries`. Each entry has these fields.
 | --- | --- |
 | `id` | Small letters, digits and `-`. Each one is different. |
 | `name`, `publisher`, `place` | Texts. `place` can be `null`. |
-| `kind` | The tray: `co2-site`, `synthetic`, `field`, `lab`, `regional` or `portal`. |
+| `kind` | The tray: `co2-site`, `synthetic`, `field`, `lab`, `regional` ("Maps and registers") or `portal` ("Collections and portals"). |
 | `has` | One phrase or `null` for each of `grid`, `maps`, `wells`, `seismic`, `injection` and `lab`. One of them or more has a phrase. `maps` is for map layers and surfaces that a program can read, such as outlines, depth or thickness. |
-| `size` | `text`, `bytes` and `basis` (`stated`, `sum` or `null`). `text` is the short form, such as `1.6 MB`. |
+| `size` | `text`, `bytes` and `basis` (`stated`, `sum`, `open` or `null`). `text` is the short form, such as `1.6 MB`. `open` is for a service or a collection without one size: `text` and `bytes` are `null`. |
 | `formats` | A list of file formats. The page does not show it. |
 | `licence` | `name`, `url`, `commercial`, `changed`, `credit` and `note`. Each answer is `yes`, `no` or `unclear`. `changed` can also be `same` (same licence). |
 | `access` | `type` (`direct`, `form`, `account`, `approval` or `request`) and `note`. `type` is `null` when no source confirms it. |
@@ -256,7 +256,7 @@ The data file has `checked` (a date) and `entries`. Each entry has these fields.
 | `links` | `data`, `doi` and `paper`. Each link starts with `https`. The page does not show `doi`. |
 | `year` | A year or `null`. The page does not show it. |
 | `checked` | The date of the last check. |
-| `unconfirmed` | The names of the fields that no source confirms. With `size` in this list, the core has a broken end. With a kind of data in this list, the label says so. |
+| `unconfirmed` | The names of the fields that no source confirms. The label says "not confirmed" at each of these fields. With `size` in this list, the size is not used and the core has a broken end. |
 
 To update the data:
 

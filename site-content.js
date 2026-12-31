@@ -159,7 +159,7 @@ const SITE_PROJECTS = [
       { label: 'Open the finder', href: './open-data.html' },
     ],
     image: { src: './assets/project-open-data.webp', width: 640, height: 360,
-      alt: 'Rock cores of different lengths in steel trays, one core for each public dataset.' },
+      alt: 'Four rock cores of different lengths in a steel tray. Each core stands for one public dataset.' },
   },
   {
     id: 'fault-detection',

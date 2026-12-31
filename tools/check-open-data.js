@@ -7,7 +7,8 @@ const path = require('path');
 
 const KINDS = ['co2-site', 'synthetic', 'field', 'lab', 'regional', 'portal'];
 const NEEDS = ['grid', 'maps', 'wells', 'seismic', 'injection', 'lab'];
-const BASIS = ['stated', 'sum', null];
+// "open": a service or a collection without one size.
+const BASIS = ['stated', 'sum', 'open', null];
 const ACCESS = ['direct', 'form', 'account', 'approval', 'request'];
 const YES = ['yes', 'no', 'unclear'];
 const UNCONFIRMED = ['name', 'place', 'publisher', 'kind', 'has', 'size', 'formats', 'licence', 'access', 'good', 'watch', 'links', 'year'];
@@ -66,7 +67,8 @@ const checkOpenData = data => {
     const size = entry.size || {};
     if (!(size.text === null || SIZE.test(size.text))) bad('size.text must be the short form, such as "1.6 MB", or null');
     if (!(size.bytes === null || (Number.isFinite(size.bytes) && size.bytes > 0))) bad('size.bytes must be a number above 0, or null');
-    if (!BASIS.includes(size.basis)) bad('size.basis must be stated, sum or null');
+    if (!BASIS.includes(size.basis)) bad('size.basis must be stated, sum, open or null');
+    if (size.basis === 'open' && (size.text !== null || size.bytes !== null)) bad('size.basis open needs size.text and size.bytes null');
     const open = unconfirmed && unconfirmed.includes('size');
     if (size.bytes && !size.text) bad('size.text is necessary when size.bytes has a value');
     if (size.bytes && !size.basis && !open) bad('size.basis is necessary when size.bytes has a value');

@@ -10,18 +10,25 @@ const OD_DATA = './assets/co2-open-data.json';
 const OPEN_DATA_START = 'sleipner-2019-benchmark';
 const OD_NEEDS = [['grid', 'Grid'], ['maps', 'Maps'], ['wells', 'Wells'], ['seismic', 'Seismic'], ['injection', 'Injection history'], ['lab', 'Lab data']];
 const OD_TRAYS = [['co2-site', 'CO₂ storage sites'], ['synthetic', 'Model benchmarks'], ['field', 'Oil and gas fields'],
-  ['lab', 'Laboratory'], ['regional', 'Regional data'], ['portal', 'National collections']];
+  ['lab', 'Laboratory'], ['regional', 'Maps and registers'], ['portal', 'Collections and portals']];
 // Each filter has a key and a value for the address, and its label.
 const OD_FILTERS = [['use', 'commercial', 'Commercial use allowed'], ['signup', 'none', 'No sign-up'], ['size', 'small', 'Under 10 GB']];
 const OD_MARKS = ['1 MB', '10 MB', '100 MB', '1 GB', '10 GB', '100 GB', '1 TB', '10 TB'];
 // The mark of 1 MB has this part of the tray before it.
 const OD_LEAST = 0.08;
-const OD_SAY = { yes: 'Yes', no: 'No', same: 'Same licence', unclear: 'Not clear' };
+const OD_SAY = { yes: 'yes', no: 'no', same: 'same licence', unclear: 'not clear' };
 const OD_ACCESS = { direct: 'Direct download', form: 'Fill in a form first', account: 'Account needed', approval: 'Approval needed', request: 'Ask for the data' };
 const OD_MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
+// True when no source confirms this field of the entry, or this kind of data.
+const odDoubt = (entry, field) => {
+  const names = [field, `has.${field}`, ...(OD_NEEDS.some(([id]) => id === field) ? ['has'] : [])];
+  return (entry.unconfirmed || []).some(name => names.includes(name) || String(name).startsWith(`${field}.`));
+};
 // A size counts only when it is confirmed.
-const odBytes = entry => (entry.size.bytes > 0 && !(entry.unconfirmed || []).includes('size') ? entry.size.bytes : null);
+const odBytes = entry => (entry.size.bytes > 0 && !odDoubt(entry, 'size') ? entry.size.bytes : null);
+// A service or a collection has no one size.
+const odEndless = entry => entry.kind === 'portal' || entry.size.basis === 'open';
 const odKinds = entry => OD_NEEDS.map(([id]) => id).filter(id => entry.has[id]);
 const odLabelOf = (list, id) => (list.find(item => item[0] === id) || [id, id])[1];
 // The position of mark i on the tray, from 0 to 1.
@@ -29,34 +36,34 @@ const odAt = mark => OD_LEAST + (1 - OD_LEAST) * mark / (OD_MARKS.length - 1);
 // The length of a core. A decade of bytes has the same length everywhere on the scale.
 const odLength = bytes => (bytes < 1e6 ? OD_LEAST * 0.7 : odAt(Math.min(OD_MARKS.length - 1, Math.log10(bytes) - 6)));
 const odShape = entry => {
-  if (entry.kind === 'portal') return { length: 1, end: 'faded' };
+  if (odEndless(entry)) return { length: 1, end: 'faded' };
   const bytes = odBytes(entry);
   return bytes === null ? { length: 0.3, end: 'broken' } : { length: odLength(bytes), end: 'cut' };
 };
 // The size in a row. A broken core always says that its size is not confirmed.
 const odSizeShort = entry => {
   const { text } = entry.size;
-  if (entry.kind === 'portal') return text && !(entry.unconfirmed || []).includes('size') ? text : 'no single size';
+  if (odEndless(entry)) return text && !odDoubt(entry, 'size') ? text : 'no single size';
   return odBytes(entry) !== null && text ? text : 'size not confirmed';
 };
+// The size in a label. An empty text means that we do not know the size.
 const odSizeLine = entry => {
   const { text, basis } = entry.size;
-  if ((entry.unconfirmed || []).includes('size')) return text ? `${text}, not confirmed` : 'Size not confirmed';
-  if (!text) return entry.kind === 'portal' ? 'No single size' : 'Size not confirmed';
-  return basis === 'sum' ? `${text}, sum of the listed files` : basis === 'stated' ? `${text}, stated by the publisher` : text;
+  if (odEndless(entry) && !text) return 'No single size';
+  if (!text) return '';
+  return basis === 'sum' ? `${text}, sum of the files` : basis === 'stated' ? `${text}, stated by the publisher` : text;
 };
-// The three facts of a licence.
-const odFacts = licence => [['Commercial use', licence.commercial], ['Changed copies', licence.changed], ['Credit needed', licence.credit]]
-  .map(([label, value]) => [label, OD_SAY[value] ? value : 'unclear', OD_SAY[value] || OD_SAY.unclear]);
-// The way to get the data, with our note.
-const odAccess = ({ type, note }) => [OD_ACCESS[type] || 'Access not confirmed', note].filter(Boolean).join('. ');
-// True when no source confirms this kind of data in the entry.
-const odDoubt = (entry, kind) => (entry.unconfirmed || []).some(field => field === kind || field === `has.${kind}`);
+// The three facts of a licence, as one line of text.
+const odFacts = licence => [['Commercial use', licence.commercial], ['Changed copies', licence.changed], ['Credit', licence.credit]]
+  .map(([label, value], i) => [label, i === 2 && value === 'yes' ? 'needed' : i === 2 && value === 'no' ? 'not needed' : OD_SAY[value] || OD_SAY.unclear]);
+// A short date, so that it stays in the line of the size: 31 Dec 2026.
 const odDate = text => {
   const [year, month, day] = String(text).split('-').map(Number);
-  return OD_MONTHS[month - 1] ? `${day} ${OD_MONTHS[month - 1]} ${year}` : String(text);
+  return OD_MONTHS[month - 1] ? `${day} ${OD_MONTHS[month - 1].slice(0, 3)} ${year}` : String(text);
 };
 const odSafe = url => (/^https:\/\//.test(url || '') ? url : null);
+// A short last word stays with the word before it, so that it does not stand alone on a line.
+const odTail = text => String(text || '').replace(/ (\S{1,8})$/, '\u00a0$1');
 const odCountText = count => `${count} ${count === 1 ? 'dataset' : 'datasets'}`;
 const odSpoken = entry => {
   const names = odKinds(entry).map(id => odLabelOf(OD_NEEDS, id).toLowerCase());
@@ -91,6 +98,8 @@ const odOrder = (a, b) => {
   const [x, y] = [odBytes(a), odBytes(b)];
   if (x !== null && y !== null && x !== y) return x - y;
   if ((x === null) !== (y === null)) return x === null ? 1 : -1;
+  // Without a size, a broken core comes before a core without an end.
+  if (x === null && odEndless(a) !== odEndless(b)) return odEndless(a) ? 1 : -1;
   return a.name.localeCompare(b.name, 'en', { numeric: true });
 };
 const odGroups = entries => OD_TRAYS.map(([id, title]) => ({ id, title, entries: entries.filter(entry => entry.kind === id).sort(odOrder) }))
@@ -211,41 +220,51 @@ const OdPlug = ({ kind }) => <span className={`odx-plug odx-rock--${kind}`} aria
 
 const OdLink = ({ href, className, children }) => <a className={className} href={href} target="_blank" rel="noreferrer">{children}</a>;
 
+// The one mark for a field that no source confirms. A comma comes before it when it follows a text.
+const OdDoubt = ({ when, after, words = 'not confirmed' }) => (when ? <>{after ? ', ' : ''}<span className="odx-doubt">{words}</span></> : null);
+
 // The label of one dataset, as on a core box. Below a row, the row already shows the name and the core.
 const OdLabel = ({ entry, inline }) => {
-  const licence = entry.licence;
+  const { licence, access } = entry;
   const [data, paper, terms] = [entry.links.data, entry.links.paper, licence.url].map(odSafe);
+  const size = odSizeLine(entry);
+  const way = OD_ACCESS[access.type];
+  const doubt = field => odDoubt(entry, field);
+  const name = licence.name || (doubt('licence') ? '' : 'No licence named');
   return (
     <section className={inline ? 'odx-label is-inline' : 'odx-label'} aria-labelledby="odx-label-name">
       <h2 id="odx-label-name">{entry.name}</h2>
-      <p className="odx-label__from">{entry.place ? `${entry.place}. ` : ''}Published by {entry.publisher}.</p>
+      <p className="odx-label__from">{entry.place ? `${entry.place}. ` : ''}Published by {entry.publisher}. <OdDoubt when={doubt('place') || doubt('publisher')} /></p>
       {!inline && <div className="odx-label__bed"><OdCore entry={entry} large /></div>}
-      <p className="odx-label__good">{entry.good}</p>
-      {entry.watch && <p className="odx-label__watch"><strong>Watch out</strong> {entry.watch}</p>}
+      <p className="odx-label__good">{entry.good} <OdDoubt when={doubt('good')} /></p>
+      {entry.watch && <p className="odx-label__watch"><strong>Watch out</strong> {entry.watch} <OdDoubt when={doubt('watch')} /></p>}
       <ul className="odx-label__has">
         {odKinds(entry).map(kind => (
-          <li key={kind}><OdPlug kind={kind} /><span><b>{odLabelOf(OD_NEEDS, kind)}</b> {entry.has[kind]}{odDoubt(entry, kind) && ' (not confirmed)'}</span></li>
+          <li key={kind}><OdPlug kind={kind} /><span><b>{odLabelOf(OD_NEEDS, kind)}</b> {odTail(entry.has[kind])}<OdDoubt when={doubt(kind)} after={entry.has[kind]} /></span></li>
         ))}
       </ul>
       <dl className="odx-label__list">
-        <div><dt>Download</dt><dd>{odSizeLine(entry)}</dd></div>
-        <div><dt>Licence</dt><dd>{licence.name || 'No licence named'}</dd></div>
+        <div>
+          <dt>Download</dt>
+          <dd>{size}<OdDoubt when={!size || doubt('size')} after={size} words={size ? 'not confirmed' : 'size not confirmed'} />. <span className="odx-label__checked">Checked {odDate(entry.checked)}.</span></dd>
+        </div>
+        <div>
+          <dt>Licence</dt>
+          <dd>{name}<OdDoubt when={doubt('licence')} after={name} /></dd>
+          <dd className="odx-label__facts">{odFacts(licence).map(([label, words]) => <span key={label}>{label}: <b>{words}</b>. </span>)}</dd>
+          {licence.note && <dd className="odx-label__note">{licence.note}</dd>}
+        </div>
+        <div>
+          <dt>Access</dt>
+          <dd>{way}<OdDoubt when={!way || doubt('access')} after={way} />. {access.note}</dd>
+        </div>
       </dl>
-      <dl className="odx-label__facts">
-        {odFacts(licence).map(([label, value, words]) => (
-          <div key={label} className={`is-${value}`}><dt>{label}</dt><dd>{words}</dd></div>
-        ))}
-      </dl>
-      {licence.note && <p className="odx-label__note">{licence.note}</p>}
-      {entry.access.type ? (
-        <dl className="odx-label__list"><div><dt>Access</dt><dd>{odAccess(entry.access)}</dd></div></dl>
-      ) : <p className="odx-label__list">{odAccess(entry.access)}</p>}
       <p className="odx-label__links">
         {data && <OdLink className="odx-open" href={data}>Open the data page</OdLink>}
         {paper && <OdLink href={paper}>Paper</OdLink>}
         {terms && <OdLink href={terms}>Licence text</OdLink>}
+        <OdDoubt when={doubt('links')} words="link not confirmed" />
       </p>
-      <p className="odx-label__checked">Checked on {odDate(entry.checked)}</p>
     </section>
   );
 };
@@ -286,6 +305,8 @@ const OpenDataPage = () => {
   const [wide, setWide] = useState(() => odMedia(OD_WIDE));
   const [past, setPast] = useState(false);
   const [arriving, setArriving] = useState(true);
+  const [, setWidth] = useState(0);
+  const bar = useRef(null);
   const shelves = useRef(null);
   const ghosts = useRef(null);
   const needs = useRef(null);
@@ -306,8 +327,10 @@ const OpenDataPage = () => {
     const change = () => setWide(query.matches);
     query.addEventListener('change', change);
     const read = () => { if (odOurs(window.location.hash)) apply.current(odRead(window.location.hash)); };
+    const size = () => setWidth(window.innerWidth);
     window.addEventListener('hashchange', read);
-    return () => { query.removeEventListener('change', change); window.removeEventListener('hashchange', read); };
+    window.addEventListener('resize', size);
+    return () => { query.removeEventListener('change', change); window.removeEventListener('hashchange', read); window.removeEventListener('resize', size); };
   }, []);
 
   useEffect(() => {
@@ -335,6 +358,14 @@ const OpenDataPage = () => {
     watch.observe(needs.current);
     return () => watch.disconnect();
   }, []);
+
+  // On a phone, the bar shows the names of the chosen needs only when the row has room for them.
+  React.useLayoutEffect(() => {
+    const row = bar.current;
+    if (!row) return;
+    row.classList.remove('is-tight');
+    if (row.scrollWidth > row.clientWidth) row.classList.add('is-tight');
+  });
 
   React.useLayoutEffect(() => {
     if (before.current) {
@@ -443,8 +474,8 @@ const OpenDataPage = () => {
       </div>
       {!wide && past && entries && (
         <div className="odx-bar">
-          <div role="group" aria-label="Your model needs">{OD_NEEDS.map(need => needButton(need, true))}</div>
-          <p>{odCountText(shown.length)}</p>
+          <div ref={bar} className={state.needs.length < 3 ? 'has-names' : undefined} role="group" aria-label="Your model needs">{OD_NEEDS.map(need => needButton(need, true))}</div>
+          <p><b>{shown.length}</b> <span>{shown.length === 1 ? 'dataset' : 'datasets'}</span></p>
         </div>
       )}
     </div>
