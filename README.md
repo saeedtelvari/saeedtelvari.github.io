@@ -75,7 +75,7 @@ React 18 (UMD) components. Babel precompiles them into six bundles. These are th
    - **Play.** Drill wells on the block, set the rate of each well, and start the injection. Keep the pressure below the limits. Keep the CO₂ away from old wells, faults and the licence line.
    - **Files.** `storage-game-engine.js` has the sites and the rules. It uses `ve2d-model.js` and runs in `storage-game-worker.js`. `storage-game-view.js` draws the block with WebGL, or in 2D without WebGL.
    - **Change a site.** Edit its entry in `SITES` in `storage-game-engine.js`. The page reads all numbers and texts of a site from that entry: task, hint, lesson and third mark. `SG_SITES` in `StorageGamePage.jsx` has only the order and the names of the tabs.
-   - **Two numbers in two places.** The warning at 85 % and the distance of 750 m are in the engine and in the page (`SG_WARN` and `sgMessage`). Change both places.
+   - **Warnings.** The engine has the warning limits (`WARN`, `WARN_FAULT` and `NEAR`). The page and the picture read them from `geometry.warn`.
    - **After a change.** Bump `?v=` of the engine in the worker. Bump `?v=` of the worker in `SG_WORKER`. Run `node --test tests/storage-*.test.js`.
    - **Best results.** The browser stores them with the key `storage-game-v1`.
    - **Design.** `docs/superpowers/specs/2026-12-31-storage-game-design.md`.

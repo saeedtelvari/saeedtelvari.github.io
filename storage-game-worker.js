@@ -2,7 +2,7 @@
 // In:  { type: 'open', id, site } | { type: 'do', id, call, args } | { type: 'step', id, count }
 // Out: { type: 'opened', id, geometry, frame } | { type: 'frame', id, frame, result }
 //      | { type: 'error', id, message }. args is the list of arguments of the call.
-importScripts('./ve2d-model.js?v=6', './storage-game-engine.js?v=1');
+importScripts('./ve2d-model.js?v=6', './storage-game-engine.js?v=2');
 
 const CALLS = new Set(['addWell', 'moveWell', 'removeWell', 'setRate', 'start', 'stop', 'rewind', 'frame']);
 let game = null;

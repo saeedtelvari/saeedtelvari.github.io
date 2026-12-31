@@ -7,7 +7,7 @@ const { useState, useEffect, useRef } = React;
 
 // ---- pure helpers (tests/storage-game-page.test.js evaluates from here to "end of the game")
 const SG_STORE = 'storage-game-v1';
-const SG_WORKER = './storage-game-worker.js?v=1';
+const SG_WORKER = './storage-game-worker.js?v=2';
 const SG_MONTHS_PER_SECOND = 12;
 const SG_WAIT_STEPS_PER_SECOND = 7.5;
 // The least time between two draws of the picture, and between two writes of the numbers, in ms.
@@ -15,10 +15,12 @@ const SG_DRAW_GAP = 15;
 const SG_DRAW_GAP_LIGHT = 31;
 const SG_PAINT_GAP = 65;
 const SG_FAST = 3;
-// A gauge is in the warning colour from 85 % of its limit.
-const SG_WARN = 0.85;
-const SG_WARN_OFF = 0.83;
+// The engine gives the part of a limit at which a warning comes (geometry.warn).
+// A warning goes away when the pressure falls this much below that part.
+const SG_WARN_BACK = 0.02;
 const SG_GAUGE_MAX = 1.15;
+// The run button does not react for this long after its text changes, in ms.
+const SG_BUTTON_HOLD = 400;
 // The year line: the injection years take the first part, the wait has its own scale after a gap.
 const SG_INJECT_END = 0.72;
 const SG_WAIT_START = 0.76;
@@ -77,13 +79,13 @@ const sgMessage = c => {
   const say = (key, text, tone = null) => ({ key, text, tone });
   if (c.status === 'error') return say('error', 'The model stopped. Start the site again.', 'warn');
   if (c.status !== 'ready') return say('load', 'Loading the site.');
-  if (c.preview) return say('preview', 'This is what a model is for. A real site has no way back.');
-  if (c.phase === 'failed') return say('failed', c.cause === 'time' ? 'The site is lost. Go back and try again.' : 'The site is lost. The block shows where it happened.', 'warn');
-  if (c.phase === 'done') return say('done', 'The wait is over. See how you did.');
   if (c.note) return c.note;
+  if (c.preview) return say('preview', 'This is what a model is for. A real site has no way back.');
+  if (c.phase === 'failed') return say('failed', c.cause === 'time' ? 'The time ran out. Go back and try again.' : 'The site is lost. The block shows where it happened.', 'warn');
+  if (c.phase === 'done') return say('done', 'The wait is over. See how you did.');
   if (c.faultWarn !== null && c.faultWarn !== undefined) return say('fault', `The fault is at ${c.faultWarn} % of its limit. Lower the rates near it.`, 'warn');
   if (c.wellWarn) return say(`well:${c.wellWarn.name}`, `Well ${c.wellWarn.name} is at ${c.wellWarn.pct} % of its limit. Lower its rate.`, 'warn');
-  if ((c.phase === 'inject' || c.phase === 'wait') && c.nearest && c.nearest.distance < 750) {
+  if ((c.phase === 'inject' || c.phase === 'wait') && c.nearest && c.nearest.distance < c.near) {
     const at = `CO₂ is ${sgKm(c.nearest.distance)} from ${SG_HAZARD[c.nearest.kind]}.`;
     return say(`near:${c.nearest.kind}`, c.phase === 'inject' ? `${at} Slow down the wells near it.` : at, 'warn');
   }
@@ -92,12 +94,36 @@ const sgMessage = c => {
     return say('empty', c.anyWells ? 'Now drill a CO₂ well. Tap the block.' : 'Tap the block to drill your first well.');
   }
   if (c.phase === 'wait') return say('wait', c.playing ? 'The wells are closed. The CO₂ still moves. Now you can only watch.' : 'Paused. Press Play to go on.');
-  if (c.reached) return say('reached', 'You reached the target. Stop now, or go on for a higher score at a higher risk.');
   if (c.allClosed) return say('closed', 'All wells are closed. Wait until one can open again.');
-  if (!c.flowing) return say('still', 'No CO₂ flows. Raise the rate of a well.');
+  if (!c.flowing) return say('still', SG_NO_FLOW);
+  if (c.reached) return say('reached', 'You reached the target. Stop now, or go on for a higher score at a higher risk.');
   if (!c.playing) return say('paused', 'Paused. Change the rates, then press Play.');
   return say('inject', 'Change the rates at any time. Watch the pressure.');
 };
+
+// The mass above the target. A game that stops at the target has none.
+const sgAbove = (stored, site) => (stored - site.target < 0.05 ? 'You reached the target' : `${(stored - site.target).toFixed(1)} Mt above the target`);
+
+const SG_NO_FLOW = 'No CO₂ flows. Raise the rate of a well, then press Play.';
+
+const sgNames = names => `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+// The messages for wells that close at their limits, and for the moment when they can open again.
+const sgTripText = (names, months) => (names.length === 1
+  ? `Well ${names[0]} reached its limit and closed itself${months > 0 ? ` for ${sgPlural(months, 'month')}` : ''}.`
+  : `Wells ${sgNames(names)} reached their limits and closed themselves.`);
+const sgReopenText = names => (names.length === 1
+  ? `Well ${names[0]} closed at its pressure limit. Set a lower rate, then press Play.`
+  : `Wells ${sgNames(names)} closed at their pressure limits. Set lower rates, then press Play.`);
+
+// The mass at the end of the injection years, if the present rates do not change.
+const sgPace = (stored, rate, time, site) => {
+  if (!(rate > 0)) return null;
+  const end = stored + rate * Math.max(0, site.years - time);
+  return { text: `At this pace: ${Math.floor(end + 1e-6)} Mt by year ${site.years}.`, low: end < site.target - 1e-6 };
+};
+
+// The rock at a well, from its factor. 1 is the mean of the site.
+const sgRock = perm => (perm > 1.15 ? 'Easy rock' : perm < 0.87 ? 'Slow rock' : 'Average rock');
 
 // One sentence with the cause of a loss, and one with what to try.
 const sgLossText = (cause, time, closedAt, site) => {
@@ -115,8 +141,12 @@ const sgLossText = (cause, time, closedAt, site) => {
   return { text, tip };
 };
 
-// Three years before the loss. A loss in the wait goes back to three years before the wells closed.
-const sgBackYear = (time, closedAt) => Math.max(0, Math.floor((closedAt !== null && time > closedAt + 1e-6 ? closedAt : time) - 3 + 1e-6));
+// A loss in the injection goes back three years. A loss in the wait, or at the end of the time,
+// goes back to the plan, because a change in the last years cannot save the site.
+const sgBackYear = (time, closedAt, cause) => {
+  if (cause === 'time' || (closedAt !== null && time > closedAt + 1e-6)) return 0;
+  return Math.max(0, Math.floor(time - 3 + 1e-6));
+};
 
 const sgLinePos = (time, closedAt, site) => {
   if (closedAt === null || time <= closedAt + 1e-6) return SG_INJECT_END * sgClamp(time / site.years, 0, 1);
@@ -151,30 +181,133 @@ const sgNearestHazard = (g, x, y) => {
   return list.sort((a, b) => a.distance - b.distance)[0] || null;
 };
 
+// A place as a distance to the east and to the north of the south-west corner.
+const sgAt = (x, y) => `${(x / 1000).toFixed(1)} km east and ${(y / 1000).toFixed(1)} km north`;
+
 // Where a well is, in words. It names the site in the label of a well.
 const sgPlaceText = (g, x, y) => {
   const near = sgNearestHazard(g, x, y);
-  const base = `${(x / 1000).toFixed(1)} km east and ${(y / 1000).toFixed(1)} km north of the corner`;
+  const base = `${sgAt(x, y)} of the south-west corner`;
   return near ? `${base}, ${sgKm(near.distance)} from ${SG_HAZARD[near.kind]}` : base;
 };
 
-// Places for a well without a tap, best first. A CO₂ well goes near the middle and away from danger.
+// The depth of the roof at a place, from the grid of the geometry.
+const sgDepthAt = (g, x, y) => g.top.values[Math.round(sgClamp(y / g.ly, 0, 1) * (g.top.ny - 1)) * g.top.nx + Math.round(sgClamp(x / g.lx, 0, 1) * (g.top.nx - 1))];
+
+// The places at a distance around a place, in 16 directions.
+const sgRing = (x, y, radius) => Array.from({ length: 16 }, (_, k) => ({ x: x + radius * Math.cos(k * Math.PI / 8), y: y + radius * Math.sin(k * Math.PI / 8) }));
+
+// The likely path of the CO₂ from a place: always to the highest roof at 500 m, until none is higher.
+const sgUphill = (g, x, y) => {
+  const path = [{ x, y }];
+  let depth = sgDepthAt(g, x, y);
+  for (let step = 0; step < 40; step++) {
+    let next = null;
+    for (const to of sgRing(x, y, 500)) {
+      if (to.x < 0 || to.y < 0 || to.x > g.lx || to.y > g.ly) continue;
+      const d = sgDepthAt(g, to.x, to.y);
+      if (d < depth) { depth = d; next = to; }
+    }
+    if (!next) break;
+    ({ x, y } = next);
+    path.push(next);
+  }
+  return path;
+};
+
+// The tops of the domes: no roof is higher within 1 km. The highest come first.
+const sgTops = (g, count) => {
+  const found = [];
+  for (let x = 1000; x <= g.lx - 1000; x += 250) {
+    for (let y = 1000; y <= g.ly - 1000; y += 250) {
+      const depth = sgDepthAt(g, x, y);
+      if (sgRing(x, y, 500).concat(sgRing(x, y, 1000)).every(at => sgDepthAt(g, at.x, at.y) >= depth)) found.push({ x, y, depth });
+    }
+  }
+  return found.sort((a, b) => a.depth - b.depth)
+    .filter((p, i, list) => list.slice(0, i).every(q => Math.hypot(q.x - p.x, q.y - p.y) > 2000))
+    .slice(0, count);
+};
+
+// The part of a fault line inside the block, from the south end to the north end, or null.
+const sgInBlock = (g, [x0, y0, x1, y1]) => {
+  let enter = 0;
+  let leave = 1;
+  for (const [d, q] of [[x0 - x1, x0], [x1 - x0, g.lx - x0], [y0 - y1, y0], [y1 - y0, g.ly - y0]]) {
+    if (d === 0 && q < 0) return null;
+    if (d < 0) enter = Math.max(enter, q / d);
+    else if (d > 0) leave = Math.min(leave, q / d);
+  }
+  if (!(leave > enter)) return null;
+  const ends = [enter, leave].map(t => ({ x: x0 + t * (x1 - x0), y: y0 + t * (y1 - y0) }));
+  return ends.sort((a, b) => a.y - b.y);
+};
+
+// Where the high rock, the faults and the old wells are, for a reader who cannot see the block.
+const sgMapText = g => {
+  const domes = g.site.scenario.domes;
+  const tops = domes ? sgTops(g, domes) : [];
+  let first = null;
+  if (tops.length === 1) first = `From the south-west corner, the top of the dome is at ${sgAt(tops[0].x, tops[0].y)}.`;
+  else if (tops.length) first = `From the south-west corner, the tops of the domes are at ${tops.map(p => sgAt(p.x, p.y)).join('; and at ')}.`;
+  else {
+    const mean = keep => {
+      let sum = 0;
+      let count = 0;
+      g.top.values.forEach((depth, i) => {
+        if (!keep(i % g.top.nx, Math.floor(i / g.top.nx))) return;
+        sum += depth;
+        count++;
+      });
+      return sum / count;
+    };
+    const east = mean(i => i > g.top.nx / 2) - mean(i => i < g.top.nx / 2);
+    const north = mean((i, j) => j > g.top.ny / 2) - mean((i, j) => j < g.top.ny / 2);
+    first = `This site has no dome, and the rock rises to the ${Math.abs(east) > Math.abs(north) ? (east > 0 ? 'west' : 'east') : (north > 0 ? 'south' : 'north')}.`;
+  }
+  const faults = g.faults.map(f => sgInBlock(g, f.line)).filter(Boolean)
+    .map(([a, b]) => `a fault runs from ${sgAt(a.x, a.y)} to ${sgAt(b.x, b.y)}`);
+  const old = g.oldWells.length ? [`old wells are at ${g.oldWells.map(w => sgAt(w.x, w.y)).join('; at ')}`] : [];
+  let danger = faults.concat(old).join(', and ');
+  if (danger && !tops.length) danger = `from the south-west corner, ${danger}`;
+  return danger ? `${first} ${danger[0].toUpperCase()}${danger.slice(1)}.` : first;
+};
+
+// Places for a well without a tap, best first. A CO₂ well stays far from faults and old wells and
+// from the licence line, also on the path that the CO₂ will take uphill. Then high rock is better.
 // A water well goes far from the CO₂ wells and deep, so that the CO₂ does not reach it soon.
 const sgFreePlaces = (g, wells, kind) => {
   const [left, bottom, right, top] = g.licence || [0, 0, g.lx, g.ly];
-  const depth = (x, y) => g.top.values[Math.round(y / g.ly * (g.top.ny - 1)) * g.top.nx + Math.round(x / g.lx * (g.top.nx - 1))];
+  const solid = { ...g, licence: null };
+  const danger = (x, y) => { const near = sgNearestHazard(solid, x, y); return near ? near.distance : 20000; };
+  const line = (x, y) => (g.licence ? Math.min(x - left, right - x, y - bottom, top - y) : 20000);
+  let high = Infinity;
+  let deep = -Infinity;
+  for (const d of g.top.values) {
+    high = Math.min(high, d);
+    deep = Math.max(deep, d);
+  }
   const places = [];
   for (let x = left + 1125; x < right - 1000; x += 750) {
     for (let y = bottom + 1125; y < top - 1000; y += 750) {
       const spot = sgSnap(g, x, y);
-      const hazard = sgNearestHazard(g, spot.x, spot.y);
-      const clear = hazard ? hazard.distance : 9000;
+      const clear = danger(spot.x, spot.y);
+      const edge = line(spot.x, spot.y);
       const apart = Math.min(20000, ...wells.map(w => Math.hypot(w.x - spot.x, w.y - spot.y)));
-      if (clear < 1000 || apart < 750) continue;
-      const centre = Math.hypot(spot.x - g.lx / 2, spot.y - g.ly / 2);
-      const score = kind === 'water'
-        ? Math.min(apart, 8000) + depth(spot.x, spot.y) * 40
-        : 2 * Math.min(apart, 4000) + Math.min(clear, 3000) - centre;
+      if (clear < 1000 || edge < 1000 || apart < 2000) continue;
+      const depth = sgDepthAt(g, spot.x, spot.y);
+      let score;
+      if (kind === 'water') score = Math.min(apart, 8000) + depth * 40;
+      else {
+        // How far the CO₂ can go uphill before it meets a danger.
+        const met = sgUphill(g, spot.x, spot.y).findIndex(p => danger(p.x, p.y) < 1000 || line(p.x, p.y) < 500);
+        const way = met < 0 ? 12000 : Math.min(12000, 500 * met);
+        const centre = Math.hypot(spot.x - g.lx / 2, spot.y - g.ly / 2);
+        score = 1.5 * Math.min(clear, 9000) + way + Math.min(apart, 4000) + Math.min(edge, 3000)
+          + 1000 * (deep - depth) / (deep - high || 1) - 0.1 * centre;
+        // A place with little room to a danger comes after all the places with more room.
+        if (Math.min(clear, edge) < 2000) score -= 1e6;
+      }
       places.push({ ...spot, score });
     }
   }
@@ -258,6 +391,9 @@ const sgMakeGame = env => {
     return !!frame && (frame.phase === 'plan' || frame.phase === 'inject');
   };
 
+  // The rate of a well, also while the message with a new rate is on the way.
+  const askedNow = well => (s.sending[well.id] ? s.rates[well.id] : well.asked);
+
   // The numbers of this moment, between the two frames of the picture.
   const values = () => {
     if (s.status !== 'ready') return null;
@@ -270,8 +406,11 @@ const sgMakeGame = env => {
       wells[well.id] = { ratio: mix(well.ratio, then ? then.ratio : undefined), closedUntil: well.closedUntil, kind: well.kind };
     }
     const time = mix(a.time, b ? b.time : undefined);
+    const stored = mix(a.stored, b ? b.stored : undefined);
+    const rate = s.latest.wells.reduce((sum, w) => sum + (w.kind === 'co2' && w.closedUntil === null ? askedNow(w) : 0), 0);
     return {
-      time, wells, stored: mix(a.stored, b ? b.stored : undefined),
+      time, wells, stored,
+      pace: s.preview === null && (a.phase === 'plan' || a.phase === 'inject') ? sgPace(stored, rate, time, s.site) : null,
       faults: a.faults.map((fault, i) => ({ ratio: mix(fault.ratio, b && b.faults[i] ? b.faults[i].ratio : undefined) })),
       nearest: (b && s.t > 0.5 ? b : a).nearest,
       phase: a.phase,
@@ -282,8 +421,8 @@ const sgMakeGame = env => {
   };
 
   // A warning keeps the number that it had when it came.
-  const warning = (key, ratio) => {
-    const on = ratio >= (s.warned[key] ? SG_WARN_OFF : SG_WARN);
+  const warning = (key, ratio, from) => {
+    const on = ratio >= (s.warned[key] ? from - SG_WARN_BACK : from);
     if (!on) delete s.warned[key];
     else if (!s.warned[key]) s.warned[key] = sgPercent(ratio);
     return on ? s.warned[key] : null;
@@ -296,12 +435,12 @@ const sgMakeGame = env => {
     let wellWarn = null;
     if (frame && (frame.phase === 'inject' || frame.phase === 'wait')) {
       v.faults.forEach((fault, i) => {
-        const pct = warning(`f${i}`, fault.ratio);
+        const pct = warning(`f${i}`, fault.ratio, s.geometry.warn.fault);
         if (pct !== null) faultWarn = pct;
       });
       for (const well of frame.wells) {
         if (well.kind !== 'co2') continue;
-        const pct = warning(`w${well.id}`, v.wells[well.id].ratio);
+        const pct = warning(`w${well.id}`, v.wells[well.id].ratio, s.geometry.warn.well);
         if (pct !== null && !wellWarn && well.closedUntil === null) wellWarn = { name: well.name, pct };
       }
     }
@@ -310,10 +449,12 @@ const sgMakeGame = env => {
     return sgMessage({
       status: s.status, phase: frame && frame.phase, preview: s.preview !== null, playing: s.playing, cause: s.loss && s.loss.cause,
       note: s.note && s.note.until > now() ? s.note : null, faultWarn, wellWarn, nearest: v && v.nearest,
+      near: s.geometry && s.geometry.warn.near,
       co2Wells: co2.length, anyWells: list.length,
       reached: !!frame && frame.stored >= s.site.target - 1e-6,
       allClosed: co2.length > 0 && co2.every(w => w.closedUntil !== null),
-      flowing: co2.some(w => w.closedUntil === null && (s.sending[w.id] ? s.rates[w.id] : w.asked) > 0)
+      // In the last month the newest frame can already have closed wells. That is not a stop of the player.
+      flowing: s.latest !== null && s.latest.phase === 'wait' || co2.some(w => w.closedUntil === null && askedNow(w) > 0)
     });
   };
 
@@ -327,8 +468,8 @@ const sgMakeGame = env => {
       phase: frame ? frame.phase : 'plan', playing: s.playing, speed: s.speed, camera: s.camera,
       selected: s.selected, preview: s.preview !== null, years: items.length,
       wells: wells.map(w => ({
-        id: w.id, name: w.name, kind: w.kind, x: w.x, y: w.y, closedUntil: w.closedUntil,
-        canMove: w.canMove && s.preview === null, asked: s.sending[w.id] ? s.rates[w.id] : w.asked
+        id: w.id, name: w.name, kind: w.kind, x: w.x, y: w.y, closedUntil: w.closedUntil, perm: w.perm,
+        canMove: w.canMove && s.preview === null, asked: askedNow(w)
       })),
       canStop: !!frame && s.preview === null && frame.phase === 'inject' && frame.stored >= s.site.target - 1e-6,
       marks: frame ? [frame.marks.target, frame.marks.calm, frame.marks.extra] : [null, null, null],
@@ -346,7 +487,7 @@ const sgMakeGame = env => {
   };
   const repaint = () => {
     const v = values();
-    if (v) paint(v, s.site);
+    if (v) paint(v, s.site, s.geometry.warn);
   };
 
   // The picture. The page gives the places of the wells itself while the clock stands.
@@ -418,16 +559,31 @@ const sgMakeGame = env => {
     if (!handle && running()) handle = requestFrame(tick);
   };
 
+  // A note with no end (ms = Infinity) stays until the player acts.
   const note = (text, tone = null, ms = 4500, keep = false) => {
-    s.note = { key: `note:${text}`, text, tone, keep, until: now() + ms };
+    s.note = { key: `note:${text}`, text, tone, keep, stay: ms === Infinity, until: now() + ms };
     if (noteTimer) cancelLater(noteTimer);
-    noteTimer = later(() => {
+    noteTimer = ms === Infinity ? 0 : later(() => {
       noteTimer = 0;
       s.note = null;
       emit();
     }, ms);
     emit();
   };
+  const acted = () => {
+    if (s.note && s.note.stay) s.note = null;
+  };
+
+  // The clock stops at the frame in view, and a message says why.
+  const halt = text => {
+    s.playing = false;
+    s.t = 0;
+    stopLoop();
+    note(text, 'warn', Infinity);
+  };
+  // No CO₂ flows and no well waits to open, so the years would run with nothing to see.
+  const empty = frame => frame.phase === 'inject'
+    && !frame.wells.some(w => w.kind === 'co2' && (w.closedUntil !== null || askedNow(w) > 0));
 
   // Keep the years that the engine stores: each full year of the injection, and each step of the wait.
   const remember = frame => {
@@ -455,21 +611,28 @@ const sgMakeGame = env => {
 
   // A frame comes into view. Its events happen now.
   const arrive = frame => {
+    const reopened = [];
+    const tripped = [];
+    let months = 0;
     for (const event of frame.events) {
       if (event.type === 'trip') {
         const well = frame.wells.find(w => w.id === event.well);
-        const months = well && Number.isFinite(well.closedUntil) ? Math.round((well.closedUntil - frame.time) * 12) : 0;
+        months = well && Number.isFinite(well.closedUntil) ? Math.round((well.closedUntil - frame.time) * 12) : 0;
         s.events.push({ time: frame.time, kind: 'trip' });
-        note(`Well ${event.name} reached its limit and closed itself${months > 0 ? ` for ${sgPlural(months, 'month')}` : ''}.`, 'warn');
+        tripped.push(event.name);
       }
-      if (event.type === 'reopen') note(`Well ${event.name} can open again. Raise its rate to use it.`);
+      if (event.type === 'reopen') reopened.push(event.name);
       if (event.type === 'relief-closed') note(`CO₂ reached well ${event.name}, so it closed for good.`, 'warn');
       if (event.type === 'target') s.events.push({ time: frame.time, kind: 'target' });
       if (event.type === 'closed') s.closedAt = frame.time;
       if (event.type === 'lost') s.loss = { cause: event.cause, time: frame.time };
     }
+    if (tripped.length) note(sgTripText(tripped, months), 'warn', Infinity);
     remember(frame);
     if (over(frame)) finish(frame);
+    else if (reopened.length) halt(sgReopenText(reopened));
+    // The newest frame of the engine must agree: it knows a rate that the player just set.
+    else if (s.playing && empty(frame) && empty(s.latest)) halt(SG_NO_FLOW);
     else if (frame.events.length) emit();
   };
 
@@ -637,11 +800,18 @@ const sgMakeGame = env => {
     });
   };
 
-  // A change in an earlier year goes on from that year.
+  // A new rate in an earlier year goes on from that year.
   const commit = () => {
     if (s.preview === null) return;
     const year = shown().time;
     rewind(year, () => note(`You are back at year ${Math.floor(year + 1e-6)}. The later years are gone.`, null, 6000, true));
+  };
+
+  // A tap, a drill button or a drag in an earlier year does nothing, so that no year gets lost.
+  const held = () => {
+    if (s.status !== 'ready' || s.preview === null) return false;
+    note('Press Play from here first.', null, 3000);
+    return true;
   };
 
   const select = id => {
@@ -660,8 +830,7 @@ const sgMakeGame = env => {
   };
 
   const drill = (x, y, kind = 'co2', done) => {
-    if (!editable()) return;
-    commit();
+    if (held() || !editable()) return;
     act('addWell', [{ x, y, kind }], result => {
       if (result.ok) drilled(result.id, done);
       else note(sgRefusal(result.reason, s.site, kind), 'warn', 3500);
@@ -670,9 +839,8 @@ const sgMakeGame = env => {
 
   // A well in a free place, for the keyboard.
   const drillFree = (kind, done) => {
-    if (!editable()) return;
+    if (held() || !editable()) return;
     const places = sgFreePlaces(s.geometry, shown().wells, kind);
-    commit();
     const attempt = i => {
       if (i >= Math.min(places.length, 12)) {
         note('There is no free place. Move a well first.', 'warn');
@@ -695,12 +863,14 @@ const sgMakeGame = env => {
 
   // A drag. The engine gets one message for each new cell.
   const move = (id, x, y) => {
+    if (held()) return;
     const well = movable(id);
     if (!well) return;
     const spot = sgSnap(s.geometry, x, y);
     const at = s.wanted[id] || well;
     if (spot.x === at.x && spot.y === at.y) return;
     s.wanted[id] = spot;
+    acted();
     act('moveWell', [id, spot], result => {
       if (s.wanted[id] === spot) delete s.wanted[id];
       if (!result.ok) note(sgRefusal(result.reason, s.site), 'warn', 2500);
@@ -709,6 +879,7 @@ const sgMakeGame = env => {
 
   // The arrow keys move a well by cells. They jump over a place where a well cannot stand.
   const nudge = (id, dx, dy, reach = 6) => {
+    if (held()) return;
     const well = movable(id);
     if (!well) {
       note(sgRefusal('fixed', s.site), 'warn', 2500);
@@ -725,7 +896,7 @@ const sgMakeGame = env => {
       act('moveWell', [id, { x, y }], result => {
         if (result.ok) {
           const moved = s.latest.wells.find(w => w.id === id);
-          note(`Well ${moved.name} is ${sgPlaceText(s.geometry, moved.x, moved.y)}.`, null, 3000);
+          note(`Well ${moved.name} is ${sgPlaceText(s.geometry, moved.x, moved.y)}. ${moved.kind === 'co2' ? `${sgRock(moved.perm)}.` : ''}`.trim(), null, 3000);
         } else if (k < reach) step(k + 1);
         else note(sgRefusal(result.reason, s.site), 'warn', 2500);
       });
@@ -734,7 +905,8 @@ const sgMakeGame = env => {
   };
 
   const remove = id => {
-    if (!movable(id)) return;
+    if (held() || !movable(id)) return;
+    acted();
     act('removeWell', [id], result => {
       if (!result.ok) note(sgRefusal(result.reason, s.site), 'warn', 2500);
       else if (s.selected === id) select(null);
@@ -768,8 +940,13 @@ const sgMakeGame = env => {
       start();
       return;
     }
-    s.playing = true;
     s.note = null;
+    if (empty(s.latest)) {
+      halt(SG_NO_FLOW);
+      draw();
+      return;
+    }
+    s.playing = true;
     last = 0;
     request();
     schedule();
@@ -794,6 +971,7 @@ const sgMakeGame = env => {
   const pause = () => {
     if (!s.playing) return;
     s.playing = false;
+    s.note = null;
     stopLoop();
     drain();
     draw();
@@ -845,7 +1023,7 @@ const sgMakeGame = env => {
 
   const goBack = () => {
     if (!s.loss) return;
-    rewind(sgBackYear(s.loss.time, s.closedAt), () => note(s.latest.phase === 'plan'
+    rewind(sgBackYear(s.loss.time, s.closedAt, s.loss.cause), () => note(s.latest.phase === 'plan'
       ? 'You are back at the plan. Move the wells, then start.'
       : `You are back at year ${Math.floor(s.latest.time + 1e-6)}. Change the rates, then press Play.`, null, 9000, true));
   };
@@ -919,6 +1097,8 @@ const sgMakeGame = env => {
 // ---------------------------------------------------------------- the page
 
 const SG_WIDE = '(min-width: 1000px), (orientation: landscape) and (min-width: 640px) and (max-height: 560px)';
+// On a low wide screen the run buttons come first in the column beside the block.
+const SG_SHORT = '(max-height: 560px)';
 
 const sgBrowserEnv = () => {
   let storage = null;
@@ -942,28 +1122,31 @@ const sgSiteFromUrl = () => {
 
 // Writes the fast numbers into the page. React renders the structure, not these.
 // all(key) gives the elements with data-sg="key".
-const sgPaint = (all, v, site) => {
+const sgPaint = (all, v, site, warnAt) => {
   const text = (key, value) => all(key).forEach(node => { if (node.textContent !== value) node.textContent = value; });
   const width = (key, share) => all(key).forEach(node => { node.style.width = `${(sgClamp(share, 0, 1) * 100).toFixed(2)}%`; });
-  const gauge = (key, ratio) => {
+  const gauge = (key, ratio, from) => {
     const pct = sgPercent(ratio);
-    const warn = ratio >= SG_WARN;
+    const warn = ratio >= from;
+    const words = `${pct} % of the pressure limit`;
     all(`gauge:${key}`).forEach(node => {
       node.classList.toggle('is-warn', warn);
       node.style.setProperty('--share', Math.min(1, ratio / SG_GAUGE_MAX).toFixed(4));
       if (node.getAttribute('aria-valuenow') !== String(pct)) {
         node.setAttribute('aria-valuenow', pct);
-        node.setAttribute('aria-valuetext', `${pct} % of the limit`);
+        node.setAttribute('aria-valuetext', words);
       }
     });
     all(`pct:${key}`).forEach(node => node.classList.toggle('is-warn', warn));
-    text(`pct:${key}`, `${pct} % of the limit`);
+    text(`pct:${key}`, words);
   };
 
   const scale = Math.max(site.target * 1.28, v.stored);
   text('year', v.year);
+  text('pace', v.pace ? v.pace.text : '');
+  all('pace').forEach(node => node.classList.toggle('is-low', !!v.pace && v.pace.low));
   text('stored', `${v.stored.toFixed(1)} Mt`);
-  text('above', v.stored >= site.target ? `${(v.stored - site.target).toFixed(1)} Mt above the target` : `of ${site.target} Mt`);
+  text('above', v.stored >= site.target ? sgAbove(v.stored, site) : `of ${site.target} Mt`);
   width('bar', Math.min(v.stored, site.target) / scale);
   width('bar-over', Math.max(0, v.stored - site.target) / scale);
   all('target').forEach(node => { node.style.left = `${(site.target / scale * 100).toFixed(2)}%`; });
@@ -980,13 +1163,13 @@ const sgPaint = (all, v, site) => {
   width('done-wait', (v.line - SG_WAIT_START) / (1 - SG_WAIT_START));
   for (const [id, well] of Object.entries(v.wells)) {
     if (well.kind !== 'co2') continue;
-    gauge(`w${id}`, well.ratio);
+    gauge(`w${id}`, well.ratio, warnAt.well);
     if (well.closedUntil !== null && well.closedUntil !== Infinity) {
       const months = Math.max(1, Math.ceil((well.closedUntil - v.time) * 12 - 1e-6));
       text(`pct:w${id}`, `Closed for ${sgPlural(Math.min(12, months), 'month')}`);
     }
   }
-  v.faults.forEach((fault, i) => gauge(`f${i}`, fault.ratio));
+  v.faults.forEach((fault, i) => gauge(`f${i}`, fault.ratio, warnAt.fault));
   text('nearest', v.nearest ? `Nearest danger to the CO₂: ${SG_HAZARD[v.nearest.kind]}, ${sgKm(v.nearest.distance)} away.` : '');
 };
 
@@ -1003,11 +1186,22 @@ const sgPlaceTags = (root, view, wells) => {
   }
 };
 
-// The north arrow and a length of 2 km, both as the picture shows them.
+// The north arrow and a length of 2 km, both as the picture shows them. The button of the view
+// from above goes to the top corner that the turn of the camera leaves free.
 const sgPlaceCompass = (root, view, geometry) => {
   const node = root.querySelector('.sg-compass');
   if (!node || !view || !geometry) return;
   const at = (x, y) => view.project(x, y, 'roof');
+  const camera = root.querySelector('.sg-camera');
+  if (camera) {
+    // To the right when north points up and right. The view from above has no turn, and there the
+    // button stays where it is, so that a second press finds it.
+    const turn = at(geometry.lx / 2, geometry.ly).left - at(geometry.lx / 2, 0).left;
+    if (Math.abs(turn) > 4) {
+      camera.classList.toggle('is-left', turn < 0);
+      camera.classList.toggle('is-right', turn > 0);
+    }
+  }
   const middle = at(geometry.lx / 2, geometry.ly / 2);
   const north = at(geometry.lx / 2, geometry.ly / 2 + 2000);
   const east = at(geometry.lx / 2 + 2000, geometry.ly / 2);
@@ -1093,6 +1287,7 @@ const SgTask = ({ ui, name }) => {
           <span className="sg-progress__target" data-sg="target" />
         </div>
         <p className="sg-progress__text"><strong data-sg="stored" /> <span data-sg="above" /></p>
+        {(ui.phase === 'plan' || ui.phase === 'inject') && <p className="sg-pace sg-pace--task" data-sg="pace" />}
       </div>
     )}
   </div>
@@ -1101,6 +1296,7 @@ const SgTask = ({ ui, name }) => {
 
 const SgGoals = ({ ui }) => ui.site && (
   <div className="sg-goals">
+    <p className="sg-goals__head">You can win three marks.</p>
     <ul aria-label="Three marks">
       {sgGoals(ui.site).map((goal, i) => (
         <li key={goal} className={ui.marks[i] === false ? 'is-missed' : ''}>
@@ -1130,10 +1326,13 @@ const SgWell = ({ game, ui, well, onRemove }) => {
       <span className="sg-rate"><strong>{well.asked.toFixed(1)}</strong> Mt per year</span>
       {water ? (
         <span className="sg-water">{well.closedUntil === Infinity ? 'Closed for good.' : 'Takes salt water out.'}</span>
+      ) : well.canMove ? (
+        // While the well can still move, its rock is the fact that helps. It has no pressure yet.
+        <span className="sg-rock">{sgRock(well.perm)}</span>
       ) : (
         <React.Fragment>
           <div className="sg-gauge" role="meter" aria-label={`Pressure of well ${well.name}`} aria-valuemin="0" aria-valuemax="115" data-sg={`gauge:w${well.id}`}><i /><b /></div>
-          {!well.canMove && <span className={`sg-pct${closed ? ' is-closed' : ''}`} data-sg={`pct:w${well.id}`} />}
+          <span className={`sg-pct${closed ? ' is-closed' : ''}`} data-sg={`pct:w${well.id}`} />
         </React.Fragment>
       )}
       {well.canMove && <button type="button" className="sg-remove" onClick={() => onRemove(well.id)} aria-label={`Remove well ${well.name}`}>Remove</button>}
@@ -1155,6 +1354,7 @@ const SgControls = ({ game, ui, onDrill, onRemove }) => {
             .map(well => <SgWell key={well.id} game={game} ui={ui} well={well} onRemove={onRemove} />)}
         </ul>
       )}
+      {ui.wells.some(w => w.kind === 'co2' && w.canMove) && <p className="sg-rock-note">In easy rock, a well raises the pressure less than in slow rock.</p>}
       {live && (
         <div className="sg-drill">
           {co2 < site.maxWells && (
@@ -1182,12 +1382,18 @@ const SgControls = ({ game, ui, onDrill, onRemove }) => {
 };
 
 const SgActions = ({ game, ui, onStop, onNow }) => {
+  const label = ui.preview ? 'Play from here' : ui.phase === 'plan' ? 'Start injection' : ui.playing ? 'Pause' : 'Play';
+  const since = useRef({ label, at: -Infinity });
+  if (since.current.label !== label) since.current = { label, at: performance.now() };
+  // The second tap of a double tap must not do the next thing of the button.
+  const run = action => () => { if (performance.now() - since.current.at >= SG_BUTTON_HOLD) action(); };
+
   if (ui.status !== 'ready') return null;
   const co2 = ui.wells.some(w => w.kind === 'co2');
   if (ui.preview) {
     return (
       <div className="sg-actions">
-        <button key="run" type="button" className="sg-btn sg-btn--main" onClick={game.playFromHere} data-focus="run">Play from here</button>
+        <button key="run" type="button" className="sg-btn sg-btn--main" onClick={run(game.playFromHere)} data-focus="run">{label}</button>
         <button type="button" className="sg-btn sg-btn--line" onClick={onNow}>Back to now</button>
       </div>
     );
@@ -1195,30 +1401,30 @@ const SgActions = ({ game, ui, onStop, onNow }) => {
   if (ui.phase === 'plan') {
     return (
       <div className="sg-actions">
-        <button key="run" type="button" className="sg-btn sg-btn--main" disabled={!co2} onClick={game.start} data-focus="run">Start injection</button>
+        <button key="run" type="button" className="sg-btn sg-btn--main" disabled={!co2} onClick={run(game.start)} data-focus="run">{label}</button>
       </div>
     );
   }
   if (ui.phase !== 'inject' && ui.phase !== 'wait') return null;
   return (
     <div className="sg-actions">
-      {ui.canStop && <button key="stop" type="button" className="sg-btn sg-btn--main sg-btn--stop" onClick={onStop}>Stop and close the wells</button>}
-      <button key="run" type="button" className={`sg-btn ${ui.canStop ? 'sg-btn--line' : 'sg-btn--main'}`} onClick={game.toggle} data-focus="run">{ui.playing ? 'Pause' : 'Play'}</button>
+      <button key="run" type="button" className={`sg-btn ${ui.canStop ? 'sg-btn--line' : 'sg-btn--main'}`} onClick={run(game.toggle)} data-focus="run">{label}</button>
       <button key="fast" type="button" className="sg-btn sg-btn--line sg-btn--fast" aria-pressed={ui.speed === SG_FAST} onClick={() => game.setSpeed(ui.speed !== SG_FAST)}>3× faster</button>
+      {/* Its own row, which stays empty until the target, so that nothing moves when it comes. */}
+      {ui.phase === 'inject' && <button key="stop" type="button" className={`sg-btn sg-btn--main sg-btn--stop${ui.canStop ? '' : ' is-not-yet'}`} disabled={!ui.canStop} onClick={onStop}>Stop and close the wells</button>}
     </div>
   );
 };
 
 const SgLoss = ({ game, ui }) => {
   const { text, tip } = sgLossText(ui.loss.cause, ui.loss.time, ui.closedAt, ui.site);
-  const late = ui.closedAt !== null && ui.loss.time > ui.closedAt + 1e-6;
-  const year = sgBackYear(ui.loss.time, ui.closedAt);
+  const year = sgBackYear(ui.loss.time, ui.closedAt, ui.loss.cause);
   return (
     <div className="sg-loss">
-      <h3 tabIndex={-1} data-focus="end">{text}</h3>
+      <h3 tabIndex={-1} data-focus="end">{sgHold(text)}</h3>
       <p>{tip}</p>
       <div className="sg-actions">
-        <button type="button" className="sg-btn sg-btn--main" onClick={game.goBack}>{year < 1 ? 'Go back to the plan' : late ? `Go back to year ${year}` : 'Go back 3 years'}</button>
+        <button type="button" className="sg-btn sg-btn--main" onClick={game.goBack}>{year < 1 ? 'Go back to the plan' : 'Go back 3 years'}</button>
         {year >= 1 && <button type="button" className="sg-btn sg-btn--line" onClick={game.restart}>Start again</button>}
       </div>
       <p className="sg-why">This is what a model is for. A real site has no way back.</p>
@@ -1239,8 +1445,8 @@ const SgResult = ({ game, ui, onNext }) => {
       <SgCoreBig marks={result.marks} />
       <p className="sg-amount"><strong>{result.mt.toFixed(1)}</strong> Mt stored</p>
       <p className="sg-score">
-        {result.mt >= site.target ? `${(result.mt - site.target).toFixed(1)} Mt above the target.` : `The target was ${site.target} Mt.`}
-        {best ? ` Your best here: ${best.mt.toFixed(1)} Mt.` : ''}
+        {sgHold(result.mt >= site.target ? `${sgAbove(result.mt, site)}.` : `The target was ${site.target} Mt.`)}
+        {best ? sgHold(` Your best here: ${best.mt.toFixed(1)} Mt.`) : ''}
       </p>
       <ul className="sg-verdicts">
         {verdicts.map((line, i) => (
@@ -1281,6 +1487,7 @@ const SgTimeline = ({ game, ui }) => {
       <p className="sg-time__now">
         <strong data-sg="year" />
         <span className="sg-time__stored"><span data-sg="stored" /> <span data-sg="above" /></span>
+        {(ui.phase === 'plan' || ui.phase === 'inject') && <span className="sg-pace sg-pace--time" data-sg="pace" />}
       </p>
       <div className="sg-time__bar">
         <div className="sg-scale" aria-hidden="true">
@@ -1349,6 +1556,12 @@ const SgPicture = ({ game, ui, hostRef, viewRef }) => {
       const [x, y] = place(event);
       if (!held.moved && Math.hypot(x - held.x, y - held.y) < 5) return;
       held.moved = true;
+      // In an earlier year no well moves. The game says why, one time for each drag.
+      if (ui.preview) {
+        if (!held.told) game.move(held.id);
+        held.told = true;
+        return;
+      }
       if (!held.free) return;
       const at = viewRef.current.pick(x + held.dx, y + held.dy);
       if (at) game.move(held.id, at.x, at.y);
@@ -1367,12 +1580,15 @@ const SgPicture = ({ game, ui, hostRef, viewRef }) => {
       game.remove(well.id);
     }
   };
+  // Read one time for each site: the live region gets new words only with a new geometry.
+  const map = React.useMemo(() => (ui.geometry ? sgMapText(ui.geometry) : ''), [ui.geometry]);
   return (
     <div className="sg-picture" ref={hostRef} {...tap}>
+      <p className="visually-hidden" aria-live="polite">{map}</p>
       {ui.status === 'ready' && ui.wells.map(well => (
-        <div key={well.id} data-tag={well.id} className={`sg-tag${ui.selected === well.id ? ' is-chosen' : ''}${well.canMove ? ' is-movable' : ''}`} {...grab(well)}>
+        <div key={well.id} data-tag={well.id} className={`sg-tag${ui.selected === well.id ? ' is-chosen' : ''}${well.canMove ? ' is-movable' : ''}${ui.preview ? ' is-past' : ''}`} {...grab(well)}>
           <button type="button" onClick={() => game.select(well.id)} onKeyDown={arrows(well)} onFocus={() => game.select(well.id)}
-            aria-label={`Well ${well.name}, ${sgPlaceText(ui.geometry, well.x, well.y)}.${well.canMove ? ' Use the arrow keys to move it.' : ''}`}>
+            aria-label={`Well ${well.name}, ${sgPlaceText(ui.geometry, well.x, well.y)}.${well.canMove ? `${well.kind === 'co2' ? ` ${sgRock(well.perm)}.` : ''} Use the arrow keys to move it.` : ''}`}>
             <span>{well.name}</span>
           </button>
           <i />
@@ -1439,7 +1655,8 @@ const SgAbout = () => (
       <li>The sites are made up. They are not real places.</li>
       <li>Permeability is the measure of how easily fluid moves in rock. The permeability of the rock changes from place to place. The field is made up.</li>
       <li>The density and the thickness (viscosity) of the CO₂ do not change with pressure or temperature.</li>
-      <li>The well limit comes from the depth only. It is 90 % of a typical fracture margin, after the <a href="https://www.ecfr.gov/current/title-40/chapter-I/subchapter-D/part-146/subpart-H/section-146.88">90 % rule for CO₂ wells in the US</a>. The game does no rock mechanics.</li>
+      <li>The limit of a well is 90 % of a typical fracture pressure, after the <a href="https://www.ecfr.gov/current/title-40/chapter-I/subchapter-D/part-146/subpart-H/section-146.88">US rule for CO₂ wells (40 CFR 146.88)</a>. The depth alone sets it.</li>
+      <li>The pressure stays fixed at the open edges of the block. Thus the pressure leaves a little more easily than in a very large rock.</li>
       <li>We chose the limit of each fault. A real fault needs its own study. Many faults hold CO₂ for a very long time, but in this game a fault must stay dry.</li>
       <li>Wells open and close at once. The game has no costs, ships, pipes or surveys.</li>
       <li>The model uses cells of 250 m. The picture stretches the heights, and the layers above the storage rock are a drawing.</li>
@@ -1450,12 +1667,52 @@ const SgAbout = () => (
   </div>
 );
 
+// Very faint contour lines behind the lower part of the sheet. The field repeats after one tile,
+// so the lines of one tile go on in the next one.
+const sgContourPath = (size, cells) => {
+  const height = (i, j) => {
+    const a = 2 * Math.PI * i / cells;
+    const b = 2 * Math.PI * j / cells;
+    return Math.sin(a + 1.3 * Math.sin(b)) + 0.7 * Math.cos(2 * b + Math.sin(2 * a + 1)) + 0.35 * Math.sin(3 * a - 2 * b + 0.5);
+  };
+  const step = size / cells;
+  const parts = [];
+  for (let level = -1.45; level < 1.6; level += 0.34) {
+    for (let j = 0; j < cells; j++) {
+      for (let i = 0; i < cells; i++) {
+        const corners = [[i, j], [i + 1, j], [i + 1, j + 1], [i, j + 1]].map(([x, y]) => [x, y, height(x, y) - level]);
+        const crossings = [];
+        corners.forEach(([x0, y0, v0], k) => {
+          const [x1, y1, v1] = corners[(k + 1) % 4];
+          if (v0 > 0 !== v1 > 0) {
+            const t = v0 / (v0 - v1);
+            crossings.push(`${((x0 + t * (x1 - x0)) * step).toFixed(1)} ${((y0 + t * (y1 - y0)) * step).toFixed(1)}`);
+          }
+        });
+        for (let k = 0; k + 1 < crossings.length; k += 2) parts.push(`M${crossings[k]}L${crossings[k + 1]}`);
+      }
+    }
+  }
+  return parts.join('');
+};
+
+const SgContours = () => {
+  const lines = React.useMemo(() => sgContourPath(720, 48), []);
+  return (
+    <svg className="sg-contours" width="100%" height="100%" aria-hidden="true" focusable="false">
+      <defs><pattern id="sg-contour-tile" width="720" height="720" patternUnits="userSpaceOnUse"><path d={lines} /></pattern></defs>
+      <rect width="100%" height="100%" fill="url(#sg-contour-tile)" />
+    </svg>
+  );
+};
+
 const SgPlay = () => {
   const gameRef = useRef(null);
   if (!gameRef.current) gameRef.current = sgMakeGame(sgBrowserEnv());
   const game = gameRef.current;
   const [ui, setUi] = useState(() => ({ ...game.state(), siteId: sgSiteFromUrl() }));
   const [wide, setWide] = useState(() => window.matchMedia(SG_WIDE).matches);
+  const [short, setShort] = useState(() => window.matchMedia(SG_SHORT).matches);
   const rootRef = useRef(null);
   const hostRef = useRef(null);
   const playRef = useRef(null);
@@ -1478,10 +1735,15 @@ const SgPlay = () => {
   };
 
   useEffect(() => {
-    game.connect(setUi, (values, site) => { if (rootRef.current) sgPaint(nodes, values, site); });
+    game.connect(setUi, (values, site, warn) => { if (rootRef.current) sgPaint(nodes, values, site, warn); });
     const media = window.matchMedia(SG_WIDE);
-    const onMedia = () => setWide(media.matches);
+    const low = window.matchMedia(SG_SHORT);
+    const onMedia = () => {
+      setWide(media.matches);
+      setShort(low.matches);
+    };
     media.addEventListener('change', onMedia);
+    low.addEventListener('change', onMedia);
 
     // The height of the fixed block, for the scroll margin of the controls below it.
     const stage = rootRef.current.querySelector('.sg-stage');
@@ -1547,6 +1809,7 @@ const SgPlay = () => {
     window.addEventListener('keydown', onKey);
     return () => {
       media.removeEventListener('change', onMedia);
+      low.removeEventListener('change', onMedia);
       near.disconnect();
       seen.disconnect();
       tall.disconnect();
@@ -1605,7 +1868,8 @@ const SgPlay = () => {
 
   const { name } = SG_SITES.find(site => site.id === ui.siteId);
   const openSite = id => {
-    if (id === ui.siteId && ui.status === 'ready' && ui.phase === 'plan') return;
+    // The tab of the site in play must not erase the run.
+    if (id === ui.siteId && ui.status !== 'error') return;
     window.history.replaceState(window.history.state, '', `${window.location.pathname}?site=${id}${window.location.hash}`);
     game.open(id);
   };
@@ -1649,11 +1913,12 @@ const SgPlay = () => {
           {!wide && (loss || actions)}
         </div>
         <div className="sg-side">
+          {wide && short && (loss || actions)}
           {wide && !loss && !result && task}
-          {wide && loss}
+          {wide && !short && loss}
           {result}
           {controls}
-          {wide && actions}
+          {wide && !short && actions}
           {!result && !loss && <SgGoals ui={ui} />}
         </div>
       </div>
@@ -1665,6 +1930,7 @@ const StorageGamePage = () => (
   <div className="sg">
     <SgPlay />
     <section className="sg-more" aria-label="About the game">
+      <SgContours />
       <SgKey />
       <SgAbout />
     </section>

@@ -19,9 +19,11 @@ At any time the player can go back to an earlier year and try again from there. 
 ### 1.2 Rules (exact)
 
 - A model month is the smallest step. A new rate starts at the next month.
-- **Well pressure limit.** `wellBar = 0.9 × 0.055 bar/m × depth of the reservoir top at the centre of the site`. This is the fracture margin that the simulator already uses, with the 90 % rule of the US permit for CO₂ wells (40 CFR 146.88).
+- **Well pressure limit.** The rule 40 CFR 146.88(a) holds the pressure of a CO₂ well below 90 % of the fracture pressure. The fracture pressure is 0.16 bar for each metre of depth, and the water pressure is 0.105 bar. So the limit over the water pressure is `(0.9 × 0.16 - 0.105) bar/m × depth of the reservoir top at the centre of the site`.
+- **Well pressure.** It is the pressure of the cell plus the near-well term of Peaceman (equivalent radius 0.198 × the cell size, well radius 0.1 m). After the first month the rock near a CO₂ well holds only CO₂, so the term uses the mobility of CO₂ in the full thickness. A fine radial solution gives values within 3 bar at 33 mD (of 60 to 70 bar). At 150 mD the game is 10 to 19 % higher, because its cells are large.
 - When the pressure of a well reaches the limit at the end of a month, the well closes itself. It stays closed for 12 months. Then its rate is 0 and the player can open it again. This is a "trip".
-- From 85 % of a limit, the gauge is in the warning colour.
+- The warning comes at 85 % of a well limit and at 70 % of a fault limit. A fault warns early, because its pressure continues to rise after the wells stop. The numbers are in `geometry.warn`.
+- **CO₂ that leaves the block.** Each open site has a licence line on all sides, so this CO₂ crosses the line and the game is lost.
 - **Fault pressure limit.** Each fault has its own, lower limit (a chosen number for each site). At the limit the fault slips and the site closes: the game is lost.
 - **Contact.** The game is lost when a column of more than 0.5 m of mobile CO₂ is in a cell that the fault trace crosses, in the cell of an old well, or in a cell on or outside the licence line. This is also true in the waiting time.
 - **Time.** The game is lost when the injection years end and the target is not reached.
@@ -30,15 +32,17 @@ At any time the player can go back to an earlier year and try again from there. 
 
 ### 1.3 Sites
 
-The numbers are a start. The engine work tunes them until section 1.4 is true.
+These are the values after the tuning. `SITES` in `storage-game-engine.js` is the source.
 
-| id | Name | Rock and shape | Task | What it teaches |
+| id | Name | Depth, permeability, thickness | Task | Third mark |
 | --- | --- | --- | --- | --- |
-| `dome` | The dome | 40 m thick, 150 mD, one wide dome, soft slope, open edges, licence line about 1 km inside the edges | About 25 Mt in 25 years, up to 2 wells. Extra: use one well. | CO₂ is lighter than salt water. It runs uphill and collects under the dome. |
-| `tight` | Tight rock | 60 mD, 35 m, two low domes, open edges, licence line | About 30 Mt in 25 years, up to 4 wells. Extra: a higher amount. | One well cannot take it all. The pressure of near wells adds up. A slow start helps, because CO₂ flows more easily than water. |
-| `fault` | The fault | 100 mD, one dome, one long fault on its flank (the block has a clear step there), low fault limit | About 25 Mt in 25 years, up to 3 wells. Extra: use two wells or fewer, or keep a distance. | Pressure reaches the fault long before the CO₂ does. |
-| `slope` | The slope | 200 mD, 1° slope, no dome, rough roof, three old wells up the slope | About 20 Mt in 20 years, up to 3 wells. Wait 500 years. Extra: 90 % of the CO₂ no longer moves. | The CO₂ still moves after the wells close. The rock holds a trail behind it. |
-| `box` | The closed box | 100 mD, 50 m, closed edges, one dome | About 15 Mt in 25 years, up to 3 CO₂ wells and one relief well. Extra: a higher amount. | A closed rock has no room for new fluid. To add CO₂, take water out. |
+| `dome` | The dome | 1300 m, 80 mD, 120 m, one wide dome | 20 Mt in 25 years, 1 or 2 wells | 55 Mt or more |
+| `tight` | Tight rock | 1900 m, 22 mD, 120 m, two low domes | 28 Mt in 25 years, up to 4 wells | 38 Mt or more |
+| `fault` | The fault | 2000 m, 40 mD, 90 m, one dome, one long fault with a limit of 10 bar | 25 Mt in 25 years, up to 3 wells | 30 Mt or more |
+| `slope` | The slope | 2000 m, 60 mD, 90 m, a slope of 1.5°, three old wells up the slope | 20 Mt in 20 years, up to 3 wells, wait 500 years | 85 % of the CO₂ no longer moves |
+| `box` | The closed box | 1600 m, 110 mD, 40 m, closed edges, one dome | 20 Mt in 25 years, up to 3 wells and 1 relief well | 25 Mt or more |
+
+The permeability changes from place to place (factor `exp(s·G - s²/2)`, wavelengths from 4 km to 1 km, s = 0.35 on the faces and 0.2 at a well). `frame.wells[].perm` is the factor at a well, and the page shows it as easy, average or slow rock. The first rate of a well is `site.startRate`.
 
 All sites are open from the start. There is no lock.
 
@@ -49,7 +53,7 @@ For each site, a test or a script shows these results:
 - A sensible plan gets all three marks. The plan is in the test file.
 - A second plan with other well positions gets the target too.
 - The careless plan (one or all wells at the most tempting place, the top of the dome, at the maximum rate from the first month) does not get all three marks. It loses or trips.
-- Random play (200 games: random wells inside the licence, random constant rates) wins between 5 % and 45 % of the games. The first site is the easiest.
+- Random play (600 games for each site: random wells inside the licence, random constant rates) reaches the target in 1 to 26 % of the games, and wins three marks in less than 1 %. The first site is the easiest.
 - The best plan is not the maximum rate everywhere, and it is not the same trick on each site.
 - One full game (25 years and the wait) needs less than 2 s of processor time on a desktop computer.
 
@@ -96,7 +100,9 @@ game.geometry   // static data for the picture, all plain or typed arrays:
 //   around: { x0, y0, x1, y1, nx, ny, values },  the same depth on a coarse grid far outside the block
 //   faults: [{ line: [x0,y0,x1,y1], throw, limitBar }],
 //   licence: [x0,y0,x1,y1] | null, oldWells: [{ x, y }], closed: boolean,
-//   wellLimitBar, site }                 site = the entry from SITES
+//   wellLimitBar,
+//   warn: { well, fault, near },         where the warnings start: two ratios and a distance in m
+//   site }                               the entry from SITES
 
 game.addWell({ x, y, kind })   // kind 'co2' (default) or 'water'. Snaps to the cell centre.
                                // -> { ok: true, id } or { ok: false, reason } (too many, on a hazard, on a well, outside)
@@ -115,7 +121,7 @@ frame = {
   phase: 'plan' | 'inject' | 'wait' | 'done' | 'failed',
   time,                       // years since the start
   h, trail, p,                // Float32Array(nx*ny): mobile column m, column with trapped CO2 m (hMax - h), pressure rise bar
-  wells: [{ id, name, kind, x, y, rate, asked, bar, ratio, closedUntil, total, canMove }],
+  wells: [{ id, name, kind, x, y, rate, asked, bar, ratio, closedUntil, total, perm, canMove }],
   faults: [{ bar, ratio, distance }],         // distance from the CO2 to the fault, m, or null without CO2
   nearest: { kind: 'fault'|'old-well'|'licence', index, distance } | null,
   stored,                     // Mt injected and still below
@@ -125,7 +131,7 @@ frame = {
 }
 ```
 
-Event types: `warn-well`, `warn-fault`, `trip`, `reopen`, `near` (CO₂ is closer than 750 m to a hazard), `target`, `relief-closed`, `closed` (the wells close, the wait starts), `lost` with `cause: 'fault-pressure' | 'fault-co2' | 'old-well' | 'licence' | 'time'`, `end`. A `warn` or `near` event comes once, and again only after the value went back.
+Event types: `warn-well`, `warn-fault`, `trip`, `reopen`, `near` (CO₂ is closer than `geometry.warn.near` to a hazard), `target`, `relief-closed`, `closed` (the wells close, the wait starts), `lost` with `cause: 'fault-pressure' | 'fault-co2' | 'old-well' | 'licence' | 'time'`, `end`. A `warn` or `near` event comes once, and again only after the value went back.
 
 Names of wells are A, B, C, D in the order of drilling, and W for the relief well.
 
@@ -247,8 +253,9 @@ Accessibility and quality: text contrast 4.5 or more, targets 44 px on touch scr
 **The simple parts**
 
 - The sites are made up. They are not real places.
-- The rock has one permeability in each site. The density and the thickness (viscosity) of the CO₂ do not change with pressure or temperature.
-- The well limit comes from the depth only: 90 % of a typical fracture margin. There is no calculation of rock mechanics.
+- The permeability changes from place to place, and the field is made up. The density and the thickness (viscosity) of the CO₂ do not change with pressure or temperature.
+- The well limit comes from the depth only: 90 % of a typical fracture pressure. There is no calculation of rock mechanics.
+- The pressure stays fixed at the open edges of the block, so it leaves a little more easily than in a very large rock.
 - The limit of a fault is a number that we chose. A real fault needs its own study. Many faults hold CO₂ for a very long time, but in this game a fault must stay dry.
 - Wells open and close at once. There are no costs, ships, pipes or surveys.
 - The model has cells of 250 m. The heights in the picture are stretched, and the layers above the reservoir are a drawing.

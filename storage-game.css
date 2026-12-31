@@ -11,6 +11,8 @@ html.site-game {
   --sg-co2: #0f5a70;
   --sg-trail: #8fb7c6;
   --sg-pressure: #c07a1c;
+  /* The fill of a pressure gauge: darker, for 3:1 against its track. */
+  --sg-pressure-deep: #985a0e;
   --sg-danger: #bf3a2b;
   --sg-danger-ink: #a3301f;
   /* The three pieces of the drill core: sandstone, Jurassic and Palaeogene of the block. */
@@ -73,11 +75,11 @@ html:root.site-game .app-header--site.is-scrolled .app-header__bar { background:
 /* The marks: pieces of a drill core in a tray. */
 .sg-core { flex: none; overflow: visible; }
 .sg-core__tray { fill: none; stroke: var(--sg-soft); stroke-width: 1.3; stroke-linejoin: round; }
-.sg-core__piece { fill: none; stroke: var(--sg-line); stroke-width: 1.2; }
+.sg-core__piece { fill: none; stroke: var(--sg-soft); stroke-width: 1.2; }
 .sg-core__piece.is-sand { fill: var(--sg-rock-1); stroke: var(--sg-ink); }
 .sg-core__piece.is-clay { fill: var(--sg-rock-2); stroke: var(--sg-ink); }
 .sg-core__piece.is-chalk { fill: var(--sg-rock-3); stroke: var(--sg-ink); }
-.sg-piece { flex: none; width: 17px; height: 10px; border: 1.2px solid var(--sg-line); border-radius: 3px; }
+.sg-piece { flex: none; width: 17px; height: 10px; border: 1.2px solid var(--sg-soft); border-radius: 3px; }
 .sg-piece.is-sand { border-color: var(--sg-ink); background: var(--sg-rock-1); }
 .sg-piece.is-clay { border-color: var(--sg-ink); background: var(--sg-rock-2); }
 .sg-piece.is-chalk { border-color: var(--sg-ink); background: var(--sg-rock-3); }
@@ -98,7 +100,8 @@ html:root.site-game .app-header--site.is-scrolled .app-header__bar { background:
 .sg-tag i { position: absolute; bottom: -1px; left: 0; width: 44px; height: 44px; border-radius: 50%; pointer-events: auto; }
 .sg .sg-tag button { pointer-events: auto; }
 .sg-tag.is-movable { cursor: grab; }
-.sg-tag.is-movable button, .sg-tag.is-movable i { touch-action: none; }
+/* In an earlier year a drag gets an answer too, so the page must not scroll under it. */
+.sg-tag.is-movable button, .sg-tag.is-movable i, .sg-tag.is-past button, .sg-tag.is-past i { touch-action: none; }
 .sg-tag.is-movable:active { cursor: grabbing; }
 .sg-tag.is-chosen { z-index: 2; }
 .sg .sg-tag button { position: absolute; top: -12px; left: 0; display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; padding: 0; border: 0; background: none; cursor: inherit; }
@@ -114,6 +117,9 @@ html:root.site-game .app-header--site.is-scrolled .app-header__bar { background:
 .sg-compass .sg-compass__km { fill: var(--sg-soft); font-weight: 600; text-anchor: start; }
 .sg .sg-camera { position: absolute; right: var(--gutter); bottom: 4px; z-index: 3; min-height: 36px; padding: 0 12px; border: 1px solid var(--sg-line); border-radius: 4px; background: rgba(233, 238, 240, .9); font-size: 13.5px; font-weight: 600; cursor: pointer; }
 .sg .sg-camera[aria-pressed="true"] { border-color: var(--sg-ink); background: var(--sg-ink); color: var(--sg-sheet); }
+/* The turned block leaves one top corner free. The page picks the side (sgPlaceCompass). */
+.sg .sg-camera.is-left, .sg .sg-camera.is-right { top: 4px; bottom: auto; }
+.sg .sg-camera.is-left { right: auto; left: var(--gutter); }
 .sg-wait { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; color: var(--sg-soft); font-size: 17px; pointer-events: none; }
 .sg-wait button { pointer-events: auto; }
 
@@ -168,9 +174,10 @@ html:root.site-game .app-header--site.is-scrolled .app-header__bar { background:
 .sg .sg-btn:disabled { opacity: .38; cursor: default; }
 .sg .sg-btn.sg-btn--fast[aria-pressed="true"]:not(:disabled) { background: var(--sg-ink); color: var(--sg-sheet); }
 .sg-actions { display: flex; flex-wrap: wrap; gap: 8px; }
-.sg-actions .sg-btn--main { flex: 1 1 auto; }
+.sg-actions .sg-btn--main, .sg-actions [data-focus="run"] { flex: 1 1 auto; }
+/* The stop button has its own row. The row is there before the button shows. */
 .sg-actions .sg-btn--stop { flex-basis: 100%; }
-.sg-actions .sg-btn--stop ~ .sg-btn { flex: 1 1 0; }
+.sg .sg-btn--stop.is-not-yet { visibility: hidden; }
 .sg-stage > .sg-actions { padding: 2px var(--gutter) 4px; }
 .sg-stage > .sg-loss { padding: 4px var(--gutter) 8px; }
 
@@ -187,6 +194,13 @@ html:root.site-game .app-header--site.is-scrolled .app-header__bar { background:
 .sg-progress__over { height: 100%; background: repeating-linear-gradient(135deg, var(--sg-co2) 0 3px, var(--sg-trail) 3px 5px); }
 .sg-progress__target { position: absolute; top: -5px; bottom: -5px; width: 2px; margin-left: -1px; background: var(--sg-ink); }
 .sg .sg-progress__text { display: none; }
+
+/* The pace: what the present rates give at the end. It stands where the eye is. */
+.sg .sg-pace { font-variant-numeric: tabular-nums; font-weight: 700; line-height: 1.3; }
+.sg-pace--time { flex-basis: 100%; min-height: 21px; font-size: 16px; }
+.sg .sg-pace--task { display: none; }
+.sg .sg-pace.is-low { color: var(--sg-danger-ink); }
+.sg-pace.is-low::before { content: ''; display: inline-block; width: 11px; height: 10px; margin-right: 6px; background: var(--sg-danger); clip-path: polygon(50% 0, 100% 100%, 0 100%); }
 
 .sg .sg-wells { display: grid; gap: 14px 40px; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); }
 .sg-well { display: grid; align-items: center; grid-template-columns: 30px minmax(0, 1fr) 92px; grid-template-areas: 'letter range rate' 'letter gauge pct'; column-gap: 10px; }
@@ -205,14 +219,16 @@ html:root.site-game .app-header--site.is-scrolled .app-header__bar { background:
 .sg-range:disabled::-moz-range-thumb { border-color: var(--sg-line); background: var(--sg-sheet); }
 .sg-rate { grid-area: rate; color: var(--sg-soft); font-size: 12.5px; font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
 .sg-rate strong { color: var(--sg-ink); font-size: 17px; font-weight: 700; }
-.sg-gauge { grid-area: gauge; position: relative; height: 6px; background: var(--sg-faint); }
-.sg-gauge i { position: absolute; top: 0; bottom: 0; left: 0; width: calc(var(--share, 0) * 100%); background: var(--sg-pressure); }
-.sg-gauge b { position: absolute; top: -3px; bottom: -3px; left: 86.96%; width: 2px; margin-left: -1px; background: var(--sg-ink); }
+.sg-gauge { grid-area: gauge; position: relative; height: 9px; border: 1px solid var(--sg-soft); background: var(--sg-faint); }
+.sg-gauge i { position: absolute; top: 0; bottom: 0; left: 0; width: calc(var(--share, 0) * 100%); background: var(--sg-pressure-deep); }
+.sg-gauge b { position: absolute; top: -4px; bottom: -4px; left: 86.96%; width: 2px; margin-left: -1px; background: var(--sg-ink); }
 .sg-gauge.is-warn i { background: var(--sg-danger); }
-.sg-pct { grid-area: pct; color: var(--sg-soft); font-size: 12.5px; font-variant-numeric: tabular-nums; line-height: 1.25; text-align: right; }
+.sg-pct { grid-area: pct; color: var(--sg-soft); font-size: 12.5px; font-variant-numeric: tabular-nums; line-height: 1.25; text-align: right; text-wrap: balance; }
 .sg-pct.is-warn { color: var(--sg-danger-ink); font-weight: 700; }
 .sg-pct.is-closed { color: var(--sg-danger-ink); }
 .sg-water { grid-area: gauge; color: var(--sg-soft); font-size: 13px; line-height: 1.25; }
+.sg-rock { grid-area: gauge; font-size: 13.5px; font-weight: 700; line-height: 1.25; }
+.sg .sg-rock-note { margin-top: 8px; color: var(--sg-soft); font-size: 13px; line-height: 1.3; }
 .sg .sg-remove { grid-area: pct; justify-self: end; min-height: 30px; margin: -8px 0; padding: 0 0 0 8px; border: 0; background: none; color: var(--sg-soft); font-size: 13px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .sg .sg-remove:hover { color: var(--sg-danger-ink); }
 
@@ -225,12 +241,13 @@ html:root.site-game .app-header--site.is-scrolled .app-header__bar { background:
 .sg .sg-nearest:empty { display: none; }
 
 .sg-goals { margin-top: 18px; padding-top: 12px; border-top: 1px solid var(--sg-line); font-size: 14px; }
+.sg .sg-goals__head { margin-bottom: 4px; font-size: 15px; font-weight: 700; }
 .sg .sg-goals li { display: flex; align-items: center; gap: 10px; min-height: 25px; line-height: 1.3; }
 .sg-goals li.is-missed { color: var(--sg-soft); text-decoration: line-through; text-decoration-thickness: 1px; }
 .sg .sg-unit { margin-top: 6px; color: var(--sg-soft); font-size: 13px; }
 
 /* ---- a loss, and the result */
-.sg .sg-loss h3 { color: var(--sg-danger-ink); font: 700 19px/1.3 var(--sg-type); }
+.sg .sg-loss h3 { color: var(--sg-danger-ink); font: 700 19px/1.3 var(--sg-type); text-wrap: balance; }
 .sg .sg-loss p { margin-top: 5px; line-height: 1.4; }
 .sg-loss .sg-actions { margin-top: 12px; }
 .sg .sg-loss .sg-why { margin-top: 10px; color: var(--sg-soft); font-size: 13.5px; }
@@ -239,7 +256,7 @@ html:root.site-game .app-header--site.is-scrolled .app-header__bar { background:
 .sg-tray { display: block; width: 240px; max-width: 100%; height: 48px; margin-top: 8px; overflow: visible; }
 .sg-tray .sg-core__tray { stroke-width: 1.6; }
 .sg-tray .sg-core__piece { stroke-width: 1.4; }
-.sg-tray__open .sg-core__piece { stroke-dasharray: 4 3; }
+.sg-tray__open .sg-core__piece { stroke: var(--sg-soft); stroke-dasharray: 4 3; }
 .sg-tray__grain { fill: none; stroke: rgba(42, 41, 71, .5); stroke-width: 1.4; stroke-linecap: round; }
 .sg-tray__end { fill: rgba(255, 255, 255, .3); stroke: rgba(42, 41, 71, .5); stroke-width: 1; }
 .sg-tray__open .sg-tray__end { display: none; }
@@ -273,7 +290,10 @@ html:root.site-game .app-header--site.is-scrolled .app-header__bar { background:
 }
 
 /* ---- below the game: the legend of the block, and the physics */
-.sg-more { display: grid; gap: 40px 64px; padding: 40px max(16px, calc((100% - 1180px) / 2)) 56px; border-top: 1px solid var(--sg-line); }
+.sg-more { position: relative; isolation: isolate; display: grid; gap: 40px 64px; padding: 40px max(16px, calc((100% - 1180px) / 2)) 56px; border-top: 1px solid var(--sg-line); }
+/* Very faint contour lines behind the text, as on the sheet around the block. Static. */
+.sg-contours { position: absolute; inset: 0; z-index: -1; pointer-events: none; }
+.sg-contours path { fill: none; stroke: rgba(42, 41, 71, .075); stroke-width: 1.1; stroke-linecap: round; }
 .sg .sg-more h2 { font: 700 22px/1.2 var(--sg-type); font-stretch: 88%; }
 .sg .sg-more h3 { margin-top: 18px; font: 700 16px/1.3 var(--sg-type); }
 .sg .sg-key ul { display: grid; gap: 10px; margin-top: 16px; }
@@ -319,7 +339,8 @@ html:root.site-game .app-header--site.is-scrolled .app-header__bar { background:
 @media (max-width: 759px) and (max-height: 700px) {
   .sg .sg-hook { display: none; }
   .sg .sg-top h1 { font-size: 22px; }
-  .sg-picture { height: clamp(200px, 36svh, 300px); }
+  /* The block is lower here, so that a slider still shows below the fixed part with its two rows of buttons. */
+  .sg-picture { height: clamp(184px, 32svh, 300px); }
   .sg .sg-message { min-height: 42px; padding-top: 1px; padding-bottom: 1px; font-size: 15px; line-height: 1.25; }
   .sg-stage { padding-bottom: 2px; }
 }
@@ -335,6 +356,8 @@ html:root.site-game .app-header--site.is-scrolled .app-header__bar { background:
   .sg .sg-tab:first-child { margin-left: 0; }
   .sg-play { display: grid; grid-template-columns: minmax(0, 1fr) var(--side); grid-template-rows: auto auto 1fr; grid-template-areas: 'picture side' 'time side' 'message side'; }
   .sg-stage { display: contents; }
+  /* The fade under the fixed block is for the narrow page only. */
+  .sg-stage::after { content: none; }
   .sg-picture { grid-area: picture; height: var(--picture); }
   .sg-side { grid-area: side; padding: 14px var(--gutter) 10px 6px; }
   .sg-time { grid-area: time; padding: 4px 6px 0 var(--gutter); }
@@ -346,6 +369,8 @@ html:root.site-game .app-header--site.is-scrolled .app-header__bar { background:
   .sg-progress { margin-top: 14px; }
   .sg .sg-progress__text { display: block; margin-top: 6px; color: var(--sg-soft); font-variant-numeric: tabular-nums; }
   .sg-progress__text strong { color: var(--sg-ink); font-size: 19px; font-weight: 700; }
+  .sg .sg-pace--task { display: block; min-height: 22px; margin-top: 4px; font-size: 17px; }
+  .sg-pace--time { display: none; }
   .sg-time__stored { display: none; }
   .sg .sg-wells { gap: 10px; grid-template-columns: minmax(0, 1fr); }
   .sg-side > .sg-actions { margin-top: 18px; }
@@ -382,6 +407,25 @@ html:root.site-game .app-header--site.is-scrolled .app-header__bar { background:
   .sg .sg-lesson { margin-top: 8px; font-size: 14.5px; line-height: 1.4; }
   .sg-result .sg-actions { margin-top: 10px; }
 }
+/* A low wide screen, such as a phone on its side: the block, its year line, the message and the
+   run buttons are on one screen. The message and the buttons go to the top of the margin. */
+@media (min-width: 1000px) and (max-height: 560px), (orientation: landscape) and (min-width: 640px) and (max-height: 560px) {
+  .sg-game { --picture: clamp(150px, calc(100svh - var(--site-header-h) - 128px), 790px); }
+  .sg-top { padding-top: 2px; }
+  .sg .sg-top h1 { padding-bottom: 11px; font-size: 20px; }
+  .sg .sg-tab { gap: 2px; min-height: 44px; padding-top: 2px; padding-bottom: 3px; }
+  .sg-play { grid-template-rows: min-content auto auto 1fr; grid-template-areas: 'picture message' 'picture side' 'time side' '. side'; }
+  .sg .sg-message { align-self: start; min-height: 44px; padding: 4px var(--gutter) 4px 6px; font-size: 16px; }
+  .sg-side { padding-top: 2px; }
+  .sg-side > .sg-actions, .sg-side > .sg-loss { margin-top: 0; margin-bottom: 12px; }
+  .sg-time { padding-top: 0; }
+  .sg-time__now .sg-pace--time { display: inline; flex-basis: auto; min-height: 0; font-size: 15px; }
+  .sg .sg-pace--task { display: none; }
+}
+/* On a small low screen the loss panel takes the place of the message, so the margin starts at the top. */
+@media (max-width: 999.98px) and (orientation: landscape) and (min-width: 640px) and (max-height: 560px) {
+  .sg-game.is-over.is-failed .sg-play { grid-template-areas: 'picture side' 'picture side' 'time side' '. side'; }
+}
 /* A mouse needs less room than a finger. */
 @media (hover: hover) and (pointer: fine) {
   .sg .sg-range { height: 30px; }
@@ -392,6 +436,8 @@ html:root.site-game .app-header--site.is-scrolled .app-header__bar { background:
 @media (pointer: coarse) {
   .sg .sg-camera { min-height: 44px; }
   .sg .sg-remove { min-height: 44px; margin: -14px 0; }
+  /* Also on a short screen, where the other rules make this button lower. */
+  .sg .sg-drill .sg-btn { min-height: 44px; }
   .sg-time__bar { height: 34px; }
   .sg .sg-line { height: 44px; top: -5px; }
   .sg-line::-webkit-slider-runnable-track { height: 44px; }

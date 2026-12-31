@@ -10,13 +10,15 @@
   const { YEAR, BAR, MT, LX, LY } = VE2D;
   const DAY = 86400;
   const MONTH = YEAR / 12;
-  // 90 % of the fracture margin of the simulator, in bar for each metre of depth.
-  const WELL_BAR_PER_M = 0.9 * 0.055;
+  // The well limit, in bar over the water pressure for each metre of depth. The rule
+  // 40 CFR 146.88(a) holds the pressure below 90 % of the fracture pressure. The fracture
+  // pressure increases 0.16 bar for each metre. The water pressure increases 0.105 bar.
+  const WELL_BAR_PER_M = 0.9 * 0.16 - 0.105;
   const CONTACT_COLUMN = 0.5;
-  const NEAR = 750;
-  const WARN = 0.85;
+  // A warning comes at this part of a limit, and at this distance (m) from a hazard. A
+  // fault warns early, because its pressure continues to rise after the wells stop.
+  const WARN = { well: 0.85, fault: 0.7, near: 750 };
   const SHUT_YEARS = 1;
-  const START_RATE = 1;
   // The VE model uses these two limits to end the pressure solve.
   const RELAXED_RATE = 0.05 * BAR / YEAR;
   const MAX_RELAX_TIME = 50 * YEAR;
@@ -32,6 +34,8 @@
   // Each site has one point to teach. The rock values are the result of play tests.
   const ROCK = { grid: 'standard', boundary: 'open', porosity: 0.25, ct: 1, thicknessVar: 40, roughness: 8, faults: [] };
   const inside = margin => [margin, margin, LX - margin, LY - margin];
+  // The permeability field of a site: the spread on the faces and the spread at a well.
+  const perm = seed => ({ spread: 0.35, near: 0.2, seed });
 
   const SITES = deepFreeze([
     {
@@ -39,32 +43,32 @@
       hook: 'CO₂ is lighter than salt water, so it runs uphill. Think about where it goes after it leaves the well.',
       task: 'Store 20 Mt in 25 years with 1 or 2 wells.',
       lesson: 'The CO₂ ran uphill and collected under the dome. A dome holds a light fluid like an upside-down bowl.',
-      target: 20, years: 25, waitYears: 300, maxWells: 2, relief: false, maxRate: 5, maxWater: 0,
-      extra: { kind: 'wells', value: 1, text: 'Use one well only.' },
+      target: 20, years: 25, waitYears: 300, maxWells: 2, relief: false, startRate: 1, maxRate: 3, maxWater: 0,
+      extra: { kind: 'amount', value: 55, text: 'Store 55 Mt or more.' },
       licence: inside(500), oldWells: [], faultLimits: [],
-      perm: { spread: 0.4, seed: 11 },
-      scenario: { ...ROCK, depth: 1300, permMd: 150, thickness: 120, porosity: 0.3, dipDeg: 0.2, dipAz: 90, domes: 1, domeRelief: 120, dome: { x: 10, y: 6, along: 4, across: 2.8, angle: 10 }, seed: 21 }
+      perm: perm(11),
+      scenario: { ...ROCK, depth: 1300, permMd: 80, thickness: 120, thicknessVar: 30, porosity: 0.3, dipDeg: 0.5, dipAz: 90, domes: 1, domeRelief: 120, dome: { x: 10, y: 6, along: 4, across: 2.8, angle: 10 }, seed: 21 }
     },
     {
       id: 'tight', name: 'Tight rock',
       hook: 'This rock lets fluid through only slowly. Wells that stand close together add their pressure.',
       task: 'Store 28 Mt in 25 years with up to 4 wells.',
-      lesson: 'Wells far apart and a slow start keep the pressure low. A well takes more CO₂ after the CO₂ has pushed the water away.',
-      target: 28, years: 25, waitYears: 300, maxWells: 4, relief: false, maxRate: 1.1, maxWater: 0,
-      extra: { kind: 'amount', value: 40, text: 'Store 40 Mt or more.' },
-      licence: [500, 500, LX - 500, LY], oldWells: [], faultLimits: [],
-      perm: { spread: 0.4, seed: 12 },
-      scenario: { ...ROCK, depth: 1900, permMd: 33, thickness: 80, porosity: 0.27, dipDeg: 0, dipAz: 90, domes: 2, domeRelief: 90, dome: { x: 7, y: 6, along: 3, across: 2.4, angle: 70 }, seed: 819 }
+      lesson: 'Wells far apart keep the pressure low. Some slow wells can store more CO₂ than one fast well.',
+      target: 28, years: 25, waitYears: 300, maxWells: 4, relief: false, startRate: 0.3, maxRate: 1.1, maxWater: 0,
+      extra: { kind: 'amount', value: 38, text: 'Store 38 Mt or more.' },
+      licence: inside(500), oldWells: [], faultLimits: [],
+      perm: perm(12),
+      scenario: { ...ROCK, depth: 1900, permMd: 22, thickness: 120, porosity: 0.27, dipDeg: 0, dipAz: 90, domes: 2, domeRelief: 90, dome: { x: 7, y: 6, along: 3, across: 2.4, angle: 70 }, seed: 819 }
     },
     {
       id: 'fault', name: 'The fault',
       hook: 'A long fault cuts the rock next to the dome. Watch the pressure on the fault, not only the CO₂.',
       task: 'Store 25 Mt in 25 years with up to 3 wells. The fault must stay dry and must not slip.',
-      lesson: 'The pressure reached the fault long before the CO₂ did. Distance protects a fault.',
-      target: 25, years: 25, waitYears: 300, maxWells: 3, relief: false, maxRate: 1.5, maxWater: 0,
-      extra: { kind: 'wells', value: 2, text: 'Use two wells or fewer.' },
-      licence: null, oldWells: [], faultLimits: [8],
-      perm: { spread: 0.4, seed: 13 },
+      lesson: 'The pressure reached the fault, but the CO₂ stayed away from it. Distance protects a fault.',
+      target: 25, years: 25, waitYears: 300, maxWells: 3, relief: false, startRate: 0.3, maxRate: 1.5, maxWater: 0,
+      extra: { kind: 'amount', value: 30, text: 'Store 30 Mt or more.' },
+      licence: inside(500), oldWells: [], faultLimits: [10],
+      perm: perm(13),
       scenario: { ...ROCK, depth: 2000, permMd: 40, thickness: 90, porosity: 0.27, dipDeg: 0.1, dipAz: 90, domes: 1, domeRelief: 100, dome: { x: 10.5, y: 6, along: 3.2, across: 2.6, angle: 80 }, seed: 7,
         faults: [{ x: 5.5, y: 6, strike: 6, length: 18, throw: 45, trans: 0.1, sealCap: 200, kf: 0 }] }
     },
@@ -72,23 +76,23 @@
       id: 'slope', name: 'The slope',
       hook: 'There is no dome here, only a slope and a rough roof. The CO₂ still moves after you close the wells.',
       task: 'Store 20 Mt in 20 years with up to 3 wells. Keep the CO₂ away from the old wells and the licence line for 500 years.',
-      lesson: 'The CO₂ crept up the slope for centuries. The rock and the salt water held it on the way, so it stopped before the old wells.',
-      target: 20, years: 20, waitYears: 500, maxWells: 3, relief: false, maxRate: 2, maxWater: 0,
-      extra: { kind: 'still', value: 0.9, text: 'At the end, 90 % of the CO₂ no longer moves.' },
-      licence: [1500, 0, LX, LY], oldWells: [{ x: 8125, y: 3625 }, { x: 7375, y: 6125 }, { x: 8375, y: 8375 }], faultLimits: [],
-      perm: { spread: 0.4, seed: 14 },
-      scenario: { ...ROCK, depth: 2000, permMd: 200, thickness: 35, porosity: 0.22, thicknessVar: 30, sgr: 0.3, disRate: 0.5, dipDeg: 1, dipAz: 90, domes: 0, seed: 311 }
+      lesson: 'The CO₂ crept up the slope for centuries. The rock and the salt water trapped most of it on the way.',
+      target: 20, years: 20, waitYears: 500, maxWells: 3, relief: false, startRate: 0.3, maxRate: 1.5, maxWater: 0,
+      extra: { kind: 'still', value: 0.85, text: 'At the end, 85 % of the CO₂ no longer moves.' },
+      licence: [1500, 500, LX - 500, LY - 500], oldWells: [{ x: 6625, y: 3625 }, { x: 5875, y: 6125 }, { x: 6875, y: 8375 }], faultLimits: [],
+      perm: perm(14),
+      scenario: { ...ROCK, depth: 2000, permMd: 60, thickness: 90, porosity: 0.25, thicknessVar: 30, sgr: 0.4, dipDeg: 1.5, dipAz: 90, domes: 0, seed: 311 }
     },
     {
       id: 'box', name: 'The closed box',
       hook: 'The edges of this rock are closed, so no water can leave. Think about where the room for CO₂ comes from.',
       task: 'Store 20 Mt in 25 years with up to 3 wells and 1 relief well. A relief well takes salt water out.',
-      lesson: 'A closed rock has little room for new fluid. The relief well took water out, so the pressure stayed low.',
-      target: 20, years: 25, waitYears: 300, maxWells: 3, relief: true, maxRate: 2, maxWater: 2,
+      lesson: 'A closed rock has little room for new fluid. A relief well takes water out, so the pressure stays low.',
+      target: 20, years: 25, waitYears: 300, maxWells: 3, relief: true, startRate: 0.3, maxRate: 2, maxWater: 2,
       extra: { kind: 'amount', value: 25, text: 'Store 25 Mt or more.' },
       licence: null, oldWells: [], faultLimits: [],
-      perm: { spread: 0.4, seed: 15 },
-      scenario: { ...ROCK, boundary: 'closed', depth: 1600, permMd: 80, thickness: 40, dipDeg: 0.3, dipAz: 90, domes: 1, domeRelief: 80, dome: { x: 8, y: 6, along: 3, across: 2.4, angle: 30 }, seed: 99 }
+      perm: perm(15),
+      scenario: { ...ROCK, boundary: 'closed', depth: 1600, permMd: 110, thickness: 40, dipDeg: 0.3, dipAz: 90, domes: 1, domeRelief: 80, dome: { x: 8, y: 6, along: 3, across: 2.4, angle: 30 }, seed: 99 }
     }
   ]);
 
@@ -96,20 +100,21 @@
 
   // The permeability changes from place to place. A site has the same rock in each game.
   // The factor is exp(s·G - s²/2), so its mean is 1. G has unit variance: it is a sum of
-  // cosines with random directions and with wavelengths from 4 km to 500 m.
+  // cosines with random directions and with wavelengths from 4 km to 1 km. The shortest one
+  // is 4 cells long, so two cells that touch have almost the same rock.
   const PERM_MODES = 24;
-  const permeabilityFactor = ({ spread, seed }) => {
+  const permeabilityFactor = ({ seed }) => {
     const rng = VE2D.mulberry32(seed);
     const modes = Array.from({ length: PERM_MODES }, (_, m) => {
-      const k = 2 * Math.PI / (4000 * (500 / 4000) ** ((m + rng()) / PERM_MODES));
+      const k = 2 * Math.PI / (4000 * (1000 / 4000) ** ((m + rng()) / PERM_MODES));
       const angle = 2 * Math.PI * rng();
       return [k * Math.cos(angle), k * Math.sin(angle), 2 * Math.PI * rng()];
     });
-    const amplitude = spread * Math.sqrt(2 / PERM_MODES);
-    return (x, y) => {
+    const amplitude = Math.sqrt(2 / PERM_MODES);
+    return (x, y, spread) => {
       let sum = 0;
       for (const [kx, ky, phase] of modes) sum += Math.cos(kx * x + ky * y + phase);
-      return Math.exp(amplitude * sum - spread * spread / 2);
+      return Math.exp(spread * amplitude * sum - spread * spread / 2);
     };
   };
 
@@ -162,10 +167,11 @@
 
     // Each face gets the factor of its midpoint. The near-well term gets the factor of its cell.
     const factor = permeabilityFactor(site.perm);
+    const { spread, near = spread } = site.perm;
     const { nx, ny, dx, dy, xc, yc, tx, ty } = model;
-    for (let j = 0; j < ny; j++) for (let f = 0; f <= nx; f++) tx[j * (nx + 1) + f] *= factor(f * dx, yc[j]);
-    for (let f = 0; f <= ny; f++) for (let i = 0; i < nx; i++) ty[f * nx + i] *= factor(xc[i], f * dy);
-    const wellFactor = Float64Array.from(all, cell => factor(...centreOf(model, cell)));
+    for (let j = 0; j < ny; j++) for (let f = 0; f <= nx; f++) tx[j * (nx + 1) + f] *= factor(f * dx, yc[j], spread);
+    for (let f = 0; f <= ny; f++) for (let i = 0; i < nx; i++) ty[f * nx + i] *= factor(xc[i], f * dy, spread);
+    const wellFactor = Float64Array.from(all, cell => factor(...centreOf(model, cell), near));
 
     const hazards = [];
     model.faultLines.forEach((line, index) => {
@@ -200,6 +206,7 @@
       oldWells: site.oldWells.map(({ x, y }) => ({ x, y })),
       closed: !model.p.open,
       wellLimitBar,
+      warn: { ...WARN },
       site
     };
     const data = { model, geometry, hazards, blocked, wellLimitBar, wellFactor };
@@ -247,10 +254,14 @@
     const hasRun = well => well.total > 0;
     // m³/s that the pressure sees: positive for CO2, negative for salt water.
     const volumeRate = well => well.kind === 'water' ? -well.rate * MT / YEAR / p.rhoW : well.rate * MT / YEAR / p.rhoG;
+    // The cell pressure plus the near-well term of Peaceman. After the first month the rock
+    // near a well holds only the fluid of the well. So the term uses the mobility of that
+    // fluid in the full thickness. The cell factor changes the permeability near the well.
+    const nearTerm = Math.log(0.198 * model.dx / 0.1) / (2 * Math.PI * p.k);
     const wellBar = well => {
-      const atCell = state.p[well.cell];
-      const nearWell = VE2D.wellPressure(model, state, well.cell, volumeRate(well)) - atCell;
-      return (atCell + nearWell / wellFactor[well.cell]) / BAR;
+      const mobility = well.kind === 'water' ? 1 / p.muW : p.krg / p.muG;
+      const nearWell = volumeRate(well) * nearTerm / (wellFactor[well.cell] * mobility * model.Hc[well.cell]);
+      return (state.p[well.cell] + nearWell) / BAR;
     };
     // CO2 that leaves the block through an open side stays under ground. It counts as moving.
     const stored = () => (state.injected - state.leaked) / MT;
@@ -285,7 +296,7 @@
       const reason = placeError(x, y, null);
       if (reason) return fail(reason);
       const name = kind === 'water' ? 'W' : [...'ABCD'].find(letter => !game.wells.some(well => well.name === letter));
-      const asked = game.phase === 'plan' ? START_RATE : 0;
+      const asked = game.phase === 'plan' ? (kind === 'water' ? Math.min(site.startRate, site.maxWater) : site.startRate) : 0;
       const well = { id: game.nextId++, name, kind, cell: 0, x: 0, y: 0, asked, rate: 0, closedUntil: null, total: 0 };
       setPlace(well, x, y);
       game.wells.push(well);
@@ -360,7 +371,9 @@
     const advanceTo = end => {
       while (state.t < end - 1) {
         if (state.pressureActive && state.t >= game.nextP - 1) {
-          const interval = clamp(0.25 * (state.t - game.changeT), 2 * DAY, 0.5 * YEAR);
+          // A solve does not go past the end of the present step. Thus the gauges and the
+          // warnings do not show the pressure of later months.
+          const interval = Math.min(clamp(0.25 * (state.t - game.changeT), 2 * DAY, 0.5 * YEAR), Math.max(2 * DAY, end - state.t));
           const change = VE2D.solvePressure(model, state, interval, false);
           game.nextP = state.t + interval;
           if (game.phase === 'wait' && (change / interval < RELAXED_RATE || state.t - game.changeT > MAX_RELAX_TIME)) {
@@ -425,11 +438,11 @@
           lose('fault-pressure', index);
           return false;
         }
-        once(`fault:${index}`, ratio >= WARN, () => ({ type: 'warn-fault', index, bar, ratio }));
+        once(`fault:${index}`, ratio >= WARN.fault, () => ({ type: 'warn-fault', index, bar, ratio }));
       }
       for (const hazard of hazards) {
         const distance = distanceTo(hazard, cells);
-        once(`near:${hazard.kind}:${hazard.index}`, distance !== null && distance < NEAR,
+        once(`near:${hazard.kind}:${hazard.index}`, distance !== null && distance < WARN.near,
           () => ({ type: 'near', kind: hazard.kind, index: hazard.index, distance }));
       }
       return true;
@@ -483,7 +496,7 @@
           well.asked = well.rate = 0;
           events.push({ type: 'trip', well: well.id, name: well.name, bar });
         }
-        once(`well:${well.id}`, ratio >= WARN && ratio < 1, () => ({ type: 'warn-well', well: well.id, name: well.name, bar, ratio }));
+        once(`well:${well.id}`, ratio >= WARN.well && ratio < 1, () => ({ type: 'warn-well', well: well.id, name: well.name, bar, ratio }));
       }
       if (!game.targetHit && stored() >= site.target - 1e-6) {
         game.targetHit = true;
@@ -563,6 +576,7 @@
           const bar = wellBar(well);
           return {
             id: well.id, name: well.name, kind: well.kind, x: well.x, y: well.y, rate: well.rate, asked: well.asked,
+            perm: wellFactor[well.cell],
             bar, ratio: Math.max(0, bar / wellLimitBar), closedUntil: well.closedUntil, total: well.total,
             canMove: running() && !hasRun(well)
           };

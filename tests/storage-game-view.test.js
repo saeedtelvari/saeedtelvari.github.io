@@ -183,7 +183,7 @@ test('the leak starts where the CO2 meets the fault', () => {
 
 // ------------------------------------------------------------------ the view with stand-ins
 
-const stubCanvas = gl => {
+const stubCanvas = (gl, own = {}) => {
   const calls = { draws: 0, deleted: 0 };
   const listeners = {};
   const flat = new Proxy({}, {
@@ -197,6 +197,7 @@ const stubCanvas = gl => {
   const webgl = new Proxy({}, {
     get: (_, name) => {
       if (/^[A-Z_0-9]+$/.test(name)) return name;
+      if (own[name]) return own[name];
       return (...args) => {
         if (name === 'clear') calls.draws++;
         if (name.startsWith('delete')) calls.deleted++;
@@ -306,3 +307,144 @@ test('a lost game draws with reduced motion, and a rewind clears it', () => {
   }
   view.destroy();
 });
+
+// Animation frames that the test runs one at a time.
+const withFrames = body => {
+  const queue = new Map();
+  let id = 0;
+  globalThis.requestAnimationFrame = f => { queue.set(++id, f); return id; };
+  globalThis.cancelAnimationFrame = n => { queue.delete(n); };
+  const run = (count = 1) => {
+    for (let k = 0; k < count; k++) {
+      const now = [...queue];
+      queue.clear();
+      for (const [, f] of now) f();
+    }
+  };
+  try { body(run, queue); } finally {
+    delete globalThis.requestAnimationFrame;
+    delete globalThis.cancelAnimationFrame;
+  }
+};
+
+// A driver with the parallel compile extension. It is ready when the test says so.
+const slowDriver = () => {
+  const driver = { done: false, lost: false, ok: true, linked: 0, asked: [] };
+  driver.own = {
+    getExtension: name => (name === 'KHR_parallel_shader_compile' ? { COMPLETION_STATUS_KHR: 'DONE' } : null),
+    linkProgram: () => { driver.linked++; },
+    isContextLost: () => driver.lost,
+    getProgramParameter: (program, what) => {
+      driver.asked.push(what);
+      if (what === 'DONE') return driver.done;
+      return what === 'LINK_STATUS' ? driver.ok : 0;
+    }
+  };
+  return driver;
+};
+
+const fill = view => {
+  view.setGeometry(makeGeometry({ faultDown: 'east' }));
+  view.resize(1000, 640, 1);
+  view.setFrame(makeFrame(), null, 0);
+  view.setWells(makeFrame().wells, 1);
+  view.setCamera('above', false);
+  view.setCamera('block', false);
+};
+
+test('the picture waits for the shader programs, and no status is read before their end', () => {
+  withFrames(run => {
+    const driver = slowDriver();
+    const { canvas, calls } = stubCanvas(true, driver.own);
+    const view = View.create(canvas, {});
+    assert.equal(driver.linked, 6, 'all links start at once');
+    assert.equal(view.kind, 'webgl');
+    fill(view);
+    const at = view.project(4000, 9000, 'top');
+    assert.ok(view.pick(at.left, at.top), 'project and pick work before the picture');
+    run(5);
+    assert.equal(calls.draws, 0);
+    assert.ok(!driver.asked.includes('LINK_STATUS'));
+    driver.done = true;
+    run();
+    assert.equal(calls.draws, 1);
+    view.setFrame(makeFrame({ time: 6 }), null, 0);
+    assert.equal(calls.draws, 2);
+    view.destroy();
+  });
+});
+
+test('destroy and a lost context are safe while the programs compile', () => {
+  withFrames((run, queue) => {
+    const first = slowDriver();
+    const a = stubCanvas(true, first.own);
+    let view = View.create(a.canvas, {});
+    fill(view);
+    view.destroy();
+    assert.equal(queue.size, 0, 'the wait stops');
+    assert.ok(a.calls.deleted >= 6, 'the programs are deleted');
+    first.done = true;
+    run(3);
+    assert.equal(a.calls.draws, 0);
+
+    for (const withEvent of [true, false]) {
+      const driver = slowDriver();
+      const { canvas, calls, listeners } = stubCanvas(true, driver.own);
+      let lost = 0;
+      view = View.create(canvas, { onLost: () => { lost++; } });
+      fill(view);
+      run(2);
+      driver.lost = true;
+      driver.done = true;
+      if (withEvent) listeners.webglcontextlost({ preventDefault() {} });
+      run(3);
+      assert.equal(lost, 1);
+      assert.equal(calls.draws, 0);
+      assert.equal(queue.size, 0);
+      view.destroy();
+    }
+  });
+});
+
+test('a program that does not link reports a lost picture one time', () => {
+  const warn = console.warn;
+  console.warn = () => {};
+  try {
+    withFrames((run, queue) => {
+      const driver = slowDriver();
+      driver.ok = false;
+      driver.done = true;
+      const { canvas, calls } = stubCanvas(true, driver.own);
+      let lost = 0;
+      const view = View.create(canvas, { onLost: () => { lost++; } });
+      fill(view);
+      run(3);
+      assert.equal(lost, 1);
+      assert.equal(calls.draws, 0);
+      assert.equal(queue.size, 0);
+      view.destroy();
+    });
+  } finally { console.warn = warn; }
+});
+
+test('without the extension, the programs start in different frames', () => {
+  withFrames(run => {
+    const driver = slowDriver();
+    driver.own.getExtension = () => null;
+    const { canvas, calls } = stubCanvas(true, driver.own);
+    const view = View.create(canvas, {});
+    fill(view);
+    const counts = [];
+    for (let k = 0; k < 6; k++) {
+      run();
+      counts.push(driver.linked);
+    }
+    assert.deepEqual(counts, [1, 2, 3, 4, 5, 6]);
+    assert.ok(!driver.asked.includes('LINK_STATUS'), 'no status in the frames of the links');
+    run(60);
+    assert.equal(driver.asked.filter(what => what === 'LINK_STATUS').length, 6);
+    assert.equal(calls.draws, 1);
+    view.destroy();
+  });
+});
+

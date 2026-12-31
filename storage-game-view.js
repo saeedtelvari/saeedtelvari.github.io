@@ -144,7 +144,7 @@
       thickMean: thickSum / thick.values.length,
       X: x => (x - lx / 2) / 1000,
       Y: y => (y - ly / 2) / 1000,
-      sample, sideOf, alongOf, depthOnSide, depthAt, horizons,
+      sample, sideOf, alongOf, depthOnSide, depthAt, horizons, near: NEAR,
       zAt: (x, y, side) => zOf(depthAt(x, y, side))
     };
   };
@@ -280,21 +280,30 @@
     const blur = (source, radius) => boxBlur(source, nx, ny, radius);
     const wide = blur(Float32Array.from(values), Math.round(1300 / (lx / (nx - 1))));
     const cast = new Float32Array(n), cavity = new Float32Array(n);
-    const dir = Math.SQRT1_2;
+    // The 20 samples toward the sun have the same offsets for all nodes, so the offsets and
+    // the weights are made one time.
+    const sun = [];
+    for (let k = 1; k <= 20; k++) {
+      const r = 130 * k;
+      const du = -Math.SQRT1_2 * r / (lx / (nx - 1)), dv = Math.SQRT1_2 * r / (ly / (ny - 1));
+      const di = Math.floor(du), dj = Math.floor(dv);
+      sun.push({ du, dv, di, dj, a: du - di, b: dv - dj, gain: surface.stretch / r });
+    }
     for (let j = 0; j < ny; j++) {
       for (let i = 0; i < nx; i++) {
         const c = j * nx + i;
-        const x = lx * i / (nx - 1), y = ly * j / (ny - 1);
-        const z0 = surface.zOf(values[c]);
+        const depth = values[c];
         let slope = -1;
-        for (let k = 1; k <= 20; k++) {
-          const r = 130 * k;
-          const px = x - dir * r, py = y + dir * r;
-          if (px < 0 || py > ly) break;
-          slope = Math.max(slope, (surface.zOf(surface.sample(top, px, py)) - z0) / (r / 1000));
+        for (const s of sun) {
+          if (i + s.du < 0 || j + s.dv > ny - 1) break;
+          const i0 = i + s.di, j0 = Math.min(ny - 2, j + s.dj);
+          const at = j0 * nx + i0, b = j + s.dj - j0 + s.b;
+          const there = (values[at] * (1 - s.a) + values[at + 1] * s.a) * (1 - b)
+            + (values[at + nx] * (1 - s.a) + values[at + nx + 1] * s.a) * b;
+          slope = Math.max(slope, (depth - there) * s.gain);
         }
         cast[c] = smooth((slope - 0.16) / 0.3);
-        cavity[c] = clamp((wide[c] - values[c]) * surface.stretch / 1000 * 2.6, -1, 1);
+        cavity[c] = clamp((wide[c] - depth) * surface.stretch / 1000 * 2.6, -1, 1);
       }
     }
     return { cast: blur(cast, 2), cavity };
@@ -302,40 +311,102 @@
 
   // The reservoir top as triangles. Each triangle that a fault crosses is cut at the trace,
   // and the two sides are joined by an upright wall, so a fault is a clean step.
+  // Most nodes are far from all faults. They take a short way, because this work runs on
+  // the main thread at each change of site.
   const floorMesh = (surface, geometry) => {
     const { top } = geometry;
     const { nx, ny, values } = top;
-    const { lx, ly, faults } = surface;
+    const { lx, ly, faults, stretch } = surface;
     const light = nodeLight(surface, top);
     const STRIDE = 12;
-    const vertices = [];
-    const indices = [];
+    const nf = faults.length;
+    let vertices = new Float32Array((nx * ny + 2048) * STRIDE);
+    let used = 0;
+    let indices = new Uint32Array((nx - 1) * (ny - 1) * 6 + 8192);
+    let count = 0;
     const walls = [];
     const delta = 2.5 * lx / (nx - 1);
-    const push = (p) => {
+
+    const put = (x, y, d, gx, gy, cast, cavity, s0, s1, s2) => {
+      if ((used + 1) * STRIDE > vertices.length) {
+        const more = new Float32Array(vertices.length * 2);
+        more.set(vertices);
+        vertices = more;
+      }
+      const sx = gx * stretch, sy = gy * stretch;
+      const len = Math.hypot(sx, sy, 1);
+      const at = used * STRIDE;
+      vertices[at] = surface.X(x);
+      vertices[at + 1] = surface.Y(y);
+      vertices[at + 2] = surface.zOf(d);
+      vertices[at + 3] = sx / len;
+      vertices[at + 4] = sy / len;
+      vertices[at + 5] = 1 / len;
+      vertices[at + 6] = d;
+      vertices[at + 7] = cast;
+      vertices[at + 8] = cavity;
+      vertices[at + 9] = s0;
+      vertices[at + 10] = s1;
+      vertices[at + 11] = s2;
+      return used++;
+    };
+    const index = v => {
+      if (count === indices.length) {
+        const more = new Uint32Array(indices.length * 2);
+        more.set(indices);
+        indices = more;
+      }
+      indices[count++] = v;
+    };
+
+    // A point on a cut triangle: the depth and the slope take the sides of the faults.
+    const push = p => {
       const x = p.x, y = p.y;
       const x0 = Math.max(0, x - delta), x1 = Math.min(lx, x + delta);
       const y0 = Math.max(0, y - delta), y1 = Math.min(ly, y + delta);
-      const gx = (surface.depthAt(x1, y, p.side) - surface.depthAt(x0, y, p.side)) / (x1 - x0);
-      const gy = (surface.depthAt(x, y1, p.side) - surface.depthAt(x, y0, p.side)) / (y1 - y0);
-      const sx = gx * surface.stretch, sy = gy * surface.stretch;
-      const len = Math.hypot(sx, sy, 1);
-      vertices.push(surface.X(x), surface.Y(y), surface.zOf(p.d), sx / len, sy / len, 1 / len, p.d,
+      return put(x, y, p.d,
+        (surface.depthAt(x1, y, p.side) - surface.depthAt(x0, y, p.side)) / (x1 - x0),
+        (surface.depthAt(x, y1, p.side) - surface.depthAt(x, y0, p.side)) / (y1 - y0),
         surface.sample({ nx, ny, values: light.cast }, x, y), surface.sample({ nx, ny, values: light.cavity }, x, y),
         p.side[0] || 0, p.side[1] || 0, p.side[2] || 0);
-      return vertices.length / STRIDE - 1;
     };
-    const node = (i, j) => {
-      const x = lx * i / (nx - 1), y = ly * j / (ny - 1);
-      const side = faults.map(f => (surface.sideOf(f, x, y) >= 0 ? 1 : -1));
-      return { x, y, d: values[j * nx + i], side };
+
+    // The signed distance of each node from each fault. It is zero or more on the + side.
+    const away = new Float64Array(nx * ny * nf);
+    for (let c = 0; c < nx * ny; c++) {
+      const x = lx * (c % nx) / (nx - 1), y = ly * Math.floor(c / nx) / (ny - 1);
+      for (let k = 0; k < nf; k++) away[c * nf + k] = surface.sideOf(faults[k], x, y);
+    }
+    const sideAt = (c, k) => (k >= nf ? 0 : away[c * nf + k] >= 0 ? 1 : -1);
+    const node = c => {
+      const side = [];
+      for (let k = 0; k < nf; k++) side.push(sideAt(c, k));
+      return { x: lx * (c % nx) / (nx - 1), y: ly * Math.floor(c / nx) / (ny - 1), d: values[c], side };
     };
+    // No fault is near: the slope comes from the two neighbours in the row and in the column.
+    const clear = surface.near + delta + 1;
+    const plain = c => {
+      for (let k = 0; k < nf; k++) if (Math.abs(away[c * nf + k]) < clear) return false;
+      return true;
+    };
+    const between = (from, stride, size, u) => {
+      const i = Math.min(size - 2, Math.floor(u));
+      const a = u - i;
+      return values[from + i * stride] * (1 - a) + values[from + (i + 1) * stride] * a;
+    };
+    const stepX = lx / (nx - 1), stepY = ly / (ny - 1);
     const shared = new Int32Array(nx * ny).fill(-1);
-    const nodes = new Array(nx * ny);
-    for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) nodes[j * nx + i] = node(i, j);
     const nodeIndex = c => {
-      if (shared[c] < 0) shared[c] = push(nodes[c]);
-      return shared[c];
+      if (shared[c] >= 0) return shared[c];
+      if (!plain(c)) return (shared[c] = push(node(c)));
+      const i = c % nx, j = (c - i) / nx;
+      const x = lx * i / (nx - 1), y = ly * j / (ny - 1);
+      const x0 = Math.max(0, x - delta), x1 = Math.min(lx, x + delta);
+      const y0 = Math.max(0, y - delta), y1 = Math.min(ly, y + delta);
+      return (shared[c] = put(x, y, values[c],
+        (between(j * nx, 1, nx, x1 / stepX) - between(j * nx, 1, nx, x0 / stepX)) / (x1 - x0),
+        (between(i, nx, ny, y1 / stepY) - between(i, nx, ny, y0 / stepY)) / (y1 - y0),
+        light.cast[c], light.cavity[c], sideAt(c, 0), sideAt(c, 1), sideAt(c, 2)));
     };
 
     // Cut one triangle by fault k. It returns the pieces, or null when the trace misses it.
@@ -375,26 +446,41 @@
     };
     const withSide = (side, k, s) => { const out = side.slice(); out[k] = s; return out; };
 
+    const triangle = (a, b, c) => {
+      let crossed = false;
+      for (let k = 0; k < nf && !crossed; k++) {
+        const side = away[a * nf + k] >= 0;
+        crossed = (away[b * nf + k] >= 0) !== side || (away[c * nf + k] >= 0) !== side;
+      }
+      if (crossed) {
+        let tris = [[node(a), node(b), node(c)]];
+        let changed = false;
+        for (let k = 0; k < nf; k++) {
+          const next = [];
+          for (const tri of tris) {
+            const pieces = cut(tri, k);
+            if (pieces) { next.push(...pieces); changed = true; } else next.push(tri);
+          }
+          tris = next;
+        }
+        if (changed) {
+          for (const tri of tris) for (const p of tri) index(push(p));
+          return;
+        }
+      }
+      index(nodeIndex(a));
+      index(nodeIndex(b));
+      index(nodeIndex(c));
+    };
+
     for (let j = 0; j < ny - 1; j++) {
       for (let i = 0; i < nx - 1; i++) {
         const c = j * nx + i;
-        for (const corner of [[c, c + 1, c + nx + 1], [c, c + nx + 1, c + nx]]) {
-          let tris = [corner.map(v => nodes[v])];
-          let changed = false;
-          for (let k = 0; k < faults.length; k++) {
-            const next = [];
-            for (const tri of tris) {
-              const pieces = cut(tri, k);
-              if (pieces) { next.push(...pieces); changed = true; } else next.push(tri);
-            }
-            tris = next;
-          }
-          if (!changed) indices.push(nodeIndex(corner[0]), nodeIndex(corner[1]), nodeIndex(corner[2]));
-          else for (const tri of tris) indices.push(push(tri[0]), push(tri[1]), push(tri[2]));
-        }
+        triangle(c, c + 1, c + nx + 1);
+        triangle(c, c + nx + 1, c + nx);
       }
     }
-    return { vertices: new Float32Array(vertices), indices: new Uint32Array(indices), walls, stride: STRIDE };
+    return { vertices: vertices.subarray(0, used * STRIDE), indices: indices.subarray(0, count), walls, stride: STRIDE };
   };
 
   // All upright faces share one layout: place, nine boundaries, [along, light, kind], sides.
@@ -600,7 +686,7 @@
 
   // ------------------------------------------------------------------ shaders
 
-  const HEAD = '#version 300 es\nprecision highp float;\nprecision highp int;\n';
+  const HEAD = '#version 300 es\nprecision highp float;\nprecision highp int;\nprecision highp sampler2D;\n';
 
   const SLIP_GLSL = `
 uniform vec4 uSlip;      // fault index, drop in km, side that drops, unused
@@ -674,6 +760,7 @@ uniform float uMirror;
 uniform int uFaults;
 uniform vec4 uFaultLine[3]; // km from the south-west corner
 uniform vec2 uFaultMark[3]; // pressure ratio, side that drops
+uniform vec3 uWarn;          // fault: ochre from, vermilion from. Well: full vermilion at.
 uniform vec4 uLicence;
 uniform float uHasLicence;
 uniform int uOldCount;
@@ -797,9 +884,11 @@ void main() {
   if (uPress.y > 0.0) {
     float fp = press / 5.0;
     float level = floor(fp + 0.5) * 5.0;
-    vec3 tone = mix(vec3(0.753, 0.478, 0.110), vec3(0.749, 0.227, 0.169), smoothstep(0.35, 0.9, level / uPress.x));
-    float a = line(iso(fp), 1.25) * step(0.6, fp) * (1.0 - smoothstep(0.2, 0.4, fwidth(fp) * uDpr)) * uPress.y;
-    col = mix(col, vec3(0.99, 0.95, 0.9), line(iso(fp), 3.2) * step(0.6, fp) * uPress.y * 0.3 * (1.0 - inside));
+    vec3 tone = mix(vec3(0.753, 0.478, 0.110), vec3(0.749, 0.227, 0.169), smoothstep(0.35, uWarn.z, level / uPress.x));
+    // The state texture rounds the pressure. A flat place must not fill with line colour.
+    float sloped = smoothstep(0.0, 6e-4, fwidth(fp));
+    float a = line(iso(fp), 1.25) * step(0.6, fp) * (1.0 - smoothstep(0.2, 0.4, fwidth(fp) * uDpr)) * uPress.y * sloped;
+    col = mix(col, vec3(0.99, 0.95, 0.9), line(iso(fp), 3.2) * step(0.6, fp) * uPress.y * 0.3 * (1.0 - inside) * sloped);
     col = mix(col, mix(tone, tone + 0.16, inside), a * mix(0.95, 0.5, inside));
   }
 
@@ -828,8 +917,8 @@ void main() {
     float along = d2.x > d2.y ? q.y : q.x;
     float dist = abs(sd) / max(fwidth(sd), 1e-6);
     float dash = 1.0 - smoothstep(0.58, 0.62, fract(along / 0.62));
-    col = mix(col, vec3(1.0), line(dist, 2.8) * dash * 0.35);
-    col = mix(col, INK, line(dist, 1.15) * dash * 0.72);
+    col = mix(col, vec3(1.0), line(dist, 3.6) * dash * 0.55);
+    col = mix(col, INK, line(dist, 1.45) * dash * 0.9);
   }
 
   // Old wells: the map symbol of a closed well.
@@ -854,8 +943,8 @@ void main() {
     float s = dot(q - a, dir);
     if (s < 0.0 || s > len) continue;
     float sd = dot(q - a, vec2(-dir.y, dir.x));
-    float near = smoothstep(0.62, 1.0, uFaultMark[i].x);
-    vec3 tone = mix(INK, mix(vec3(0.753, 0.478, 0.110), vec3(0.749, 0.227, 0.169), smoothstep(0.82, 1.0, uFaultMark[i].x)), near);
+    float near = smoothstep(uWarn.x, 1.0, uFaultMark[i].x);
+    vec3 tone = mix(INK, mix(vec3(0.753, 0.478, 0.110), vec3(0.749, 0.227, 0.169), smoothstep(uWarn.y, 1.0, uFaultMark[i].x)), near);
     float dist = abs(sd) * uPx;
     float reach = sd * uFaultMark[i].y;   // positive on the low side
     float ends = smoothstep(0.0, 1.5, min(s, len - s));
@@ -1041,6 +1130,7 @@ in float vZ;
 out vec4 outColor;
 uniform vec2 uEnds[3];
 uniform vec3 uRatio;
+uniform vec3 uWarn;
 uniform vec4 uLeak;   // fault, progress, count, strength
 uniform vec4 uLeakAt; // places along the fault in km
 uniform float uDpr;
@@ -1050,8 +1140,8 @@ void main() {
   int k = int(vData.z + 0.5);
   float ratio = k == 0 ? uRatio.x : k == 1 ? uRatio.y : uRatio.z;
   vec3 tone = vec3(0.36, 0.52, 0.66);
-  float near = smoothstep(0.62, 1.0, ratio);
-  tone = mix(tone, mix(vec3(0.753, 0.478, 0.110), vec3(0.749, 0.227, 0.169), smoothstep(0.82, 1.0, ratio)), near * 0.55);
+  float near = smoothstep(uWarn.x, 1.0, ratio);
+  tone = mix(tone, mix(vec3(0.753, 0.478, 0.110), vec3(0.749, 0.227, 0.169), smoothstep(uWarn.y, 1.0, ratio)), near * 0.55);
   float a = 0.075 + 0.11 * v + 0.02 * near;
   a += 0.05 * smoothstep(0.55, 0.9, noise(vec2((s + v * 1.3) * 0.9, 3.0)));
   float top = abs(1.0 - v) / max(fwidth(v), 1e-5);
@@ -1245,13 +1335,25 @@ float box(vec2 p, vec4 b) {
   vec2 d = max(b.xy - p, p - b.zw);
   return length(max(d, 0.0)) + min(max(d.x, d.y), 0.0);
 }
+// The blend of four nodes, done here with full precision. A 16-bit texture rounds the depth,
+// and a flat place at a contour level then fills with ink.
+float around(vec2 uv) {
+  ivec2 last = textureSize(uAround, 0) - 1;
+  vec2 t = clamp(uv, 0.0, 1.0) * vec2(last);
+  ivec2 i = min(ivec2(t), last - 1);
+  vec2 f = t - vec2(i);
+  float a = texelFetch(uAround, i, 0).r, b = texelFetch(uAround, i + ivec2(1, 0), 0).r;
+  float c = texelFetch(uAround, i + ivec2(0, 1), 0).r, d = texelFetch(uAround, i + ivec2(1, 1), 0).r;
+  return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
 vec4 over(vec4 top, vec4 under) { return top + under * (1.0 - top.a); }
 void main() {
   vec2 p = uO + gl_FragCoord.x * uDX + gl_FragCoord.y * uDY;
-  vec2 size = vec2(textureSize(uAround, 0));
   vec2 uv = (p - uRect.xy) / (uRect.zw - uRect.xy);
-  float depth = texture(uAround, (uv * (size - 1.0) + 0.5) / size).r;
-  float known = step(0.0, uv.x) * step(uv.x, 1.0) * step(0.0, uv.y) * step(uv.y, 1.0);
+  float depth = around(uv);
+  // The lines end softly before the edge of the depth grid.
+  vec2 spare = min(p - uRect.xy, uRect.zw - p);
+  float known = smoothstep(0.0, 3.5, min(spare.x, spare.y));
 
   float out_ = box(p, uBlock);
   float edge = min(min(gl_FragCoord.x, uView.x - gl_FragCoord.x), min(gl_FragCoord.y, uView.y - gl_FragCoord.y));
@@ -1283,7 +1385,7 @@ void main() {
     float s = dot(p - a0, dir);
     if (s < 0.0 || s > len) continue;
     float d = abs(dot(p - a0, vec2(-dir.y, dir.x))) * uPx;
-    float fa = line(d, 1.1) * (1.0 - smoothstep(0.55, 0.6, fract(s / 0.7))) * 0.45 * vignette;
+    float fa = line(d, 1.1) * (1.0 - smoothstep(0.55, 0.6, fract(s / 0.7))) * 0.45 * vignette * smoothstep(0.0, 2.0, min(s, len - s));
     col = over(vec4(INK * fa, fa), col);
   }
 
@@ -1298,6 +1400,13 @@ void main() {
   outColor = col;
 }`;
 
+  // Where the marks change colour, from the warning limits of the page: the fault ratio at
+  // ochre, the fault ratio at vermilion, and the well ratio at full vermilion.
+  const warnSteps = geometry => {
+    const fault = geometry.warn?.fault ?? 0.7, well = geometry.warn?.well ?? 0.85;
+    return [clamp(fault - 0.08, 0, 0.97), clamp(fault + 0.12, 0.01, 0.99), clamp(well + 0.05, 0.4, 1.5)];
+  };
+
   // ------------------------------------------------------------------ WebGL renderer
 
   const makeGL = gl => {
@@ -1307,12 +1416,26 @@ void main() {
       gl.compileShader(s);
       return s;
     };
-    const program = (vs, fs) => {
+    // A status question before the end of a link stops the main thread until the driver
+    // is ready. So a program starts here, and its status is read later.
+    const SOURCES = {
+      sheet: [SHEET_VS, SHEET_FS],
+      floor: [FLOOR_VS, FLOOR_FS],
+      face: [FACE_VS, FACE_FS],
+      glass: [GLASS_VS, GLASS_FS],
+      line: [LINE_VS, LINE_FS],
+      head: [HEAD_VS, HEAD_FS]
+    };
+    const start = name => {
       const p = gl.createProgram();
-      const a = shader(gl.VERTEX_SHADER, vs), b = shader(gl.FRAGMENT_SHADER, fs);
+      const a = shader(gl.VERTEX_SHADER, SOURCES[name][0]), b = shader(gl.FRAGMENT_SHADER, SOURCES[name][1]);
       gl.attachShader(p, a);
       gl.attachShader(p, b);
       gl.linkProgram(p);
+      return { name, p, a, b };
+    };
+    const programs = {};
+    const check = ({ name, p, a, b }) => {
       if (!gl.getProgramParameter(p, gl.LINK_STATUS) && !gl.isContextLost()) {
         throw new Error(gl.getShaderInfoLog(a) || gl.getShaderInfoLog(b) || gl.getProgramInfoLog(p));
       }
@@ -1321,19 +1444,22 @@ void main() {
       const u = {};
       const count = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS) || 0;
       for (let i = 0; i < count; i++) {
-        const name = gl.getActiveUniform(p, i).name.replace(/\[0\]$/, '');
-        u[name] = gl.getUniformLocation(p, name);
+        const uniform = gl.getActiveUniform(p, i).name.replace(/\[0\]$/, '');
+        u[uniform] = gl.getUniformLocation(p, uniform);
       }
-      return { p, u };
+      programs[name] = { p, u };
     };
-    const programs = {
-      sheet: program(SHEET_VS, SHEET_FS),
-      floor: program(FLOOR_VS, FLOOR_FS),
-      face: program(FACE_VS, FACE_FS),
-      glass: program(GLASS_VS, GLASS_FS),
-      line: program(LINE_VS, LINE_FS),
-      head: program(HEAD_VS, HEAD_FS)
+    const checkAll = () => {
+      while (jobs.length) {
+        check(jobs[0]);
+        jobs.shift();
+      }
     };
+    const parallel = gl.getExtension('KHR_parallel_shader_compile');
+    const names = Object.keys(SOURCES);
+    // With the extension, all programs start now and the driver compiles them together.
+    const jobs = parallel ? names.splice(0).map(start) : [];
+    let pause = 40;
 
     const mesh = (sizes, data, indices, usage) => {
       const vao = gl.createVertexArray();
@@ -1363,11 +1489,11 @@ void main() {
       gl.deleteBuffer(m.buffer);
       if (m.element) gl.deleteBuffer(m.element);
     };
-    const texture = (internal, format, w, h, data) => {
+    const texture = (internal, format, w, h, data, filter = gl.LINEAR) => {
       const t = gl.createTexture();
       gl.bindTexture(gl.TEXTURE_2D, t);
       gl.texImage2D(gl.TEXTURE_2D, 0, internal, w, h, 0, format, gl.FLOAT, data);
-      for (const [key, value] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, key, value);
+      for (const [key, value] of [[gl.TEXTURE_MIN_FILTER, filter], [gl.TEXTURE_MAG_FILTER, filter], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, key, value);
       return t;
     };
 
@@ -1389,6 +1515,30 @@ void main() {
 
     return {
       kind: 'webgl',
+      // One step of the wait for the programs. It gives true when they are all ready.
+      // It gives false to ask for one more frame, and null when the context is lost.
+      poll() {
+        if (gl.isContextLost()) return null;
+        if (parallel) {
+          if (!jobs.every(job => gl.getProgramParameter(job.p, parallel.COMPLETION_STATUS_KHR))) return false;
+          checkAll();
+          return true;
+        }
+        // Without the extension: start one program in each frame. Then make a pause, because
+        // the driver can compile behind the page. Then read one status in each frame.
+        if (names.length) jobs.push(start(names.shift()));
+        else if (pause) pause--;
+        else {
+          check(jobs[0]);
+          jobs.shift();
+        }
+        return !jobs.length && !names.length;
+      },
+      // All programs at once, for a place that has no animation frames.
+      finish() {
+        jobs.push(...names.splice(0).map(start));
+        checkAll();
+      },
       setGeometry(surface, geometry) {
         freeScene();
         const floor = floorMesh(surface, geometry);
@@ -1415,7 +1565,7 @@ void main() {
         const reach = Math.max(1, Math.round(450 / ((around.x1 - around.x0) / (around.nx - 1))));
         const values = boxBlur(Float32Array.from(around.values, d => d - surface.mean), around.nx, around.ny, reach);
         gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
-        aroundTex = texture(gl.R16F, gl.RED, around.nx, around.ny, values);
+        aroundTex = texture(gl.R32F, gl.RED, around.nx, around.ny, values, gl.NEAREST);
       },
       resize() {},
       // state: Float32Array of nx*ny*4, or null when it did not change.
@@ -1435,6 +1585,7 @@ void main() {
         const size = [surface.lx / 1000, surface.ly / 1000];
         const range = surface.maxDepth - surface.minDepth;
         const contour = range > 220 ? 20 : 10;
+        const warn = warnSteps(geometry);
         const fade = 1 - smooth((camera.above - 0.35) / 0.5);
         const slip = m.loss && m.loss.kind === 'slip' ? m.loss : null;
         const slipFault = slip ? surface.faults[slip.fault] : null;
@@ -1442,6 +1593,7 @@ void main() {
           gl.useProgram(prog.p);
           if (prog.u.uMat) gl.uniformMatrix4fv(prog.u.uMat, false, camera.matrix);
           if (prog.u.uDpr) gl.uniform1f(prog.u.uDpr, point);
+          if (prog.u.uWarn) gl.uniform3fv(prog.u.uWarn, warn);
           if (prog.u.uAbove) gl.uniform1f(prog.u.uAbove, camera.above);
           if (prog.u.uPx) gl.uniform1f(prog.u.uPx, pxPerKm);
           if (prog.u.uView && prog !== programs.floor) gl.uniform2f(prog.u.uView, width, height);
@@ -1608,7 +1760,11 @@ void main() {
         drop(rods);
         drop(heads);
         gl.deleteVertexArray(empty);
-        for (const { p } of Object.values(programs)) gl.deleteProgram(p);
+        for (const job of jobs) {
+          gl.deleteShader(job.a);
+          gl.deleteShader(job.b);
+        }
+        for (const { p } of jobs.concat(Object.values(programs))) gl.deleteProgram(p);
       }
     };
   };
@@ -1665,11 +1821,17 @@ void main() {
       if (options.onLost) options.onLost();
     };
     const onContextLost = event => { event.preventDefault(); reportLost(); };
+    let ready = true;     // false while the shader programs compile
+    let waiting = 0;
     if (!options.force2d && lite < 2) {
       const gl = canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: lite === 0, depth: true, stencil: false });
       if (gl) {
         canvas.addEventListener('webglcontextlost', onContextLost);
-        try { renderer = makeGL(gl); } catch (error) {
+        try {
+          renderer = makeGL(gl);
+          if (scope.requestAnimationFrame) ready = false;
+          else renderer.finish();
+        } catch (error) {
           // This canvas has a WebGL context, so the page must make a new one for 2D.
           renderer = { kind: 'webgl', setGeometry() {}, resize() {}, upload() {}, draw() {}, destroy() {} };
           Promise.resolve().then(reportLost);
@@ -1847,7 +2009,7 @@ void main() {
         return camera ? projectPoint(surface, camera, x, y, where) : { left: 0, top: 0, visible: false };
       },
       draw() {
-        if (!dirty || gone || lost || !camera) return;
+        if (!dirty || gone || lost || !ready || !camera) return;
         dirty = false;
         if (stale) {
           fillState();
@@ -1869,11 +2031,29 @@ void main() {
         if (gone) return;
         gone = true;
         if (handle && scope.cancelAnimationFrame) scope.cancelAnimationFrame(handle);
-        handle = 0;
+        if (waiting && scope.cancelAnimationFrame) scope.cancelAnimationFrame(waiting);
+        handle = waiting = 0;
         canvas.removeEventListener?.('webglcontextlost', onContextLost);
         renderer.destroy();
       }
     };
+
+    // The programs compile while the page goes on. The canvas stays empty in that time,
+    // and then the picture comes with a short fade.
+    const wait = () => {
+      waiting = 0;
+      if (gone || lost) return;
+      let done = null;
+      try { done = renderer.poll(); } catch (error) { if (scope.console) scope.console.warn(error.message); }
+      // A lost context or a bad program: the page makes a new canvas for the 2D picture.
+      if (done === null) { reportLost(); return; }
+      if (!done) { waiting = scope.requestAnimationFrame(wait); return; }
+      ready = true;
+      const shows = dirty && !!camera;
+      api.draw();
+      if (shows && !reduced) canvas.animate?.([{ opacity: 0 }, { opacity: 1 }], { duration: 220, easing: 'ease-out' });
+    };
+    if (!ready) waiting = scope.requestAnimationFrame(wait);
     return api;
   };
 
@@ -2066,8 +2246,11 @@ void main() {
         const [a, b] = screen(x0, y0), [d, e] = screen(x1, y1);
         c.save();
         c.setLineDash([7, 5]);
-        c.strokeStyle = ink(0.75);
-        c.lineWidth = 1.2;
+        c.strokeStyle = 'rgba(255,255,255,0.55)';
+        c.lineWidth = 3.2;
+        c.strokeRect(a, e, d - a, b - e);
+        c.strokeStyle = ink(0.95);
+        c.lineWidth = 1.6;
         c.strokeRect(a, e, d - a, b - e);
         c.restore();
       }
@@ -2155,7 +2338,7 @@ void main() {
           const onFault = (u, v) => surface.faults.some(f => Math.abs(surface.alongOf(f, u * surface.lx, v * surface.ly)) <= 1
             && Math.abs(surface.sideOf(f, u * surface.lx, v * surface.ly)) < surface.lx / (WX - 1));
           for (let level = 5; level < most; level += 5) {
-            const t = smooth((level / (geometry.wellLimitBar || 60) - 0.35) / 0.55);
+            const t = smooth((level / (geometry.wellLimitBar || 60) - 0.35) / (warnSteps(geometry)[2] - 0.35));
             const colour = [lerp(0.753, 0.749, t), lerp(0.478, 0.227, t), lerp(0.11, 0.169, t)];
             strokeLevel(press, WX, WY, level, at, rgba(colour, 0.95 * m.pressure), 1.2, ctx, onFault);
           }
@@ -2164,7 +2347,8 @@ void main() {
         surface.faults.forEach((f, i) => {
           const [a, b] = screen(f.x0, f.y0), [d, e] = screen(f.x1, f.y1);
           const hit = m.loss && m.loss.kind !== 'none' && m.loss.fault === i;
-          const near = smooth(((m.ratios[i] || 0) - 0.62) / 0.38);
+          const amber = warnSteps(geometry)[0];
+          const near = smooth(((m.ratios[i] || 0) - amber) / (1 - amber));
           ctx.save();
           ctx.beginPath();
           ctx.rect(left, top, right - left, bottom - top);
