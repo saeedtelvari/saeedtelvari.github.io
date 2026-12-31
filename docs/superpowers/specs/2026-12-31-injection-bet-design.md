@@ -149,3 +149,16 @@ Light, quiet, exact. No cards, no filled panels, no large dark area, no cartoon 
 Type: Alegreya Sans (400, 500, 700) for all, Alegreya 500 for the title only, from Google Fonts without blocking. Tabular lining figures for all numbers. Text 16 px or more, labels 14 px or more.
 
 Quality: text contrast 4.5 or more, 44 px targets on touch screens, visible focus, `aria-live="polite"` for the message, a text for each picture, no work when nothing changes, no console errors, no canvas and no WebGL. SVG blur filters are only on a few small elements, or use gradients.
+
+## 5. Changes that Sa'eed approved on 2026-12-31 (they win over the sections above)
+
+1. **Clues cost chips.** There is no fixed number of tests. The score unit is "chips" on the whole page (also in the engine: `chips`, not `points`). "Chips are only a score" is in the text below the game; no money words.
+   - The price of a clue is a percentage of the chips at the start of the field, as a whole number of at least 1: seismic survey 6 %, second well 5 %, well test 4 %, core sample 3 %, leak-off test 3 % (start values, tune them). So a clue stays a real decision when the player has many chips.
+   - The button shows the price: "Well test, 4 chips". Prices are paid at once. The stake is a percentage of the chips that are left. `game.view()` has `prices: {key: chips}`.
+   - The player starts each field with almost nothing: wide ranges. The tension is when to stop and bet.
+   - Balance: Wise buys a clue only when it raises the expected end result. The targets of 2.3 stay. Also: "buy all clues in all fields" ends lower than Wise, and Wise buys between 1 and 3 clues in a typical field.
+2. **The player watches the bet.** The block fills at the chosen rate while the pressure climbs to a visible limit (a slim pressure gauge at the well, part of the section). At the limit, fine cracks go from the well into the rock and the injection stops. No explosion, no red flash. After a held bet, the empty part of the room stays visible: this is the wasted space.
+3. **The odds against 100 fields.** The result shows 100 small marks, one for each of 100 possible fields that fit the same clues: held or cracked for this bet (shape and colour, not colour alone). Sentence: "Your bet held in 72 of 100 fields that fit your clues." plus a short verdict from two facts, good or bad odds and held or cracked: for example "Good bet, bad luck." or "Lucky: most of these fields crack." The number in the sentence is the count of these 100 marks. The 24 lines of the graph are the first 24 of the 100. `result.fields = [{ held }]`.
+4. **Fields of the day.** The page opens with the five fields of the day, the same for all visitors, without a server: the seed comes from the UTC date (`InjectionBet.dailySeed(date)`). `?game=` still wins. At the end: "Copy my result" (date, chips, five small marks and the link) and "Play new fields" (a random seed). The page keeps the first result of the day in `localStorage` (key `injection-bet-v1`), and works without storage.
+
+One field takes less than one minute. The game stays quick and about guesses.
