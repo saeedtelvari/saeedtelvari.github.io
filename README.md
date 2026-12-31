@@ -87,7 +87,7 @@ The spec is `docs/superpowers/specs/2026-10-25-homepage-story-design.md`.
 
 ## Bundles and page load
 
-`node build.js` makes five bundles. A page loads only the bundles that it needs.
+`node build.js` makes six bundles. A page loads only the bundles that it needs.
 
 | Bundle | Source files | Loaded by |
 | --- | --- | --- |
@@ -95,6 +95,7 @@ The spec is `docs/superpowers/specs/2026-10-25-homepage-story-design.md`.
 | `story-bundle.js` | `story-content.js`, `ve2d-model.js`, `story-geometry.js`, `StoryStage.jsx`, `StoryChapters.jsx`, `StoryEarth.jsx`, `StoryFields.jsx`, `StoryRock.jsx`, `StoryBlock.jsx`, `StoryPage.jsx` | `ve-story.html` only, before `bundle.js`. |
 | `hackathon-bundle.js` | `hackathon-data.js`, `HackathonPage.jsx`, `HackathonAgent.jsx`, `HackathonBuilder.jsx` | `geohackathon.html` only, before `bundle.js`. |
 | `storage-map-bundle.js` | `StorageMapPage.jsx` | `storage-map.html` only, before `bundle.js`. |
+| `open-data-bundle.js` | `OpenDataPage.jsx` | `open-data.html` only, before `bundle.js`. |
 | `simulator-bundle.js` | `ve2d-model.js`, `sim-block3d.js`, `GuidePage.jsx`, `SimCharts.jsx`, `SimViews.jsx`, `SimFirstRun.jsx`, `SimReport.jsx`, `SimulatorPage.jsx` | `simulator.html` only, before `bundle.js`. |
 
 `bundle.js` and `story-bundle.js` have no comments and no extra white space. `index.html` does not load `story-bundle.js`, `story.css`, the story JSON files or `land-110m.json`. `App.jsx` works on a page where `story-bundle.js` is absent.
@@ -219,6 +220,54 @@ The file has the sites, the stops of the guided tour (`tour`) and the credit lin
 7. Run the checker again, and `node --test tests/storage-map.test.js`.
 
 `tools/storage-registers.json` has each public list that we compared: permits, licences, project databases and reports. It also says how many rows each list had and why some rows are not on the map. The `readme` lines in the data file explain the fields. For a North Sea project that is also in `tools/north-sea-projects.json`, change both files. Use project names, not company names.
+
+## Open data page
+
+`open-data.html` helps a reader find public datasets for CO₂ storage models. It has our notes and the links only. The data stays with its publishers. Each dataset is a core in a tray. The length of the core shows the download size, on a log scale from 1 MB to 10 TB.
+
+| File | Role |
+| --- | --- |
+| `open-data.html` | The page entry. It uses the React files in `assets/storage-map/`. |
+| `OpenDataPage.jsx` | The component and its pure helpers. `node build.js` makes `open-data-bundle.js` from it. |
+| `open-data.css` | The look of this page. It has only `odx-` classes and `.site-cores` rules. |
+| `assets/co2-open-data.json` | The data. |
+| `assets/open-data/rock-*.webp` | Six rock textures, one for each kind of data. |
+| `tools/open-data-textures.js` | Makes the six textures again. It needs Chrome. |
+| `tools/check-open-data.js` | Checks the data file. |
+| `tests/open-data.test.js` | Tests the filters, the size scale, the address and the page links. |
+
+The address keeps the choice of the reader, for example `open-data.html#need=grid,wells&use=commercial&signup=none&size=small&open=<id>`. Do not change an `id` that is in use.
+
+On a wide screen, one dataset is open at the start. `OPEN_DATA_START` in `OpenDataPage.jsx` has its `id`. Without this `id` in the results, the first result opens.
+
+The data file has `checked` (a date) and `entries`. Each entry has these fields. Use `null` when a value does not exist.
+
+| Field | Content |
+| --- | --- |
+| `id` | Small letters, digits and `-`. Each one is different. |
+| `name`, `publisher`, `place` | Texts. `place` can be `null`. |
+| `kind` | The tray: `co2-site`, `synthetic`, `field`, `lab`, `regional` or `portal`. |
+| `has` | One phrase or `null` for each of `grid`, `maps`, `wells`, `seismic`, `injection` and `lab`. One of them or more has a phrase. `maps` is for map layers and surfaces that a program can read, such as outlines, depth or thickness. |
+| `size` | `text`, `bytes` and `basis` (`stated`, `sum` or `null`). `text` is the short form, such as `1.6 MB`. |
+| `formats` | A list of file formats. The page does not show it. |
+| `licence` | `name`, `url`, `commercial`, `changed`, `credit` and `note`. Each answer is `yes`, `no` or `unclear`. `changed` can also be `same` (same licence). |
+| `access` | `type` (`direct`, `form`, `account`, `approval` or `request`) and `note`. `type` is `null` when no source confirms it. |
+| `good`, `watch` | Our two notes: the use of the data, and the risk. `watch` can be `null`. |
+| `links` | `data`, `doi` and `paper`. Each link starts with `https`. The page does not show `doi`. |
+| `year` | A year or `null`. The page does not show it. |
+| `checked` | The date of the last check. |
+| `unconfirmed` | The names of the fields that no source confirms. With `size` in this list, the core has a broken end. With a kind of data in this list, the label says so. |
+
+To update the data:
+
+1. Open the data page of each entry.
+2. Change each field where the source has new data.
+3. Add each new dataset with all the fields. Write only what the source says.
+4. Set `checked` of each compared entry, and of the file, to the date of today.
+5. Run `node tools/check-open-data.js`. It also finds words that our notes do not use, and notes that are too long.
+6. Run `node --test tests/open-data.test.js`.
+
+An update of the data needs no build, because the page reads the file directly.
 
 ## Update the ppm value
 

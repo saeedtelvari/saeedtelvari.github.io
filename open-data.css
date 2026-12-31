@@ -1,0 +1,328 @@
+/* open-data.css — the finder for open data (open-data.html) only.
+   A core store in daylight. The class site-cores on <html> changes the shared tokens. */
+html.site-cores {
+  --od-floor: #e8edec;
+  --od-edge: #9fadaf;
+  --od-line: #bfcbcd;
+  --od-shadow: 0 10px 14px -12px rgba(31, 46, 55, .55);
+  --od-ink: #1f2e37;
+  --od-soft: #50616a;
+  --od-deep: #3c4e57;
+  --od-blue: #1c5d88;
+  --od-crayon: #edb51c;
+  --od-head: Bahnschrift, 'DIN Alternate', 'DIN Next', 'Roboto Condensed', 'Arial Narrow', 'Segoe UI', system-ui, sans-serif;
+  --od-text: 'Segoe UI', system-ui, sans-serif;
+  --site-header-h: 56px;
+  --sim-bg: var(--od-floor);
+  --sim-surface: #fbfcfc;
+  --sim-ink: var(--od-ink);
+  --sim-ink-muted: var(--od-soft);
+  --sim-rule: #bcc8ca;
+  --sim-rule-strong: var(--od-edge);
+  --sim-accent: var(--od-blue);
+  --sim-accent-ink: #fff;
+  --sim-accent-soft: rgba(28, 93, 136, .09);
+  --sim-focus: var(--od-blue);
+  --sim-font-head: var(--od-head);
+  --sim-font-ui: var(--od-text);
+  color-scheme: light;
+}
+/* Daylight from a window at the top left. One fixed layer, so a scroll stays light.
+   The body has no colour of its own, because that colour covers the layer. */
+.site-cores body { background: none; }
+.site-cores body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(75vw 80vh at 0% 0%, #fdfefc, rgba(253, 254, 252, 0) 72%),
+    linear-gradient(118deg, rgba(255, 255, 255, 0) 22%, rgba(255, 255, 255, .55) 30%, rgba(255, 255, 255, 0) 39%, rgba(255, 255, 255, 0) 45%, rgba(255, 255, 255, .4) 53%, rgba(255, 255, 255, 0) 66%),
+    linear-gradient(158deg, #eef2f1, #e6ebeb 42%, #d3dcde);
+}
+
+/* The shared header and footer on the light page. */
+.site-cores .app-header--site .app-header__bar,
+html:root.site-cores .app-header--site.is-scrolled .app-header__bar { background: #f3f6f5; border-bottom: 1px solid #bcc8ca; -webkit-backdrop-filter: none; backdrop-filter: none; }
+.site-cores .app-header__logo--named { display: flex; align-items: center; gap: 10px; text-decoration: none; }
+.site-cores .app-header__logo img { width: 34px; height: 34px; }
+.site-cores .app-header__brand strong { color: var(--od-ink); font: 600 16px var(--od-head); font-stretch: 87.5%; }
+.site-cores .app-header__brand small, .site-cores .app-nav__link[aria-current]::after { display: none; }
+.site-cores .app-nav__link[aria-current] { background: none; border-color: transparent; color: var(--od-blue); }
+.site-cores .app-header__menu { background: transparent; }
+.site-cores .app-drawer__backdrop { background: rgba(31, 46, 55, .45); }
+.site-cores .site-footer { background: #dce3e4; border-top: 1px solid var(--od-edge); }
+
+.odx {
+  min-height: calc(100vh - 180px);
+  --label: clamp(376px, 27vw, 430px);
+  --light: linear-gradient(180deg, rgba(20, 30, 36, .34) 0, rgba(255, 255, 255, .06) 10%, rgba(255, 255, 255, .42) 26%, rgba(255, 255, 255, .03) 50%, rgba(20, 30, 36, .14) 68%, rgba(20, 30, 36, .46) 90%, rgba(20, 30, 36, .3) 100%);
+  --ends: linear-gradient(90deg, rgba(20, 30, 36, .3), rgba(20, 30, 36, 0) 5px, rgba(20, 30, 36, 0) calc(100% - 5px), rgba(20, 30, 36, .34));
+  padding-top: var(--site-header-h);
+  color: var(--od-ink);
+  font: 15px/1.45 var(--od-text);
+}
+.odx h1, .odx h2, .odx p, .odx ul, .odx dl, .odx dd { margin: 0; padding: 0; text-align: left; font-family: inherit; letter-spacing: 0; }
+.odx ul { list-style: none; }
+.odx p { font-size: inherit; line-height: inherit; }
+.odx h1, .odx h2 { color: inherit; font-family: var(--od-head); font-stretch: 87.5%; font-weight: 600; }
+.odx button, .odx input { font: inherit; color: inherit; margin: 0; }
+.odx button { cursor: pointer; touch-action: manipulation; }
+.odx button:disabled { cursor: default; }
+
+/* The rocks. Each one is a small picture without a seam. */
+.odx-rock--grid { --rock: url('./assets/open-data/rock-grid.webp?v=1'); --side: #a68a60; }
+.odx-rock--maps { --rock: url('./assets/open-data/rock-maps.webp?v=1'); --side: #a9a699; }
+.odx-rock--wells { --rock: url('./assets/open-data/rock-wells.webp?v=1'); --side: #3d474e; }
+.odx-rock--seismic { --rock: url('./assets/open-data/rock-seismic.webp?v=1'); --side: #5c7482; }
+.odx-rock--injection { --rock: url('./assets/open-data/rock-injection.webp?v=1'); --side: #7d564a; }
+.odx-rock--lab { --rock: url('./assets/open-data/rock-lab.webp?v=1'); --side: #99908a; }
+.odx-rock--none { --rock: linear-gradient(#aeb8bb, #aeb8bb); --side: #7f8c90; }
+
+.odx-page { display: grid; grid-template-columns: minmax(0, 1fr) var(--label); gap: 0 28px; max-width: 1760px; margin: 0 auto; padding: 16px clamp(16px, 2.2vw, 36px) 36px; }
+.odx-main { --name: clamp(212px, 25cqw, 300px); --size: 74px; container-type: inline-size; min-width: 0; }
+
+/* ---- title and search */
+.odx-top { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 24px; }
+.odx h1 { font-size: 34px; line-height: 1.08; }
+.odx-top p { grid-column: 1; color: var(--od-soft); }
+.odx-search { display: flex; grid-area: 1 / 2 / span 2; align-items: center; gap: 9px; width: clamp(220px, 26cqw, 300px); height: 42px; padding: 0 6px 0 12px; border: 1px solid var(--od-edge); border-radius: 3px; background: #fbfcfc; color: var(--od-soft); box-shadow: inset 0 1px 3px rgba(31, 46, 55, .12); }
+.odx-search svg { flex: none; }
+.odx-search input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; background: none; color: var(--od-ink); font-size: 15px; }
+.odx-search input::placeholder { color: var(--od-soft); opacity: 1; }
+.odx .odx-search input:focus-visible { outline: none !important; }
+.odx-search:focus-within { outline: 2px solid var(--od-blue); outline-offset: 1px; }
+
+/* ---- the six needs: core plugs in a steel rack */
+.odx-needs { display: flex; margin-top: 14px; border: 1px solid var(--od-line); border-radius: 3px; background: #e2e9e8; box-shadow: var(--od-shadow); }
+.odx-need { display: flex; flex: 1 1 auto; align-items: center; justify-content: flex-start; gap: 9px; min-width: 0; min-height: 64px; padding: 8px 10px 10px; border: 0; border-left: 1px solid rgba(31, 46, 55, .1); background: none; text-align: left; }
+.odx-need:first-child { border-left: 0; }
+.odx-need[aria-pressed="true"] { background: #fbfcfc; box-shadow: inset 0 3px 6px -2px rgba(31, 46, 55, .28); }
+.odx-need__socket { position: relative; display: block; flex: none; width: 40px; height: 40px; border-radius: 50%; }
+.odx-plug { display: block; flex: none; width: 40px; height: 40px; border-radius: 50%; background: radial-gradient(circle at 35% 27%, rgba(255, 255, 255, .52), rgba(255, 255, 255, 0) 46%), radial-gradient(circle at 45% 40%, rgba(20, 30, 36, 0) 48%, rgba(20, 30, 36, .4) 74%), var(--rock); background-size: auto, auto, 384px 48px; background-position: 0 0, 0 0, var(--px, -30px) 50%; box-shadow: inset 0 0 0 1px rgba(20, 30, 36, .38), 0 3px 0 var(--side), 0 3px 0 1px rgba(20, 30, 36, .16), 0 7px 7px -1px rgba(31, 46, 55, .45); }
+.odx-plug.odx-rock--seismic { --px: -204px; }
+.odx-plug.odx-rock--grid { --px: -18px; }
+/* A chosen plug has a ring of yellow timber crayon. */
+.odx-need[aria-pressed="true"] .odx-need__socket::after { content: ''; position: absolute; inset: -6px -7px -8px -6px; border: 3px solid var(--od-crayon); border-radius: 48% 52% 50% 50% / 53% 47% 53% 47%; transform: rotate(-14deg); box-shadow: 0 0 0 .5px rgba(110, 80, 0, .35); }
+.odx-need__name { font: 600 16px/1.15 var(--od-head); font-stretch: 87.5%; }
+.odx-need__count { margin-left: auto; color: var(--od-deep); font: 400 16px var(--od-head); font-stretch: 87.5%; font-variant-numeric: tabular-nums; }
+.odx-need:disabled .odx-plug { opacity: .32; box-shadow: inset 0 0 0 1px rgba(20, 30, 36, .38); }
+.odx-need:disabled .odx-need__name, .odx-need:disabled .odx-need__count { color: #64757d; font-weight: 400; }
+
+/* ---- filters and the number of results */
+.odx-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 0 22px; min-height: 44px; margin: 6px 0 8px; font-size: 14px; }
+.odx-filters label { display: flex; align-items: center; gap: 8px; min-height: 36px; cursor: pointer; }
+.odx-filters input { appearance: none; -webkit-appearance: none; display: grid; flex: none; place-content: center; width: 18px; height: 18px; border: 1px solid #76878c; border-radius: 2px; background: #fbfcfc; box-shadow: inset 0 1px 2px rgba(31, 46, 55, .2); cursor: pointer; }
+.odx-filters input:checked { border-color: #8a6a0c; background: var(--od-crayon); box-shadow: none; }
+.odx-filters input:checked::after { content: ''; width: 5px; height: 10px; margin-top: -2px; border: solid var(--od-ink); border-width: 0 2.5px 2.5px 0; transform: rotate(42deg); }
+.odx-filters p { margin-left: auto; color: var(--od-soft); font-variant-numeric: tabular-nums; }
+.odx-filters button { min-height: 36px; padding: 0 12px; border: 1px solid var(--od-edge); border-radius: 3px; background: #f6f8f8; }
+.odx-filters button:disabled { visibility: hidden; }
+
+/* ---- shelves and trays */
+.odx-shelves { position: relative; isolation: isolate; margin: 0 8px; padding-top: 4px; }
+/* Two faint uprights hold the trays. */
+.odx-shelves::before, .odx-shelves::after { content: ''; position: absolute; z-index: -1; top: -4px; bottom: -6px; left: -8px; width: 5px; background: linear-gradient(90deg, #c2ccce, #e8eded 45%, #bbc6c8); opacity: .45; }
+.odx-shelves::after { right: -8px; left: auto; }
+/* A tray has one edge line and one soft shadow. */
+.odx-tray { position: relative; margin-bottom: 22px; border: 1px solid var(--od-line); border-radius: 3px; background: #dee5e4; box-shadow: var(--od-shadow); }
+.odx-tray__edge, .odx-row { display: grid; grid-template-columns: var(--name) minmax(0, 1fr) var(--size); column-gap: 12px; align-items: center; padding: 0 10px 0 18px; }
+.odx-tray__edge { position: sticky; z-index: 3; top: var(--site-header-h); min-height: 36px; border-bottom: 1px solid rgba(31, 46, 55, .1); border-radius: 2px 2px 0 0; background: #edf1f1; }
+.odx-tray__edge h2 { font-size: 16.5px; line-height: 1.2; white-space: nowrap; }
+.odx-scale { position: relative; align-self: stretch; min-height: 34px; }
+.odx-scale span { position: absolute; bottom: 9px; color: var(--od-deep); font: 400 12px/1 var(--od-head); font-stretch: 87.5%; white-space: nowrap; transform: translateX(-50%); }
+.odx-scale span::after { content: ''; position: absolute; top: calc(100% + 3px); left: 50%; width: 1px; height: 5px; background: #93a2a7; }
+.odx-tray ul { padding: 3px 0 4px; }
+.odx-slot { position: relative; border-top: 1px solid rgba(31, 46, 55, .07); scroll-margin-top: calc(var(--site-header-h) + 62px); }
+.odx-slot:first-child { border-top: 0; }
+.odx-row { position: relative; width: 100%; min-height: 37px; border: 0; background: none; text-align: left; }
+.odx-row__name { display: -webkit-box; overflow: hidden; font: 400 15px/1.12 var(--od-head); font-stretch: 87.5%; -webkit-line-clamp: 3; -webkit-box-orient: vertical; }
+/* One channel of the tray. The end block is at the left, and the decades are cut into the steel. */
+.odx-row__bed { position: relative; z-index: 0; display: block; height: 29px; border-radius: 2px; background: linear-gradient(180deg, #cad3d3, #d4dcdb 35%, #e8eded); box-shadow: inset 0 1px 2px rgba(31, 46, 55, .17); }
+.odx-row__bed::before { content: ''; position: absolute; z-index: -2; top: 0; right: -1px; bottom: 0; left: 8%; --cuts: repeating-linear-gradient(90deg, rgba(31, 46, 55, .18) 0 1px, transparent 1px calc((100% - 2px) / 7)); background: var(--cuts) 0 0 / 100% 5px no-repeat, var(--cuts) 0 100% / 100% 5px no-repeat; }
+.odx-row__bed::after { content: ''; position: absolute; top: 0; bottom: 0; left: -5px; width: 3px; border-radius: 1px; background: #a7b4b7; }
+.odx-row__size { color: var(--od-ink); font: 400 14px/1.1 var(--od-head); font-stretch: 87.5%; font-variant-numeric: tabular-nums; text-align: right; }
+.odx-row__size.is-words { color: var(--od-deep); font-size: 12.5px; }
+.odx .odx-row:focus-visible { outline-offset: -2px !important; border-radius: 3px; }
+.odx-slot.is-chosen { background: #f5f8f8; }
+.odx-slot.is-chosen .odx-row__name { font-weight: 700; }
+/* The crayon mark on the tray beside the chosen core. */
+.odx-slot.is-chosen .odx-row::before { content: ''; position: absolute; top: 2px; bottom: 2px; left: 4px; width: 10px; background: repeating-linear-gradient(64deg, rgba(255, 255, 255, .34) 0 1px, transparent 1px 3px), var(--od-crayon); clip-path: polygon(25% 0, 96% 5%, 80% 38%, 100% 70%, 84% 96%, 24% 100%, 6% 66%, 18% 34%, 0 9%); }
+
+/* ---- the cores */
+.odx-core { position: absolute; top: 50%; left: 0; display: flex; gap: 1px; min-width: calc(var(--n) * 10px + 6px); height: 21px; margin-top: -11px; }
+.odx-core::before { content: ''; position: absolute; z-index: -1; top: 45%; right: 0; bottom: 0; left: 0; border-radius: 0 0 3px 3px / 0 0 82% 82%; box-shadow: 0 4px 4px 0 rgba(27, 40, 49, .5), 3px 3px 5px 0 rgba(27, 40, 49, .25); }
+/* A dark crack shows in each break between two pieces. */
+.odx-core::after { content: ''; position: absolute; z-index: -1; top: 0; right: 0; bottom: 0; left: 0; border-radius: 3px / 45%; background: rgba(33, 47, 55, .66); }
+.odx-core.is-broken::after { right: 14px; }
+.odx-core.is-broken::before { right: 14px; }
+.odx-rock { flex: 1 1 0; min-width: 0; height: 100%; background-image: var(--ends), var(--light), var(--rock); background-repeat: no-repeat, no-repeat, repeat-x; background-position: 0 0, 0 0, var(--x, 0) 50%; background-size: 100% 100%, 100% 100%, 320px 40px; }
+.odx-rock:first-child { border-radius: 3px 0 0 3px / 45% 0 0 45%; }
+.odx-rock:last-child { border-radius: 0 3px 3px 0 / 0 45% 45% 0; }
+.is-broken .odx-rock:last-of-type { border-radius: 0; }
+/* Two chips of rock at a broken end. */
+.odx-chips { position: absolute; top: 0; left: calc(100% + 2px); width: 17px; clip-path: polygon(0 56%, 30% 46%, 44% 70%, 24% 90%, 4% 84%, 0 56%, 60% 74%, 82% 64%, 100% 82%, 84% 96%, 62% 92%, 60% 74%); }
+/* A national collection has no one size, so its core fades at the end of the tray. */
+.odx-core.is-faded { -webkit-mask-image: linear-gradient(90deg, #000 48%, transparent 97%); mask-image: linear-gradient(90deg, #000 48%, transparent 97%); }
+
+/* ---- the label of the chosen core */
+.odx-side { min-width: 0; }
+.odx-label { position: relative; padding: 18px 20px 13px; border: 1px solid var(--od-line); border-radius: 3px; background: linear-gradient(176deg, #fff, #f7f9f9 70%); box-shadow: 0 18px 26px -18px rgba(31, 46, 55, .5); font-size: 14px; line-height: 1.42; }
+.odx-side .odx-label { position: sticky; top: calc(var(--site-header-h) + 14px); max-height: calc(100vh - var(--site-header-h) - 24px); overflow: auto; overscroll-behavior: contain; }
+/* On a low screen the label scrolls. The way to the data stays in view. */
+.odx-side .odx-label__links { position: sticky; bottom: -13px; margin-bottom: -4px; padding: 4px 0; background: #f8fafa; box-shadow: 0 -8px 8px -2px #f8fafa; }
+.odx-label::before { content: ''; position: absolute; top: 0; right: 0; left: 0; height: 6px; background: repeating-linear-gradient(68deg, rgba(255, 255, 255, .36) 0 1px, transparent 1px 4px), var(--od-crayon); clip-path: polygon(0 0, 100% 0, 99.4% 62%, 84% 100%, 62% 70%, 37% 96%, 16% 66%, 0 90%); }
+.odx-label h2 { font-size: 23px; line-height: 1.14; }
+.odx .odx-label__from { margin-top: 3px; color: var(--od-soft); font-size: 13px; }
+.odx-label__bed { position: relative; z-index: 0; height: 66px; margin: 10px -4px 10px; border-radius: 3px; background: linear-gradient(180deg, #aebbbd, #c5cfd0 30%, #dbe3e3 74%, #e9eeee); box-shadow: inset 0 2px 4px rgba(31, 46, 55, .3); }
+.odx-label__bed .odx-core { left: 8px; max-width: calc(100% - 16px); height: 46px; margin-top: -25px; }
+.odx-label__bed .odx-core.is-broken { max-width: calc(100% - 42px); }
+.odx-label__bed .odx-core::before { box-shadow: 0 6px 6px -1px rgba(27, 40, 49, .5); }
+.odx-label__bed .odx-core.is-broken::before { right: 28px; }
+.odx-label__bed .odx-rock { background-size: 100% 100%, 100% 100%, 384px 48px; }
+.odx-label__bed .odx-chips { width: 30px; }
+.odx-label__bed .odx-core.is-broken::after { right: 26px; }
+.odx .odx-label__good { font-size: 15px; line-height: 1.45; }
+.odx .odx-label__watch { margin-top: 7px; }
+.odx-label__watch strong { margin-right: 4px; font-weight: 700; }
+.odx .odx-label__has { display: grid; gap: 5px; margin-top: 10px; padding-top: 9px; border-top: 1px solid #d3dcdd; }
+.odx-label__has li { display: flex; align-items: flex-start; gap: 9px; line-height: 1.35; }
+.odx-label__has .odx-plug { width: 17px; height: 17px; margin-top: 1px; background-size: auto, auto, 160px 20px; box-shadow: inset 0 0 0 1px rgba(20, 30, 36, .38), 0 2px 0 var(--side); --px: -12px; }
+.odx-label__has .odx-rock--seismic { --px: -86px; }
+.odx-label__has b { margin-right: 3px; font: 600 14px var(--od-head); font-stretch: 87.5%; }
+.odx .odx-label__list { margin-top: 9px; padding-top: 8px; border-top: 1px solid #d3dcdd; }
+.odx .odx-label__list + .odx-label__list { margin-top: 0; padding-top: 0; border-top: 0; }
+.odx-label__list div { display: grid; grid-template-columns: 70px minmax(0, 1fr); gap: 8px; }
+.odx-label dt { color: var(--od-soft); }
+/* Below a row, the row shows the name. The heading stays for screen readers. */
+.odx .odx-label.is-inline h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.odx .odx-label.is-inline .odx-label__from { margin: 0 0 8px; }
+.odx .odx-label__facts { display: grid; grid-template-columns: repeat(3, auto); margin: 5px 0; border: 1px solid #c4cfd1; border-radius: 3px; background: #eef2f2; }
+.odx-label__facts div { display: flex; flex-direction: column; justify-content: space-between; gap: 2px; padding: 4px 7px 5px; border-left: 1px solid #c4cfd1; }
+.odx-label__facts div:first-child { border-left: 0; }
+.odx-label__facts dt { font-size: 11.5px; line-height: 1.3; }
+.odx .odx-label__facts dd { display: flex; align-items: baseline; gap: 5px; font: 600 13.5px/1.25 var(--od-head); font-stretch: 87.5%; white-space: nowrap; }
+/* A shape for each answer, so that it does not depend on colour. A full square, a cross or an empty broken square. */
+.odx-label__facts dd::before { content: ''; flex: none; width: 9px; height: 9px; }
+.odx-label__facts .is-yes dd::before, .odx-label__facts .is-same dd::before { background: var(--od-ink); }
+.odx-label__facts .is-no dd::before { background: linear-gradient(45deg, transparent 41%, var(--od-ink) 41% 59%, transparent 59%), linear-gradient(-45deg, transparent 41%, var(--od-ink) 41% 59%, transparent 59%); }
+.odx-label__facts .is-unclear dd::before { box-sizing: border-box; border: 1.5px dashed var(--od-ink); }
+.odx .odx-label__note { margin-bottom: 4px; color: var(--od-soft); font-size: 12.5px; line-height: 1.4; }
+.odx .odx-label__links { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; margin-top: 11px; }
+.odx-label__links a { display: inline-flex; align-items: center; min-height: 40px; color: var(--od-blue); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.odx-label__links a.odx-open { padding: 0 16px; border-radius: 3px; background: var(--od-blue); box-shadow: 0 2px 0 #123f5d; color: #fff; text-decoration: none; }
+.odx .odx-label__checked { margin-top: 7px; color: var(--od-soft); font-size: 12px; }
+
+/* On a low screen the label takes less height, so that it fits without its own scroll. */
+@media (min-width: 1024px) and (max-height: 940px) {
+  .odx-label { line-height: 1.36; }
+  .odx-side .odx-label { padding-top: 16px; }
+  .odx-label__bed { height: 56px; margin-block: 8px; }
+  .odx-label__bed .odx-core { height: 38px; margin-top: -21px; }
+  .odx .odx-label__good { font-size: 14.5px; line-height: 1.4; }
+  .odx .odx-label__has { gap: 3px; margin-top: 8px; padding-top: 7px; }
+  .odx .odx-label__list { margin-top: 7px; padding-top: 6px; }
+  .odx .odx-label__links { margin-top: 8px; }
+  .odx-label__links a { min-height: 36px; }
+}
+
+/* ---- messages and the text below the trays */
+.odx .odx-none { padding: 26px 22px 30px; border: 1px solid var(--od-line); border-radius: 3px; background: #dee5e4; box-shadow: var(--od-shadow); margin-bottom: 22px; }
+.odx-none p { max-width: 62ch; font-size: 16px; }
+.odx-none button { min-height: 44px; margin-top: 12px; padding: 0 16px; border: 0; border-radius: 3px; background: var(--od-blue); box-shadow: 0 2px 0 #123f5d; color: #fff; font-weight: 600; }
+.odx .odx-foot { max-width: 74ch; margin: 6px 0 0 2px; color: var(--od-soft); font-size: 13.5px; }
+.odx .odx-foot p + p { margin-top: 4px; }
+.odx-foot a { color: var(--od-blue); text-decoration: underline; text-underline-offset: 3px; }
+.odx-ghosts { position: absolute; inset: 0; pointer-events: none; }
+.odx-ghosts > li { list-style: none; }
+.odx-bar { display: none; }
+.odx-tray__tally { display: none; }
+
+@media (hover: hover) {
+  .odx-need:not(:disabled):not([aria-pressed="true"]):hover { background: rgba(255, 255, 255, .55); }
+  .odx-row:hover { background: rgba(255, 255, 255, .5); }
+  .odx-filters button:hover { background: #fff; }
+  .odx-label__links a.odx-open:hover, .odx-none button:hover { background: #164d72; }
+}
+
+/* ---- the first load: the cores slide into the trays, one time */
+.odx-shelves.is-arriving .odx-row__bed .odx-core { animation: odx-arrive .44s cubic-bezier(.2, .75, .25, 1) var(--d) backwards; }
+@keyframes odx-arrive { from { transform: translateX(-46px); opacity: 0; } }
+
+/* ---- less room in the list */
+@container (max-width: 920px) {
+  .odx-need { flex-direction: column; justify-content: flex-start; gap: 7px; padding: 10px 4px 8px; text-align: center; }
+  .odx-need__name { font-size: 14px; }
+  .odx-need__count { margin: -6px 0 0; font-size: 14px; }
+}
+@container (max-width: 760px) {
+  .odx-scale span:nth-child(even) { font-size: 0; }
+}
+
+/* ---- one column: tablet and phone */
+@media (max-width: 1023px) {
+  .odx-page { --gutter: clamp(10px, 2.4vw, 28px); display: block; padding-inline: var(--gutter); }
+  .odx-tray__edge { position: relative; top: 0; display: block; padding: 8px 12px 0; }
+  .odx-scale { min-height: 28px; margin-right: 2px; }
+  .odx-scale span:nth-child(even) { font-size: 0; }
+  .odx-row { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'name size' 'bed bed'; gap: 2px 10px; min-height: 56px; padding: 5px 12px 7px 14px; }
+  .odx-row__name { grid-area: name; }
+  .odx-row__size { grid-area: size; }
+  .odx-row__bed { grid-area: bed; height: 28px; }
+  .odx-row__bed::after { display: none; }
+  .odx-slot.is-chosen .odx-row::before { left: 3px; width: 7px; }
+  .odx-slot > .odx-label { margin: 2px 8px 10px; }
+  .odx-foot a { display: inline-flex; align-items: center; min-height: 44px; }
+  .odx-label__links a { min-height: 44px; }
+}
+@media (max-width: 759px) {
+  .odx-shelves { margin-inline: calc(-1 * var(--gutter)); padding-top: 0; }
+  .odx-shelves::before, .odx-shelves::after { display: none; }
+  .odx-tray { border-inline: 0; border-radius: 0; }
+  .odx-tray__edge { border-radius: 0; }
+  .odx .odx-none { margin-inline: var(--gutter); }
+}
+@media (max-width: 640px) {
+  .odx-page { padding-top: 10px; }
+  .odx-top { display: block; }
+  .odx h1 { font-size: clamp(24px, 7vw, 28px); }
+  .odx-top p { margin-top: 4px; font-size: 13.5px; line-height: 1.38; }
+  .odx-search { width: auto; height: 44px; margin-top: 8px; }
+  .odx-search input { font-size: 16px; }
+  .odx-needs { margin-top: 8px; }
+  .odx-need { flex-basis: 0; gap: 2px; padding: 6px 1px 4px; }
+  .odx-needs .odx-need__socket, .odx-needs .odx-plug { width: 34px; height: 34px; }
+  .odx-need__name { margin-top: 3px; font-size: 12.5px; line-height: 1.1; white-space: nowrap; }
+  .odx-need__more { display: none; }
+  .odx-need__count { margin-top: -2px; font-size: 13.5px; line-height: 1.2; }
+  /* The filters are chips in one row, which scrolls sideways. */
+  .odx-filters { position: relative; flex-wrap: nowrap; gap: 8px; min-height: 0; margin: 6px calc(-1 * var(--gutter)); padding: 2px var(--gutter); overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; font-size: 13.5px; }
+  .odx-filters label { flex: none; min-height: 40px; padding: 0 12px 0 10px; border: 1px solid var(--od-line); border-radius: 3px; background: #f5f8f8; white-space: nowrap; }
+  .odx-filters p { position: absolute; left: 0; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .odx-filters button { display: none; }
+  .odx-tray__edge { padding: 7px 12px 0 14px; }
+  .odx-tray__tally { position: absolute; top: 7px; right: 12px; display: flex; align-items: center; gap: 14px; height: 20px; color: var(--od-soft); font: 400 13px var(--od-head); font-stretch: 87.5%; }
+  .odx .odx-tray__tally button { min-height: 44px; margin: -12px -8px; padding: 0 8px; border: 0; background: none; color: var(--od-blue); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+  .odx-label { padding: 17px 14px 13px; }
+  .odx-label__facts dt { font-size: 11px; }
+}
+@media (max-width: 1023px) {
+  .odx-bar { position: fixed; z-index: 900; top: var(--site-header-h); right: 0; left: 0; display: flex; align-items: center; justify-content: space-between; gap: 6px; min-height: 56px; padding: 0 8px 0 4px; border-bottom: 1px solid var(--od-edge); background: linear-gradient(180deg, #e9eeee, #d3dcdd); box-shadow: 0 8px 12px -8px rgba(31, 46, 55, .5); }
+  .odx-bar > div { display: flex; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+  .odx-bar .odx-need { flex: none; flex-direction: row; gap: 9px; min-height: 52px; min-width: 44px; justify-content: center; padding: 6px 6px 8px; border: 0; box-shadow: none; }
+  .odx-bar .odx-need__socket, .odx-bar .odx-plug { width: 30px; height: 30px; }
+  .odx-bar .odx-need__name { display: none; }
+  .odx-bar .odx-need[aria-pressed="true"] { background: #fbfcfc; }
+  .odx-bar .odx-need[aria-pressed="true"] .odx-need__name { display: block; font-size: 13.5px; text-align: left; }
+  .odx-bar .odx-need__socket::after { inset: -4px -5px -6px -4px !important; border-width: 2.5px !important; }
+  .odx .odx-bar p { flex: none; color: var(--od-ink); font: 600 14px var(--od-head); font-stretch: 87.5%; }
+}
+/* On a phone all six plugs stay in view in the bar, and the crayon ring shows each chosen one. */
+@media (max-width: 640px) {
+  .odx-bar .odx-need[aria-pressed="true"] .odx-need__name { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .odx *, .odx *::before, .odx *::after { animation: none !important; transition: none !important; }
+}
