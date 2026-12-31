@@ -68,6 +68,7 @@ html:root.site-bet .app-header--site.is-scrolled .app-header__bar { background: 
 .ibet-bedline { fill: none; stroke: rgba(34, 50, 58, .28); stroke-width: .8; }
 .ibet-bedline--strong { stroke: rgba(34, 50, 58, .55); stroke-width: 1.1; }
 .ibet-fault { stroke: var(--ibet-ink); stroke-width: 1.6; }
+.ibet-fault--maybe { stroke-width: 1.1; }
 .ibet-surface { fill: none; stroke: var(--ibet-ink); stroke-width: 1.4; }
 .ibet-well path, .ibet-well line { fill: none; stroke: var(--ibet-ink); stroke-width: 1.8; }
 .ibet-unused rect { fill: none; stroke: var(--ibet-ink); stroke-width: 1; stroke-dasharray: 3 4; opacity: .6; }

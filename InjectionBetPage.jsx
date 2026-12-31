@@ -299,6 +299,11 @@ const IbSection = React.memo(({ state, flow, label }) => {
         {[-1, 1].map(side => (
           <g key={side}>
             {soft > 1 && <path d={strip(side, -soft, soft)} fill={`url(#ibet-smear${side})`} />}
+            {/* Where the data is weak, the fault can be in more than one place. */}
+            {soft > 10 && [-0.8, -0.4, 0, 0.4, 0.8].map(k => (
+              <line key={k} x1={faultX(side, wellTop) + k * soft} y1={wellTop} x2={faultX(side, height - 30) + k * soft} y2={height - 30}
+                className="ibet-fault ibet-fault--maybe" opacity={(1 - Math.abs(k)) * 0.34 + 0.08} />
+            ))}
             <line x1={faultX(side, wellTop - 3)} y1={wellTop - 3} x2={faultX(side, height - 30)} y2={height - 30} className="ibet-fault" opacity={1 - 0.85 * ibClamp(soft / 16, 0, 1)} />
           </g>
         ))}
@@ -681,6 +686,8 @@ const InjectionBetPage = () => {
     const end = result.endYear;
     const ms = ibClamp(IB_RUN_MS * end / result.years, 700, IB_RUN_MS);
     const finish = () => setRun(null);
+    // A key that ends the run does nothing else: it must not press the button that gets the focus next.
+    const onKey = event => { event.preventDefault(); finish(); };
     const step = stamp => {
       if (first === null) first = stamp;
       const p = Math.min(1, (stamp - first) / ms);
@@ -691,14 +698,14 @@ const InjectionBetPage = () => {
     frame = window.requestAnimationFrame(step);
     const skip = window.setTimeout(() => {
       window.addEventListener('pointerdown', finish);
-      window.addEventListener('keydown', finish);
+      window.addEventListener('keydown', onKey);
     }, 80);
     return () => {
       window.cancelAnimationFrame(frame);
       window.clearTimeout(timer);
       window.clearTimeout(skip);
       window.removeEventListener('pointerdown', finish);
-      window.removeEventListener('keydown', finish);
+      window.removeEventListener('keydown', onKey);
     };
   }, [running, result]);
 
@@ -824,7 +831,7 @@ const InjectionBetPage = () => {
                     ))}
                   </fieldset>
                   <p className="ibet-total">Total <strong>{ibVolume(total)}</strong></p>
-                  <button type="button" className="ibet-go" onClick={start} disabled={phase !== 'bet'}>{phase === 'run' ? 'Injecting…' : 'Start injection'}</button>
+                  <button type="button" className="ibet-go" onClick={start} disabled={phase !== 'bet'}>{phase === 'run' ? 'Years pass…' : 'Start injection'}</button>
                 </div>
               </div>
             )}
