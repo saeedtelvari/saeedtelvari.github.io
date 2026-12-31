@@ -2,6 +2,7 @@
 // of docs/superpowers/specs/2026-12-31-injection-bet-design.md.
 // Run: node tools/injection-bet-balance.js [games]
 'use strict';
+const { Worker, isMainThread, parentPort, workerData } = require('worker_threads');
 const B = require('../injection-bet-engine.js');
 
 const STAKE = 0.25;
@@ -53,13 +54,13 @@ const cost = (keys, chips = 100) => keys.reduce((sum, key) => sum + B.priceOf(ke
 // The wise player: for each field, the set of clues with the highest expected end result.
 const plan = (spec, options) => {
   const values = SUBSETS.map(keys => value(spec, keys, options));
-  const scores = SUBSETS.map((keys, i) => (1 - cost(keys)) * (1 + STAKE * (2 * values[i] - 1)));
+  const scores = SUBSETS.map((keys, i) => (1 - cost(keys)) * (1 + STAKE * (3 * values[i] - 1)));
   const top = scores.indexOf(Math.max(...scores));
   const single = B.KEYS.map(key => values[SUBSETS.findIndex(set => set.length === 1 && set[0] === key)]);
   return {
     keys: SUBSETS[top], score: scores[top], none: values[0], with: values[top], all: values[31], single,
     bestTest: B.KEYS[single.indexOf(Math.max(...single))],
-    gains: B.KEYS.map((key, i) => (1 - cost([key])) * (1 + STAKE * (2 * single[i] - 1)) - scores[0]),
+    gains: B.KEYS.map((key, i) => (1 - cost([key])) * (1 + STAKE * (3 * single[i] - 1)) - scores[0]),
   };
 };
 
@@ -150,9 +151,28 @@ const report = (fields = B.FIELDS, games = 2000, options) => {
 
 module.exports = { value, plan, play, players, report, coverage, median };
 
-if (require.main === module) {
+// ---- each slow job runs in its own thread, so the tool finishes in less than a minute
+const jobs = {
+  plan: ({ i }) => plan(B.FIELDS[i]),
+  play: ({ name, plans, games }) => play(B.FIELDS, players(plans, B.FIELDS)[name], games),
+  coverage: ({ games }) => coverage(B.FIELDS, games),
+};
+const inThread = (job, data) => new Promise((resolve, reject) => {
+  const worker = new Worker(__filename, { workerData: { job, data } });
+  worker.once('message', resolve);
+  worker.once('error', reject);
+});
+
+const main = async () => {
   const games = Number(process.argv[2]) || 2000;
-  const { plans, rows, years } = report(B.FIELDS, games);
+  const coverGames = Math.max(games, 20000);
+  const covering = inThread('coverage', { games: coverGames });
+  const plans = await Promise.all(B.FIELDS.map((_, i) => inThread('plan', { i })));
+  const names = Object.keys(players(plans, B.FIELDS));
+  const results = await Promise.all(names.map(name => inThread('play', { name, plans, games })));
+  const rows = {};
+  names.forEach((name, i) => { rows[name] = results[i]; });
+  const years = B.FIELDS.map(spec => B.best(spec.medians, spec.rent));
   console.log(`${games} games for each player, stake ${STAKE * 100} % (random: all stakes). Start: ${B.START_CHIPS} chips.\n`);
   console.log('player               median end   mean end   bets held   share of best when held');
   Object.entries(rows).forEach(([name, row]) => console.log(
@@ -164,7 +184,10 @@ if (require.main === module) {
   });
   console.log('\nexpected share with one clue (' + B.KEYS.join(', ') + ')');
   B.FIELDS.forEach((spec, i) => console.log(`${spec.id.padEnd(8)} ${plans[i].single.map(v => v.toFixed(2)).join('  ')}`));
-  const cover = coverage(B.FIELDS, Math.max(games, 20000));
+  const cover = await covering;
   const all = cover.flat(2).map(x => 100 * x);
   console.log(`\ncoverage of the ranges, before and after a clue: ${Math.min(...all).toFixed(1)} % to ${Math.max(...all).toFixed(1)} % (target 80 ± 1.5)`);
-}
+};
+
+if (!isMainThread && workerData && workerData.job) parentPort.postMessage(jobs[workerData.job](workerData.data));
+else if (require.main === module) main();

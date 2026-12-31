@@ -37,26 +37,27 @@
   };
 
   // ---- the five fields. Each unknown is log-normal: ln x = ln(median) + sigma z.
-  // In each field one number is much less clear than the others (two numbers in the last field).
-  // Which number it is differs between the fields, so the best clue differs too.
+  // Each field has two or three numbers that are much less clear than the others, and they differ
+  // between the fields. So the choice of a clue is not obvious, and one clue does not remove all risk.
   // tools/injection-bet-balance.js shows what these values do to the game.
-  const SIGMA = { area: 0.04, net: 0.04, porosity: 0.03, perm: 0.3, limit: 0.03 };
-  const NOISE = { area: 0.015, net: 0.015, porosity: 0.015, perm: 0.08, limit: 0.015 };
+  const NOISE = { area: 0.05, net: 0.05, porosity: 0.04, perm: 0.15, limit: 0.04 };
   const RENT = 30;                 // m3 per day
-  const field = (id, name, story, medians, sigma) => ({
-    id, name, story, rent: RENT, medians, sigma: Object.assign({}, SIGMA, sigma), noise: NOISE,
+  // sigmas: area, net, porosity, perm, limit
+  const field = (id, name, story, medians, sigmas) => ({
+    id, name, story, rent: RENT, medians, noise: NOISE,
+    sigma: { area: sigmas[0], net: sigmas[1], porosity: sigmas[2], perm: sigmas[3], limit: sigmas[4] },
   });
   const FIELDS = [
-    field('start', 'The first block', 'One well. The sand in it is thin in places and thick in others.',
-      { area: 18, net: 40, porosity: 20, perm: 30, limit: 100 }, { net: 0.32 }),
-    field('thin', 'The thin sheet', 'One well. The edges come from two old seismic lines.',
-      { area: 44, net: 12, porosity: 22, perm: 150, limit: 80 }, { area: 0.40 }),
-    field('tight', 'The tight sand', 'The sand is hard and fine. No flow test was done in the old well.',
-      { area: 12, net: 60, porosity: 14, perm: 6, limit: 140 }, { perm: 0.8 }),
-    field('box', 'The small box', 'The sand is clean and thick. Nobody measured the stress in the seal.',
-      { area: 5.5, net: 90, porosity: 24, perm: 40, limit: 120 }, { limit: 0.30 }),
+    field('start', 'The first block', 'One well. The sand is thin in places and thick in others, and the flow test was short.',
+      { area: 18, net: 40, porosity: 20, perm: 30, limit: 100 }, [0.14, 0.30, 0.08, 0.35, 0.10]),
+    field('thin', 'The thin sheet', 'The edges come from two old seismic lines. The one flow test was short.',
+      { area: 44, net: 12, porosity: 22, perm: 150, limit: 80 }, [0.36, 0.14, 0.08, 0.35, 0.10]),
+    field('tight', 'The tight sand', 'The sand is hard and fine. The old well had no flow test and no stress test.',
+      { area: 12, net: 60, porosity: 14, perm: 6, limit: 140 }, [0.14, 0.12, 0.08, 0.80, 0.18]),
+    field('box', 'The small box', 'The sand is clean and thick. Nobody measured the stress in the seal, and the flow test was short.',
+      { area: 5.5, net: 90, porosity: 24, perm: 40, limit: 120 }, [0.14, 0.12, 0.08, 0.35, 0.28]),
     field('dark', 'The unknown block', 'One old well with poor records and no good map.',
-      { area: 18, net: 45, porosity: 18, perm: 20, limit: 110 }, { area: 0.34, net: 0.26, porosity: 0.035, perm: 0.4, limit: 0.035 }),
+      { area: 18, net: 45, porosity: 18, perm: 20, limit: 110 }, [0.32, 0.26, 0.12, 0.60, 0.15]),
   ];
 
   // ---- physics. values = { area km2, net m, porosity %, perm mD, limit bar }
@@ -268,7 +269,7 @@
       const net = netVolume(rate, spec.rent, years);
       const shareOf = volume => (top.net > 0 ? Math.max(0, volume) / top.net : 0);
       const share = held ? shareOf(net) : 0;
-      const change = chips * stake * (held ? 2 * share - 1 : -1);
+      const change = chips * stake * (held ? 3 * share - 1 : -1);
       chips += change;
       phase = 'result';
       const result = {

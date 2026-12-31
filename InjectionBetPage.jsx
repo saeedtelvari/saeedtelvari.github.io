@@ -598,7 +598,7 @@ const IbAbout = () => (
       <p className="ibet-formula">R = viscosity × ln(4 × area / (1.781 × 31.62 × r²)) / (4π × permeability × thickness)</p>
       <p>The rock can take a limit of pressure rise before it can crack. So the full room is S × limit, and the highest safe rate for T years is limit / (T / S + R). This is the curve in the graph.</p>
       <p>The compressibility is 0.0001 per bar, the viscosity is 0.6 mPa·s and the radius r of the well is 0.1 m. Each number of a field has a range. The real value is inside the range 8 times in 10. A clue makes one range much narrower.</p>
-      <p>The rent pays for the site, so your net volume is (rate − rent) × years. If the rock holds, your stake comes back twice for the best possible bet, and once for half of it. If it cracks, you lose the stake.</p>
+      <p>The rent pays for the site, so your net volume is (rate − rent) × years. If the rock holds, the best possible bet gives your stake back three times, and one third of it gives your stake back once. If it cracks, you lose the stake.</p>
     </div>
     <div>
       <h2>What is simple here</h2>

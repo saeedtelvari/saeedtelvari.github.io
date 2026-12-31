@@ -182,25 +182,27 @@ test('the chips stay above 0, also with all clues and the largest stake', () => 
   assert.ok(game.view().chips < 1, 'the game went down to very few chips');
 });
 
-test('the score rule: a held bet gives stake × (2 × share − 1), a lost bet takes the stake', () => {
+const quick = seed => B.create(seed, B.FIELDS, { careful: false });
+
+test('the score rule: a held bet gives stake × (3 × share − 1), a lost bet takes the stake', () => {
   for (let seed = 1; seed <= 40; seed++) {
-    const truth = B.create(seed).bet({ rate: 0, years: 3, stake: 0.1 }).truth;
+    const truth = quick(seed).bet({ rate: 0, years: 3, stake: 0.1 }).truth;
     const spec = B.FIELDS[0];
     const top = B.best(truth, spec.rent);
 
-    const perfect = B.create(seed).bet({ rate: top.rate * (1 - 1e-12), years: top.years, stake: 0.5 });
+    const perfect = quick(seed).bet({ rate: top.rate * (1 - 1e-12), years: top.years, stake: 0.5 });
     assert.ok(perfect.held);
     near(perfect.share, 1, 1e-6);
-    near(perfect.chips, 150, 1e-6);
+    near(perfect.chips, 200, 1e-6);
 
-    const held = B.create(seed).bet({ rate: top.rate / 2, years: 10, stake: 0.25 });
-    if (held.held) near(held.change, 100 * 0.25 * (2 * Math.max(0, (top.rate / 2 - spec.rent) * 3652.5) / top.net - 1));
+    const held = quick(seed).bet({ rate: top.rate / 2, years: 10, stake: 0.25 });
+    if (held.held) near(held.change, 100 * 0.25 * (3 * Math.max(0, (top.rate / 2 - spec.rent) * 3652.5) / top.net - 1));
 
-    const small = B.create(seed).bet({ rate: spec.rent / 2, years: 10, stake: 0.25 });
+    const small = quick(seed).bet({ rate: spec.rent / 2, years: 10, stake: 0.25 });
     assert.equal(small.share, 0, 'a net volume below 0 counts as 0');
     near(small.change, -25);
 
-    const lost = B.create(seed).bet({ rate: B.safeRate(truth, 7) * 1.001, years: 15, stake: 0.25 });
+    const lost = quick(seed).bet({ rate: B.safeRate(truth, 7) * 1.001, years: 15, stake: 0.25 });
     assert.equal(lost.held, false);
     assert.equal(lost.share, 0);
     near(lost.change, -25);

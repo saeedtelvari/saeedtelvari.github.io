@@ -27,7 +27,7 @@ This is the pseudo-steady-state solution for a well in the centre of a closed ci
 - **Test.** One test makes one range much narrower. Each number can be tested one time in each field.
 - **Bet.** The player sets the rate (m³ per day), the years (3 to 30, whole years) and the stake (10 %, 25 % or 50 % of the points).
 - **Rent.** Each field has a rent in m³ per day. "The first 120 m³ of each day pay for the site." So the net volume is `(q − rent) × T`. The rent is why a long, slow bet is not always the best one.
-- **Result.** If the pressure reaches the limit before the end of the chosen years, the bet is lost: the player loses the stake. If not, `share = net volume / best net volume` of the real field (over all whole years from 3 to 30) and the change is `stake × (2 × share − 1)`. So half of the best gives the stake back, and the best bet doubles it. A net volume below 0 counts as share 0.
+- **Result.** If the pressure reaches the limit before the end of the chosen years, the bet is lost: the player loses the stake. If not, `share = net volume / best net volume` of the real field (over all whole years from 3 to 30) and the change is `stake × (3 × share − 1)`. So one third of the best bet returns the stake, and the best bet gives back three times the stake. A net volume below 0 counts as share 0.
 - Points stay as decimals in the engine. The page shows whole numbers. Points never reach 0.
 
 ### 2.1 Fair fields
@@ -36,30 +36,38 @@ Each unknown is log-normal: `ln x = mu + sigma × z`. The game draws the real va
 
 A seed makes the whole game (mulberry32). All random numbers of a game come from the seed at the start, so the order of the tests does not change a reading. `injection-bet.html?game=12345` opens the same five fields.
 
-### 2.2 Fields (start values: tune them until section 2.3 is true)
+### 2.2 Fields
 
-| id | Name | Medians: area, net, porosity, perm, limit | What is special |
+| id | Name | Medians: area, net, porosity, perm, limit | Sigmas: area, net, porosity, perm, limit |
 | --- | --- | --- | --- |
-| `start` | The first block | 30 km², 40 m, 20 %, 30 mD, 100 bar | Medium ranges for all. |
-| `thin` | The thin sheet | 90 km², 12 m, 22 %, 150 mD, 80 bar | The area is very uncertain. |
-| `tight` | The tight sand | 25 km², 60 m, 14 %, 6 mD, 140 bar | The permeability is very uncertain and it sets the rate. |
-| `box` | The small box | 8 km², 90 m, 24 %, 40 mD, 120 bar | Good rock, but little room. |
-| `dark` | The unknown block | 45 km², 45 m, 18 %, 20 mD, 110 bar | One old well. All ranges are wide. |
+| `start` | The first block | 18 km², 40 m, 20 %, 30 mD, 100 bar | .14 .30 .08 .35 .10 |
+| `thin` | The thin sheet | 44 km², 12 m, 22 %, 150 mD, 80 bar | .36 .14 .08 .35 .10 |
+| `tight` | The tight sand | 12 km², 60 m, 14 %, 6 mD, 140 bar | .14 .12 .08 .80 .18 |
+| `box` | The small box | 5.5 km², 90 m, 24 %, 40 mD, 120 bar | .14 .12 .08 .35 .28 |
+| `dark` | The unknown block | 18 km², 45 m, 18 %, 20 mD, 110 bar | .32 .26 .12 .60 .15 |
 
-Normal sigmas: area 0.30, net 0.25, porosity 0.13, perm 0.6, limit 0.15. Noise of a test: 0.10, 0.08, 0.05, 0.15, 0.05. Each field has one sentence of story that agrees with its ranges, for example "One well. The edges come from two old seismic lines."
+Noise of a test (area, net, porosity, perm, limit): 0.05, 0.05, 0.04, 0.15, 0.04. Rent: 30 m³ per day in each field. Each field has one sentence of story that agrees with its widest ranges.
 
 ### 2.3 When the rules are good (`tools/injection-bet-balance.js` prints this)
 
-Use at least 2,000 games for each player:
+Results with the values of section 2.2, 2,000 games for each player, stake 25 %, start 100 chips:
 
-- **Wise**: puts each test where it raises the expected result most, then takes the bet with the best expected share, stake 25 %: median end between 170 and 350 points.
-- **Wise without tests**: clearly lower than Wise, and still above 100.
-- **Middle**: puts the bet on the curve of the median values: ends below 100 in the median. "The average is not a safe bet."
-- **Timid**: a bet that is safe in 99 % of the fields: near or below Wise without tests.
-- **Random** bets: end below 100.
-- The best test is not the same property in all fields.
+| Player | Median end | Bets held |
+| --- | --- | --- |
+| **Wise**: buys a clue only when it raises the expected end result, then takes the bet with the best expected share | 212 | 90 % |
+| **Wise without clues** | 167 | 84 % |
+| **All clues** in all fields | 186 | 96 % |
+| **Middle**: the bet on the curve of the median values | 82 | 48 % |
+| **Timid**: a bet that is safe in 99 % of the fields | 101 | 99 % |
+| **Random** bets, with all stakes | 28 | 31 % |
+
+The rules that stay true after a change of values:
+
+- Wise ends between 170 and 350 chips. Wise without clues and "all clues" end lower than Wise.
+- Middle and Random end below 100. "The average is not a safe bet."
+- Wise buys between 1 and 3 clues in a typical field. The best clue is not the same property in all fields.
 - The best number of years with the median values is inside 5 to 25 years in at least four fields, and it differs between the fields.
-- The coverage of each range is 80 % ± 1.5 %, before and after a test.
+- The coverage of each range is 80 % ± 1.5 %, before and after a clue.
 
 ## 3. Files
 
