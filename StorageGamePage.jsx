@@ -2093,8 +2093,8 @@ const SgJobDrawing = () => (
     <path className="sg-cut__arrow" d="M44 65C50 60 54 57 60 54M60 54l-6 0M60 54l-2.5 5" />
     <SgCutWell x={36} to={72} />
     <text x="4" y="9">sea floor</text>
-    <text x="118" y="40">seal</text>
-    <text x="98" y="78">storage rock</text>
+    <text x="118" y="40" className="sg-cut__rockname is-seal">seal</text>
+    <text x="98" y="78" className="sg-cut__rockname">storage rock</text>
     <text className="sg-cut__on" x="72" y="48">CO₂</text>
   </SgCut>
 );

@@ -221,6 +221,10 @@ html:root.site-game .app-header--site.is-scrolled .app-header__bar { background:
 .sg .sg-letter[aria-pressed="true"] { background: var(--sg-ink); color: var(--sg-sheet); }
 .sg-well .sg-range { grid-area: range; }
 .sg .sg-range { height: 44px; }
+/* The focus ring goes around the handle, so that it does not cover the words below the slider. */
+.sg .sg-range:focus-visible { outline: none !important; }
+.sg-range:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 3px var(--sg-sheet), 0 0 0 5.5px var(--sg-co2); }
+.sg-range:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 3px var(--sg-sheet), 0 0 0 5.5px var(--sg-co2); }
 .sg-range::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: linear-gradient(90deg, var(--sg-co2) var(--fill, 0%), var(--sg-line) var(--fill, 0%)); }
 .sg-range::-moz-range-track { height: 4px; border-radius: 2px; background: var(--sg-line); }
 .sg-range::-moz-range-progress { height: 4px; border-radius: 2px; background: var(--sg-co2); }
@@ -274,6 +278,7 @@ html:root.site-game .app-header--site.is-scrolled .app-header__bar { background:
 .sg-game > .sg-ask { margin: 6px var(--gutter) 2px; }
 /* The control that the guide talks about. */
 .sg .sg-target { outline: 2px dashed var(--sg-co2); outline-offset: 3px; }
+.sg .sg-range.sg-target { outline: 2px dashed var(--sg-co2) !important; outline-offset: -4px !important; }
 /* The site removes the outline of a focused control. The outline of the guide must stay. */
 .sg button.sg-target:focus:not(:focus-visible) { outline: 2px dashed var(--sg-co2) !important; }
 .sg-guide__step { position: relative; }
@@ -397,6 +402,9 @@ html:root.site-game .app-header--site.is-scrolled .app-header__bar { background:
 .sg-cut--plain { overflow: visible; }
 .sg-cut text { fill: var(--sg-ink); font: 600 11px var(--sg-type); }
 .sg-cut--big text { font-size: 6.4px; }
+/* A label on a rock pattern gets a thin edge in the colour of that rock. */
+.sg-cut--big .sg-cut__rockname { paint-order: stroke; stroke: #e2bfc6; stroke-width: 2.4; stroke-linejoin: round; }
+.sg-cut--big .sg-cut__rockname.is-seal { stroke: #a98ba6; }
 .sg-cut--gauge { max-width: 420px; margin-top: 10px; }
 .sg-cut--gauge text { font-size: 10px; }
 .sg-cut .sg-cut__on { fill: #fff; }
