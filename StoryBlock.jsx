@@ -441,7 +441,7 @@ const storyBlockPalette = colors => {
 
 const STORY_BLOCK_FONT = "'Literata', Georgia, 'Times New Roman', serif";
 const STORY_BLOCK_RUN_URL = './assets/story-run.json';
-const STORY_BLOCK_WORKER_URL = './story-worker.js?v=2';
+const STORY_BLOCK_WORKER_URL = './story-worker.js?v=1';
 
 // Shared state of the three renderers. They draw one block at a time.
 const storyBlockState = {

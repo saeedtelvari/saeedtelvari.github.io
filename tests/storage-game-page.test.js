@@ -483,16 +483,66 @@ test('a look at an earlier year changes nothing until the player acts', () => {
   assert.ok(world.game.values().time > 4);
   world.game.lookStep(-1);
   world.game.lookStep(-1);
+  world.settle();
   assert.ok(world.game.values().time < 4);
   world.game.lookAt(0.72 * 2 / 8);
+  world.settle();
   // A new rate goes on from the year that the player looks at.
-  world.game.setRate(id, 0.5);
-  // The stored year shows at once, also before the worker answers.
+  world.game.setRate(id, 0.6);
+  // The year stays in view until the worker answers. A second value does not go back again.
   assert.equal(world.game.values().time, 2);
+  world.game.setRate(id, 0.5);
+  assert.equal(world.state.sent.filter(data => data.call === 'rewind').length, 1);
   world.settle();
   assert.equal(world.game.values().time, 2);
   assert.equal(world.ui.wells[0].asked, 0.5);
   assert.match(world.ui.message.text, /back at year 2/);
+});
+
+test('a fast drag on the year line asks for one year at a time, and the last place wins', () => {
+  const world = openSite({ years: 8, target: 50 });
+  drillOne(world);
+  world.game.start();
+  world.until(() => world.game.values().time > 6.3);
+  world.game.pause();
+  world.settle();
+  const asked = () => world.state.sent.filter(data => data.call === 'frameAt').map(data => data.args[0]);
+  for (const year of [6, 5, 4, 3, 2]) world.game.lookAt(0.72 * year / 8);
+  assert.deepEqual(asked(), [6]);
+  world.settle();
+  assert.deepEqual(asked(), [6, 2]);
+  assert.equal(world.game.values().time, 2);
+  // A look that the player leaves does not come back into view.
+  world.game.lookAt(0.72 * 4 / 8);
+  world.game.lookLatest();
+  world.settle();
+  assert.equal(world.ui.preview, false);
+  assert.ok(world.game.values().time > 6);
+});
+
+test('a stop inside a year is a stored year of its own', () => {
+  const world = openSite({ years: 8, target: 1.5, extra: { kind: 'wells', value: 1, text: 'Use one well only.' } });
+  const id = drillOne(world);
+  world.game.setRate(id, 1);
+  world.settle();
+  world.game.start();
+  world.until(ui => ui.canStop);
+  world.game.pause();
+  world.settle();
+  const at = world.game.values().time;
+  assert.ok(Math.abs(at - Math.round(at)) > 0.01, `the stop is at ${at} years`);
+  world.game.stop();
+  world.until(ui => ui.result);
+  // The list of the page and the years of the worker are the same.
+  for (;;) {
+    world.game.lookStep(-1);
+    world.settle();
+    if (world.game.values().time <= at + 1e-6) break;
+  }
+  assert.ok(Math.abs(world.game.values().time - at) < 1e-6, `${world.game.values().time} and ${at}`);
+  world.game.playFromHere();
+  world.until(ui => ui.result);
+  assert.equal(world.ui.phase, 'done');
 });
 
 test('a loss during the injection goes back three years', () => {

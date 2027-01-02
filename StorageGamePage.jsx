@@ -9,7 +9,7 @@ const { useState, useEffect, useRef } = React;
 const SG_STORE = 'storage-game-v1';
 // The player saw the first question of the game, so it does not show again.
 const SG_GUIDE_KEY = 'storage-game-guide-v1';
-const SG_WORKER = './storage-game-worker.js?v=3';
+const SG_WORKER = './storage-game-worker.js?v=4';
 // The speed of the game. The worker needs only a small part of this time for each month.
 const SG_MONTHS_PER_SECOND = 12;
 const SG_WAIT_STEPS_PER_SECOND = 7.5;
@@ -502,7 +502,7 @@ const sgMakeGame = env => {
   const s = {
     status: 'idle', siteId: 'dome', site: null, geometry: null, prepared: null, top: null, epoch: 0,
     latest: null, cur: null, next: null, queue: [], t: 0, asking: 0,
-    years: [], kept: new Map(), preview: null, past: null, closedAt: null, events: [],
+    years: [], seeking: false, rewinding: false, preview: null, past: null, closedAt: null, events: [],
     playing: false, hidden: { tab: false, view: false }, speed: 1, camera: 'block',
     selected: null, rates: {}, sending: {}, again: {}, wanted: {},
     note: null, warned: {}, loss: null, result: null, plan: [], best,
@@ -512,17 +512,10 @@ const sgMakeGame = env => {
 
   // ---------------------------------------------------------------- the stored years
 
-  // The one door to a stored year. Now the page keeps the frames of the years. When the worker
-  // keeps them, this sends the year to it and gives its answer to then().
-  const frameAt = (year, then) => {
-    const frame = s.kept.get(year);
-    if (frame) then(frame);
-  };
+  // The worker keeps the years. The page knows only their times.
   const keep = frame => {
     const end = s.years[s.years.length - 1];
-    if (end !== undefined && frame.time <= end + 1e-6) return;
-    s.years.push(frame.time);
-    s.kept.set(frame.time, frame);
+    if (end === undefined || frame.time > end + 1e-6) s.years.push(frame.time);
   };
   // The times of the year line: the stored years, and the newest frame when it is later.
   const yearList = () => {
@@ -743,7 +736,7 @@ const sgMakeGame = env => {
     if (worker) worker.terminate();
     worker = null;
     waiting.clear();
-    Object.assign(s, { status: 'error', playing: false, asking: 0, queue: [], next: null, sending: {}, again: {}, preview: null, past: null });
+    Object.assign(s, { status: 'error', playing: false, asking: 0, queue: [], next: null, sending: {}, again: {}, seeking: false, rewinding: false, preview: null, past: null });
     emit();
   };
 
@@ -971,7 +964,7 @@ const sgMakeGame = env => {
     waiting.clear();
     Object.assign(s, {
       status: 'loading', siteId, site: null, geometry: null, prepared: null, top: null, latest: null, cur: null, next: null, queue: [], t: 0, asking: 0,
-      years: [], kept: new Map(), preview: null, past: null, closedAt: null, events: [], playing: false, selected: null, rates: {},
+      years: [], seeking: false, rewinding: false, preview: null, past: null, closedAt: null, events: [], playing: false, selected: null, rates: {},
       sending: {}, again: {}, wanted: {}, note: null, warned: {}, loss: null, result: null, plan: [], guide: null
     });
     wellKey = '';
@@ -1013,21 +1006,18 @@ const sgMakeGame = env => {
     s.plan = plan;
   };
 
-  // Go back to a stored year. The later years are gone.
+  // Go back to a stored year. The later years are gone. The picture and the texts change when the
+  // worker answers, all at the same time.
   const rewind = (year, then) => {
     stopLoop();
     s.epoch++;
-    Object.assign(s, { playing: false, asking: 0, queue: [], next: null, t: 0, preview: null, past: null, loss: null, result: null, note: null, warned: {}, sending: {}, again: {} });
-    for (const later of s.years.filter(t => t > year + 1e-6)) s.kept.delete(later);
-    s.years = s.years.filter(t => t <= year + 1e-6);
-    // Show the stored year now, so that no newer frame comes into view before the worker answers.
-    const at = s.years[s.years.length - 1];
-    if (at !== undefined && Math.abs(at - year) < 1e-6) frameAt(at, frame => { s.latest = s.cur = frame; });
-    s.events = s.events.filter(e => e.time <= year + 1e-6);
-    if (s.closedAt !== null && year < s.closedAt - 1e-6) s.closedAt = null;
+    Object.assign(s, { playing: false, asking: 0, queue: [], next: null, t: 0, seeking: false, rewinding: true, sending: {}, again: {} });
     send({ type: 'do', call: 'rewind', args: [year] }, data => {
+      Object.assign(s, { rewinding: false, preview: null, past: null, loss: null, result: null, note: null, warned: {} });
+      s.years = s.years.filter(t => t <= year + 1e-6);
+      s.events = s.events.filter(e => e.time <= year + 1e-6);
+      if (data.frame.phase === 'plan' || data.frame.phase === 'inject' || year < s.closedAt - 1e-6) s.closedAt = null;
       s.latest = s.cur = data.frame;
-      if (data.frame.phase === 'plan' || data.frame.phase === 'inject') s.closedAt = null;
       keep(data.frame);
       wellKey = '';
       draw();
@@ -1039,7 +1029,7 @@ const sgMakeGame = env => {
 
   // A new rate in an earlier year goes on from that year.
   const commit = () => {
-    if (s.preview === null) return;
+    if (s.preview === null || s.rewinding) return;
     const year = yearList()[s.preview];
     rewind(year, () => note(`You are back at year ${Math.floor(year + 1e-6)}. The later years are gone.`, null, { keep: true }));
   };
@@ -1223,7 +1213,7 @@ const sgMakeGame = env => {
   };
 
   const play = () => {
-    if (s.status !== 'ready' || s.preview !== null || over(s.latest)) return;
+    if (s.status !== 'ready' || s.preview !== null || s.rewinding || over(s.latest)) return;
     if (s.latest.phase === 'plan') {
       start();
       return;
@@ -1256,7 +1246,6 @@ const sgMakeGame = env => {
         return;
       }
       s.years = [];
-      s.kept = new Map();
       keep(s.latest);
       s.closedAt = null;
       s.events = [];
@@ -1285,6 +1274,25 @@ const sgMakeGame = env => {
     });
   };
 
+  // The worker gives one earlier year at a time. In a fast drag the newest place wins.
+  const seek = () => {
+    if (s.seeking || s.preview === null) return;
+    const year = yearList()[s.preview];
+    s.seeking = true;
+    send({ type: 'do', call: 'frameAt', args: [year] }, data => {
+      s.seeking = false;
+      if (s.preview === null) return;
+      if (yearList()[s.preview] !== year) {
+        seek();
+        return;
+      }
+      s.past = data.frame;
+      draw();
+      repaint();
+      emit();
+    });
+  };
+
   // The year line: a look at an earlier year. Nothing changes until the player acts.
   const look = index => {
     if (s.status !== 'ready') return;
@@ -1296,13 +1304,7 @@ const sgMakeGame = env => {
       s.past = null;
     } else {
       s.preview = i;
-      frameAt(list[i], frame => {
-        if (s.preview !== i) return;
-        s.past = frame;
-        draw();
-        repaint();
-        emit();
-      });
+      seek();
     }
     draw();
     repaint();
