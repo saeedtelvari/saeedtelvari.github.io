@@ -68,23 +68,49 @@ const SimInventoryChart = ({ history, year, years, injYears, onSeek }) => {
     return { layers, injected, x, y, yTicks, top };
   }, [history, years, W]);
 
+  // Only the lines at the year and at the pointer move. The areas and the table stay until the run gives new years.
+  const still = useMemo(() => {
+    if (!geometry) return null;
+    const { layers, injected, x, y, yTicks } = geometry;
+    const xTicks = [0, Math.round(years / 2), years];
+    return {
+      picture: (
+        <>
+          {yTicks.map(t => <g key={t}><line className="sim-chart__grid" x1={m.left} x2={W - m.right} y1={y(t)} y2={y(t)} /><text x={m.left - 6} y={y(t) + 4} textAnchor="end">{t}</text></g>)}
+          <text className="sim-chart__unit" transform={`rotate(-90 11 ${(m.top + H - m.bottom) / 2})`} x={11} y={(m.top + H - m.bottom) / 2 + 4} textAnchor="middle">Mt CO₂</text>
+          <rect x={x(0)} y={m.top} width={x(injYears) - x(0)} height={H - m.top - m.bottom} fill="var(--sim-accent-soft)" />
+          {layers.map(layer => <path key={layer.key} d={layer.path} fill={`var(${layer.color})`} stroke="var(--sim-surface)" strokeWidth="0.75" />)}
+          <path className="sim-chart__injected" d={injected} />
+          <line className="sim-chart__axis" x1={m.left} x2={W - m.right} y1={H - m.bottom} y2={H - m.bottom} />
+          {xTicks.map(t => <text key={t} x={x(t)} y={H - 6} textAnchor={t === 0 ? 'start' : t === years ? 'end' : 'middle'}>{t === years ? `${t} yr` : t}</text>)}
+        </>
+      ),
+      table: (
+        <details className="sim-table-toggle">
+          <summary>Show as a table</summary>
+          <table className="sim-table">
+            <thead><tr><th>Year</th>{SIM_INVENTORY.map(item => <th key={item.key} title={item.label}>{item.label.split(' ')[0]}</th>)}</tr></thead>
+            <tbody>
+              {history.filter(row => row.year % Math.max(50, Math.round(years / 10)) === 0).map(row => (
+                <tr key={row.year}><td>{row.year}</td>{SIM_INVENTORY.map(item => <td key={item.key}>{(row[item.key] / 1e9).toFixed(2)}</td>)}</tr>
+              ))}
+            </tbody>
+          </table>
+        </details>
+      )
+    };
+  }, [geometry, history, years, injYears, W]);
+
   if (!geometry) return <div className="sim-field__hint" ref={chartRef}>The chart appears as the run progresses.</div>;
-  const { layers, injected, x, y, yTicks } = geometry;
+  const { x } = geometry;
   const hoverYear = hover ? Math.max(0, Math.min(history.at(-1).year, Math.round((hover.x - m.left) / (W - m.left - m.right) * years))) : null;
   const hoverRow = hoverYear !== null ? history[Math.min(history.length - 1, hoverYear)] : null;
-  const xTicks = [0, Math.round(years / 2), years];
   return (
     <div className="sim-chart" ref={chartRef}>
       <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Stacked CO₂ inventory in megatonnes through time, with the injected total as a dashed line"
         onPointerMove={event => onMove(event, W, H)} onPointerLeave={onLeave}
         onClick={() => hoverYear !== null && onSeek(hoverYear)} style={{ cursor: 'crosshair' }}>
-        {yTicks.map(t => <g key={t}><line className="sim-chart__grid" x1={m.left} x2={W - m.right} y1={y(t)} y2={y(t)} /><text x={m.left - 6} y={y(t) + 4} textAnchor="end">{t}</text></g>)}
-        <text className="sim-chart__unit" transform={`rotate(-90 11 ${(m.top + H - m.bottom) / 2})`} x={11} y={(m.top + H - m.bottom) / 2 + 4} textAnchor="middle">Mt CO₂</text>
-        <rect x={x(0)} y={m.top} width={x(injYears) - x(0)} height={H - m.top - m.bottom} fill="var(--sim-accent-soft)" />
-        {layers.map(layer => <path key={layer.key} d={layer.path} fill={`var(${layer.color})`} stroke="var(--sim-surface)" strokeWidth="0.75" />)}
-        <path className="sim-chart__injected" d={injected} />
-        <line className="sim-chart__axis" x1={m.left} x2={W - m.right} y1={H - m.bottom} y2={H - m.bottom} />
-        {xTicks.map(t => <text key={t} x={x(t)} y={H - 6} textAnchor={t === 0 ? 'start' : t === years ? 'end' : 'middle'}>{t === years ? `${t} yr` : t}</text>)}
+        {still.picture}
         <line className="sim-chart__cursor" x1={x(year)} x2={x(year)} y1={m.top} y2={H - m.bottom} />
         {hoverRow && <line x1={x(hoverRow.year)} x2={x(hoverRow.year)} y1={m.top} y2={H - m.bottom} stroke="var(--sim-ink-muted)" strokeDasharray="2 2" />}
       </svg>
@@ -97,17 +123,7 @@ const SimInventoryChart = ({ history, year, years, injYears, onSeek }) => {
           <div><span className="sim-swatch sim-swatch--dash" style={{ '--swatch': 'var(--sim-ink)' }} /><span>Injected</span><span>{simFormatMass(hoverRow.injected)}</span></div>
         </div>
       )}
-      <details className="sim-table-toggle">
-        <summary>Show as a table</summary>
-        <table className="sim-table">
-          <thead><tr><th>Year</th>{SIM_INVENTORY.map(item => <th key={item.key} title={item.label}>{item.label.split(' ')[0]}</th>)}</tr></thead>
-          <tbody>
-            {history.filter(row => row.year % Math.max(50, Math.round(years / 10)) === 0).map(row => (
-              <tr key={row.year}><td>{row.year}</td>{SIM_INVENTORY.map(item => <td key={item.key}>{(row[item.key] / 1e9).toFixed(2)}</td>)}</tr>
-            ))}
-          </tbody>
-        </table>
-      </details>
+      {still.table}
     </div>
   );
 };

@@ -2,6 +2,7 @@
 //   node tools/land-parts.js path/to/land-50m.json
 // The input is land-50m.json of the npm package world-atlas 2.0.2 (Natural Earth 1:50m, public domain).
 // The output has one flat list for each ring: x and y in 1/100 degree, with a difference from the point before.
+// lakes has pairs of ring numbers: a ring that is inside a land, and that land.
 const fs = require('fs');
 const path = require('path');
 
@@ -83,6 +84,28 @@ const pack = ring => {
   return out;
 };
 
+const unpack = ring => {
+  const out = [];
+  for (let k = 0, x = 0, y = 0; k < ring.length; k += 2) out.push([(x += ring[k]), (y += ring[k + 1])]);
+  return out;
+};
+const isIn = ([x, y], ring) => ring.reduce((inside, [u, v], k) => {
+  const [a, b] = ring[(k || ring.length) - 1];
+  return (v > y) !== (b > y) && x < u + (y - v) * (a - u) / (b - v) ? !inside : inside;
+}, false);
+// Most points must be inside, because a lake can touch the side of the part. The largest land comes first, so an island in a lake is in the same path.
+const findLakes = rings => {
+  const lists = rings.map(unpack);
+  const order = lists.map((_, k) => k).sort((a, b) => area(lists[b]) - area(lists[a]));
+  const lands = [];
+  const lakes = [];
+  order.forEach(k => {
+    const land = lands.find(other => lists[k].filter(point => isIn(point, lists[other])).length * 2 > lists[k].length);
+    if (land === undefined) lands.push(k); else lakes.push([k, land]);
+  });
+  return lakes;
+};
+
 const world = decode(JSON.parse(fs.readFileSync(process.argv[2], 'utf8')));
 PARTS.forEach(([name, box]) => {
   const rings = world
@@ -90,6 +113,6 @@ PARTS.forEach(([name, box]) => {
     .flatMap(ring => [-360, 0, 360].map(turn => clip(ring.map(([lon, lat]) => [lon + turn, lat]), box)))
     .filter(ring => ring.length > 3 && area(ring) > 0.004).map(pack).filter(ring => ring.length > 6);
   const file = path.resolve(__dirname, `../assets/land-${name}.json`);
-  fs.writeFileSync(file, JSON.stringify({ source: 'Natural Earth 1:50m land, public domain', box, rings }) + '\n');
+  fs.writeFileSync(file, JSON.stringify({ source: 'Natural Earth 1:50m land, public domain', box, lakes: findLakes(rings), rings }) + '\n');
   console.log(`${name}: ${rings.length} rings, ${rings.reduce((sum, ring) => sum + ring.length / 2, 0)} points, ${(fs.statSync(file).size / 1024).toFixed(1)} KB`);
 });

@@ -3276,20 +3276,87 @@ const SimInventoryChart = ({
       top
     };
   }, [history, years, W]);
+
+  // Only the lines at the year and at the pointer move. The areas and the table stay until the run gives new years.
+  const still = useMemo(() => {
+    if (!geometry) return null;
+    const {
+      layers,
+      injected,
+      x,
+      y,
+      yTicks
+    } = geometry;
+    const xTicks = [0, Math.round(years / 2), years];
+    return {
+      picture: /*#__PURE__*/React.createElement(React.Fragment, null, yTicks.map(t => /*#__PURE__*/React.createElement("g", {
+        key: t
+      }, /*#__PURE__*/React.createElement("line", {
+        className: "sim-chart__grid",
+        x1: m.left,
+        x2: W - m.right,
+        y1: y(t),
+        y2: y(t)
+      }), /*#__PURE__*/React.createElement("text", {
+        x: m.left - 6,
+        y: y(t) + 4,
+        textAnchor: "end"
+      }, t))), /*#__PURE__*/React.createElement("text", {
+        className: "sim-chart__unit",
+        transform: `rotate(-90 11 ${(m.top + H - m.bottom) / 2})`,
+        x: 11,
+        y: (m.top + H - m.bottom) / 2 + 4,
+        textAnchor: "middle"
+      }, "Mt CO\u2082"), /*#__PURE__*/React.createElement("rect", {
+        x: x(0),
+        y: m.top,
+        width: x(injYears) - x(0),
+        height: H - m.top - m.bottom,
+        fill: "var(--sim-accent-soft)"
+      }), layers.map(layer => /*#__PURE__*/React.createElement("path", {
+        key: layer.key,
+        d: layer.path,
+        fill: `var(${layer.color})`,
+        stroke: "var(--sim-surface)",
+        strokeWidth: "0.75"
+      })), /*#__PURE__*/React.createElement("path", {
+        className: "sim-chart__injected",
+        d: injected
+      }), /*#__PURE__*/React.createElement("line", {
+        className: "sim-chart__axis",
+        x1: m.left,
+        x2: W - m.right,
+        y1: H - m.bottom,
+        y2: H - m.bottom
+      }), xTicks.map(t => /*#__PURE__*/React.createElement("text", {
+        key: t,
+        x: x(t),
+        y: H - 6,
+        textAnchor: t === 0 ? 'start' : t === years ? 'end' : 'middle'
+      }, t === years ? `${t} yr` : t))),
+      table: /*#__PURE__*/React.createElement("details", {
+        className: "sim-table-toggle"
+      }, /*#__PURE__*/React.createElement("summary", null, "Show as a table"), /*#__PURE__*/React.createElement("table", {
+        className: "sim-table"
+      }, /*#__PURE__*/React.createElement("thead", null, /*#__PURE__*/React.createElement("tr", null, /*#__PURE__*/React.createElement("th", null, "Year"), SIM_INVENTORY.map(item => /*#__PURE__*/React.createElement("th", {
+        key: item.key,
+        title: item.label
+      }, item.label.split(' ')[0])))), /*#__PURE__*/React.createElement("tbody", null, history.filter(row => row.year % Math.max(50, Math.round(years / 10)) === 0).map(row => /*#__PURE__*/React.createElement("tr", {
+        key: row.year
+      }, /*#__PURE__*/React.createElement("td", null, row.year), SIM_INVENTORY.map(item => /*#__PURE__*/React.createElement("td", {
+        key: item.key
+      }, (row[item.key] / 1e9).toFixed(2))))))))
+    };
+  }, [geometry, history, years, injYears, W]);
   if (!geometry) return /*#__PURE__*/React.createElement("div", {
     className: "sim-field__hint",
     ref: chartRef
   }, "The chart appears as the run progresses.");
   const {
-    layers,
-    injected,
-    x,
-    y,
-    yTicks
+    x
   } = geometry;
   const hoverYear = hover ? Math.max(0, Math.min(history.at(-1).year, Math.round((hover.x - m.left) / (W - m.left - m.right) * years))) : null;
   const hoverRow = hoverYear !== null ? history[Math.min(history.length - 1, hoverYear)] : null;
-  const xTicks = [0, Math.round(years / 2), years];
   return /*#__PURE__*/React.createElement("div", {
     className: "sim-chart",
     ref: chartRef
@@ -3303,51 +3370,7 @@ const SimInventoryChart = ({
     style: {
       cursor: 'crosshair'
     }
-  }, yTicks.map(t => /*#__PURE__*/React.createElement("g", {
-    key: t
-  }, /*#__PURE__*/React.createElement("line", {
-    className: "sim-chart__grid",
-    x1: m.left,
-    x2: W - m.right,
-    y1: y(t),
-    y2: y(t)
-  }), /*#__PURE__*/React.createElement("text", {
-    x: m.left - 6,
-    y: y(t) + 4,
-    textAnchor: "end"
-  }, t))), /*#__PURE__*/React.createElement("text", {
-    className: "sim-chart__unit",
-    transform: `rotate(-90 11 ${(m.top + H - m.bottom) / 2})`,
-    x: 11,
-    y: (m.top + H - m.bottom) / 2 + 4,
-    textAnchor: "middle"
-  }, "Mt CO\u2082"), /*#__PURE__*/React.createElement("rect", {
-    x: x(0),
-    y: m.top,
-    width: x(injYears) - x(0),
-    height: H - m.top - m.bottom,
-    fill: "var(--sim-accent-soft)"
-  }), layers.map(layer => /*#__PURE__*/React.createElement("path", {
-    key: layer.key,
-    d: layer.path,
-    fill: `var(${layer.color})`,
-    stroke: "var(--sim-surface)",
-    strokeWidth: "0.75"
-  })), /*#__PURE__*/React.createElement("path", {
-    className: "sim-chart__injected",
-    d: injected
-  }), /*#__PURE__*/React.createElement("line", {
-    className: "sim-chart__axis",
-    x1: m.left,
-    x2: W - m.right,
-    y1: H - m.bottom,
-    y2: H - m.bottom
-  }), xTicks.map(t => /*#__PURE__*/React.createElement("text", {
-    key: t,
-    x: x(t),
-    y: H - 6,
-    textAnchor: t === 0 ? 'start' : t === years ? 'end' : 'middle'
-  }, t === years ? `${t} yr` : t)), /*#__PURE__*/React.createElement("line", {
+  }, still.picture, /*#__PURE__*/React.createElement("line", {
     className: "sim-chart__cursor",
     x1: x(year),
     x2: x(year),
@@ -3378,18 +3401,7 @@ const SimInventoryChart = ({
     style: {
       '--swatch': 'var(--sim-ink)'
     }
-  }), /*#__PURE__*/React.createElement("span", null, "Injected"), /*#__PURE__*/React.createElement("span", null, simFormatMass(hoverRow.injected)))), /*#__PURE__*/React.createElement("details", {
-    className: "sim-table-toggle"
-  }, /*#__PURE__*/React.createElement("summary", null, "Show as a table"), /*#__PURE__*/React.createElement("table", {
-    className: "sim-table"
-  }, /*#__PURE__*/React.createElement("thead", null, /*#__PURE__*/React.createElement("tr", null, /*#__PURE__*/React.createElement("th", null, "Year"), SIM_INVENTORY.map(item => /*#__PURE__*/React.createElement("th", {
-    key: item.key,
-    title: item.label
-  }, item.label.split(' ')[0])))), /*#__PURE__*/React.createElement("tbody", null, history.filter(row => row.year % Math.max(50, Math.round(years / 10)) === 0).map(row => /*#__PURE__*/React.createElement("tr", {
-    key: row.year
-  }, /*#__PURE__*/React.createElement("td", null, row.year), SIM_INVENTORY.map(item => /*#__PURE__*/React.createElement("td", {
-    key: item.key
-  }, (row[item.key] / 1e9).toFixed(2)))))))));
+  }), /*#__PURE__*/React.createElement("span", null, "Injected"), /*#__PURE__*/React.createElement("span", null, simFormatMass(hoverRow.injected)))), still.table);
 };
 const SimHistogram = ({
   values,
@@ -3708,7 +3720,8 @@ const simPrepareCanvas = (canvas, width, height) => {
 
 // Join marching-squares segments into polylines (for smooth strokes and labels).
 const simChainSegments = segments => {
-  const key = (x, y) => `${Math.round(x * 1e4)},${Math.round(y * 1e4)}`;
+  // Both numbers in one: a position is below 2^21 steps, so the sum is exact.
+  const key = (x, y) => Math.round(x * 1e4) * 2097152 + Math.round(y * 1e4);
   const ends = new Map();
   const count = segments.length / 4;
   const used = new Uint8Array(count);
@@ -3796,7 +3809,7 @@ const simSampleField = (model, values, x, y) => {
 
 // ---------------------------------------------------------------- legend & layers
 
-const SimLegend = ({
+const SimLegend = React.memo(({
   view,
   layers,
   model
@@ -3884,8 +3897,8 @@ const SimLegend = ({
     },
     "aria-hidden": "true"
   }), item.label)));
-};
-const SimLayersMenu = ({
+});
+const SimLayersMenu = React.memo(({
   layers,
   onChange,
   view
@@ -3910,7 +3923,7 @@ const SimLayersMenu = ({
       [key]: event.target.checked
     })
   }), " ", label))));
-};
+});
 
 // ---------------------------------------------------------------- readout
 
@@ -4065,17 +4078,22 @@ const SimMapView = ({
   const layout = useMemo(() => size.width ? simMapLayout(model, size.width, size.height) : null, [model, size]);
   const toX = i => layout.sx((i + 0.5) * model.dx);
   const toY = j => layout.sy((j + 0.5) * model.dy);
+
+  // A web font can arrive after the first picture. The still layers hold text, so they are then drawn again.
+  const [fonts, setFonts] = useState(0);
   useEffect(() => {
-    if (!layout || !frame) return;
-    const ctx = simPrepareCanvas(canvasRef.current, size.width, size.height);
-    const {
-      nx,
-      ny,
-      H,
-      zt,
-      zSpill
-    } = model;
-    ctx.clearRect(0, 0, size.width, size.height);
+    const arrived = () => setFonts(count => count + 1);
+    document.fonts?.addEventListener?.('loadingdone', arrived);
+    return () => document.fonts?.removeEventListener?.('loadingdone', arrived);
+  }, []);
+
+  // The parts of the map that stay the same while the run plays: below the plume and above it.
+  const stillLayer = paint => {
+    const canvas = document.createElement('canvas');
+    paint(simPrepareCanvas(canvas, size.width, size.height));
+    return canvas;
+  };
+  const below = useMemo(() => layout && stillLayer(ctx => {
     ctx.fillStyle = palette.stage;
     ctx.fillRect(0, 0, size.width, size.height);
     ctx.imageSmoothingEnabled = true;
@@ -4113,6 +4131,175 @@ const SimMapView = ({
         }
       }
     }
+    ctx.restore();
+  }), [layout, statics, layers.contours, palette, fonts]);
+
+  // The numbers of the faults that leak now.
+  const leaks = model.faults.map((_, index) => index).filter(index => frame?.leaking?.[index]).join();
+  const injectsNow = reducedMotion && year < model.injYears;
+  const above = useMemo(() => layout && stillLayer(ctx => {
+    // Faults with ticks on the downthrown (hanging-wall) side.
+    model.faults.forEach((fault, index) => {
+      const [x0, y0, x1, y1] = model.faultLines[index];
+      const sealing = fault.trans === 0 || fault.throw >= model.H;
+      const leaking = leaks.split(',').includes(String(index));
+      ctx.save();
+      ctx.lineCap = 'round';
+      if (leaking) {
+        ctx.strokeStyle = palette.glowLeaked;
+        ctx.lineWidth = 6;
+        ctx.globalAlpha = 0.35;
+        ctx.beginPath();
+        ctx.moveTo(layout.sx(x0), layout.sy(y0));
+        ctx.lineTo(layout.sx(x1), layout.sy(y1));
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+      }
+      ctx.strokeStyle = leaking ? palette.glowLeaked : palette.ink;
+      ctx.lineWidth = 2.2;
+      ctx.setLineDash(sealing ? [] : [9, 5]);
+      ctx.beginPath();
+      ctx.moveTo(layout.sx(x0), layout.sy(y0));
+      ctx.lineTo(layout.sx(x1), layout.sy(y1));
+      ctx.stroke();
+      ctx.setLineDash([]);
+      const [nxv, nyv] = simFaultNormal(fault);
+      const length = Math.hypot(x1 - x0, y1 - y0);
+      const spacing = Math.max(300, 26 / layout.scale);
+      ctx.lineWidth = 1.6;
+      for (let s = spacing / 2; s < length; s += spacing) {
+        const px = x0 + (x1 - x0) * s / length;
+        const py = y0 + (y1 - y0) * s / length;
+        ctx.beginPath();
+        ctx.moveTo(layout.sx(px), layout.sy(py));
+        ctx.lineTo(layout.sx(px) + nxv * 6, layout.sy(py) - nyv * 6);
+        ctx.stroke();
+      }
+      const top = y1 > y0 ? [x1, y1] : [x0, y0];
+      ctx.fillStyle = leaking ? palette.glowLeaked : palette.ink;
+      ctx.font = `600 12px ${palette.font}`;
+      ctx.textAlign = 'center';
+      ctx.fillText(`F${index + 1}`, layout.sx(top[0]), layout.sy(top[1]) - 8);
+      ctx.restore();
+    });
+
+    // Section line A–A′.
+    if (line) {
+      ctx.save();
+      ctx.strokeStyle = palette.ink;
+      ctx.setLineDash([4, 4]);
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(layout.sx(line.x0), layout.sy(line.y0));
+      ctx.lineTo(layout.sx(line.x1), layout.sy(line.y1));
+      ctx.stroke();
+      ctx.setLineDash([]);
+      [[line.x0, line.y0, 'A'], [line.x1, line.y1, 'A′']].forEach(([x, y, label]) => {
+        ctx.fillStyle = palette.surface;
+        ctx.strokeStyle = palette.ink;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(layout.sx(x), layout.sy(y), 9, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = palette.ink;
+        ctx.font = `700 10px ${palette.font}`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(label, layout.sx(x), layout.sy(y) + 0.5);
+      });
+      ctx.restore();
+    }
+
+    // Injector symbol.
+    const wellX = drag?.kind === 'well' ? drag.x : model.wellX;
+    const wellY = drag?.kind === 'well' ? drag.y : model.wellY;
+    ctx.save();
+    ctx.fillStyle = palette.surface;
+    ctx.strokeStyle = palette.ink;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(layout.sx(wellX), layout.sy(wellY), 7, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = palette.ink;
+    ctx.beginPath();
+    ctx.arc(layout.sx(wellX), layout.sy(wellY), 2.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.font = `700 12px ${palette.font}`;
+    ctx.textAlign = 'left';
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = palette.stage;
+    ctx.strokeText('INJ-1', layout.sx(wellX) + 11, layout.sy(wellY) - 9);
+    ctx.fillText('INJ-1', layout.sx(wellX) + 11, layout.sy(wellY) - 9);
+    if (injectsNow) {
+      ctx.strokeStyle = palette.glowFree;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(layout.sx(wellX), layout.sy(wellY), 14, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // Frame, kilometre ticks, scale bar and north arrow.
+    ctx.save();
+    ctx.strokeStyle = palette.rule;
+    ctx.lineWidth = 1;
+    ctx.strokeRect(layout.ox, layout.oy, layout.w, layout.h);
+    ctx.fillStyle = palette.inkFaint;
+    ctx.font = `11px ${palette.mono}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'top';
+    for (let km = 0; km <= model.Lx / 1000; km += 2) ctx.fillText(String(km), layout.sx(km * 1000), layout.oy + layout.h + 6);
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'middle';
+    for (let km = 0; km <= model.Ly / 1000; km += 2) ctx.fillText(String(km), layout.ox - 6, layout.sy(km * 1000));
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'top';
+    ctx.fillText('km', layout.ox + layout.w + 12, layout.oy + layout.h + 6);
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'bottom';
+    ctx.fillText('km', layout.ox - 6, layout.oy - 8);
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'top';
+    const bar = 5000 * layout.scale;
+    const bx = layout.ox + 14;
+    const by = layout.oy + layout.h - 16;
+    ctx.fillStyle = palette.ink;
+    ctx.fillRect(bx, by, bar, 3);
+    ctx.font = `600 11px ${palette.font}`;
+    ctx.textBaseline = 'bottom';
+    ctx.fillText('5 km', bx, by - 3);
+    const ax = layout.ox + layout.w - 20;
+    const ay = layout.oy + layout.h - 44;
+    ctx.beginPath();
+    ctx.moveTo(ax, ay - 12);
+    ctx.lineTo(ax + 6, ay + 6);
+    ctx.lineTo(ax, ay + 2);
+    ctx.lineTo(ax - 6, ay + 6);
+    ctx.closePath();
+    ctx.fill();
+    ctx.textAlign = 'center';
+    ctx.fillText('N', ax, ay - 14);
+    ctx.restore();
+  }), [layout, leaks, line, drag, palette, injectsNow, fonts]);
+  useEffect(() => {
+    if (!layout || !frame) return;
+    const ctx = simPrepareCanvas(canvasRef.current, size.width, size.height);
+    const {
+      nx,
+      ny,
+      H,
+      zt,
+      zSpill
+    } = model;
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(below, 0, 0, size.width, size.height);
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(layout.ox, layout.oy, layout.w, layout.h);
+    ctx.clip();
 
     // Field rasters at cell resolution, upscaled smoothly.
     plumeCanvas.width = nx;
@@ -4215,6 +4402,10 @@ const SimMapView = ({
         ctx.fillStyle = palette.accent;
         ctx.lineWidth = 1;
         ctx.font = `11px ${palette.mono}`;
+        if (layers.contours) {
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+        }
         for (let level = step; level < pMax / 1e5; level += step) {
           const lines = simChainSegments(VE2D.contourSegments(frame.p, nx, ny, level * 1e5));
           for (const points of lines) {
@@ -4226,152 +4417,8 @@ const SimMapView = ({
       }
     }
     ctx.restore();
-
-    // Faults with ticks on the downthrown (hanging-wall) side.
-    model.faults.forEach((fault, index) => {
-      const [x0, y0, x1, y1] = model.faultLines[index];
-      const sealing = fault.trans === 0 || fault.throw >= model.H;
-      const leaking = frame.leaking?.[index];
-      ctx.save();
-      ctx.lineCap = 'round';
-      if (leaking) {
-        ctx.strokeStyle = palette.glowLeaked;
-        ctx.lineWidth = 6;
-        ctx.globalAlpha = 0.35;
-        ctx.beginPath();
-        ctx.moveTo(layout.sx(x0), layout.sy(y0));
-        ctx.lineTo(layout.sx(x1), layout.sy(y1));
-        ctx.stroke();
-        ctx.globalAlpha = 1;
-      }
-      ctx.strokeStyle = leaking ? palette.glowLeaked : palette.ink;
-      ctx.lineWidth = 2.2;
-      ctx.setLineDash(sealing ? [] : [9, 5]);
-      ctx.beginPath();
-      ctx.moveTo(layout.sx(x0), layout.sy(y0));
-      ctx.lineTo(layout.sx(x1), layout.sy(y1));
-      ctx.stroke();
-      ctx.setLineDash([]);
-      const [nxv, nyv] = simFaultNormal(fault);
-      const length = Math.hypot(x1 - x0, y1 - y0);
-      const spacing = Math.max(300, 26 / layout.scale);
-      ctx.lineWidth = 1.6;
-      for (let s = spacing / 2; s < length; s += spacing) {
-        const px = x0 + (x1 - x0) * s / length;
-        const py = y0 + (y1 - y0) * s / length;
-        ctx.beginPath();
-        ctx.moveTo(layout.sx(px), layout.sy(py));
-        ctx.lineTo(layout.sx(px) + nxv * 6, layout.sy(py) - nyv * 6);
-        ctx.stroke();
-      }
-      const top = y1 > y0 ? [x1, y1] : [x0, y0];
-      ctx.fillStyle = leaking ? palette.glowLeaked : palette.ink;
-      ctx.font = `600 12px ${palette.font}`;
-      ctx.textAlign = 'center';
-      ctx.fillText(`F${index + 1}`, layout.sx(top[0]), layout.sy(top[1]) - 8);
-      ctx.restore();
-    });
-
-    // Section line A–A′.
-    if (line) {
-      ctx.save();
-      ctx.strokeStyle = palette.ink;
-      ctx.setLineDash([4, 4]);
-      ctx.lineWidth = 1.2;
-      ctx.beginPath();
-      ctx.moveTo(layout.sx(line.x0), layout.sy(line.y0));
-      ctx.lineTo(layout.sx(line.x1), layout.sy(line.y1));
-      ctx.stroke();
-      ctx.setLineDash([]);
-      [[line.x0, line.y0, 'A'], [line.x1, line.y1, 'A′']].forEach(([x, y, label]) => {
-        ctx.fillStyle = palette.surface;
-        ctx.strokeStyle = palette.ink;
-        ctx.lineWidth = 1.5;
-        ctx.beginPath();
-        ctx.arc(layout.sx(x), layout.sy(y), 9, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-        ctx.fillStyle = palette.ink;
-        ctx.font = `700 10px ${palette.font}`;
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText(label, layout.sx(x), layout.sy(y) + 0.5);
-      });
-      ctx.restore();
-    }
-
-    // Injector symbol.
-    const wellX = drag?.kind === 'well' ? drag.x : model.wellX;
-    const wellY = drag?.kind === 'well' ? drag.y : model.wellY;
-    ctx.save();
-    ctx.fillStyle = palette.surface;
-    ctx.strokeStyle = palette.ink;
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.arc(layout.sx(wellX), layout.sy(wellY), 7, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = palette.ink;
-    ctx.beginPath();
-    ctx.arc(layout.sx(wellX), layout.sy(wellY), 2.5, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.font = `700 12px ${palette.font}`;
-    ctx.textAlign = 'left';
-    ctx.lineWidth = 3;
-    ctx.strokeStyle = palette.stage;
-    ctx.strokeText('INJ-1', layout.sx(wellX) + 11, layout.sy(wellY) - 9);
-    ctx.fillText('INJ-1', layout.sx(wellX) + 11, layout.sy(wellY) - 9);
-    if (reducedMotion && year < model.injYears) {
-      ctx.strokeStyle = palette.glowFree;
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.arc(layout.sx(wellX), layout.sy(wellY), 14, 0, Math.PI * 2);
-      ctx.stroke();
-    }
-    ctx.restore();
-
-    // Frame, kilometre ticks, scale bar and north arrow.
-    ctx.save();
-    ctx.strokeStyle = palette.rule;
-    ctx.lineWidth = 1;
-    ctx.strokeRect(layout.ox, layout.oy, layout.w, layout.h);
-    ctx.fillStyle = palette.inkFaint;
-    ctx.font = `11px ${palette.mono}`;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'top';
-    for (let km = 0; km <= model.Lx / 1000; km += 2) ctx.fillText(String(km), layout.sx(km * 1000), layout.oy + layout.h + 6);
-    ctx.textAlign = 'right';
-    ctx.textBaseline = 'middle';
-    for (let km = 0; km <= model.Ly / 1000; km += 2) ctx.fillText(String(km), layout.ox - 6, layout.sy(km * 1000));
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'top';
-    ctx.fillText('km', layout.ox + layout.w + 12, layout.oy + layout.h + 6);
-    ctx.textAlign = 'right';
-    ctx.textBaseline = 'bottom';
-    ctx.fillText('km', layout.ox - 6, layout.oy - 8);
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'top';
-    const bar = 5000 * layout.scale;
-    const bx = layout.ox + 14;
-    const by = layout.oy + layout.h - 16;
-    ctx.fillStyle = palette.ink;
-    ctx.fillRect(bx, by, bar, 3);
-    ctx.font = `600 11px ${palette.font}`;
-    ctx.textBaseline = 'bottom';
-    ctx.fillText('5 km', bx, by - 3);
-    const ax = layout.ox + layout.w - 20;
-    const ay = layout.oy + layout.h - 44;
-    ctx.beginPath();
-    ctx.moveTo(ax, ay - 12);
-    ctx.lineTo(ax + 6, ay + 6);
-    ctx.lineTo(ax, ay + 2);
-    ctx.lineTo(ax - 6, ay + 6);
-    ctx.closePath();
-    ctx.fill();
-    ctx.textAlign = 'center';
-    ctx.fillText('N', ax, ay - 14);
-    ctx.restore();
-  }, [layout, frame, statics, layers, line, drag, palette, reducedMotion, year < model.injYears]);
+    ctx.drawImage(above, 0, 0, size.width, size.height);
+  }, [layout, frame, statics, layers, below, above, palette]);
 
   // Motion layer: flow particles along the CO2 flux, injection pulse, leak beacons.
   // The field is refreshed per frame; the particles persist across frames.
@@ -5614,7 +5661,7 @@ const SIM_GUIDE_CARDS = [{
 
 // mode is null (closed), 'auto' (first visit) or 'button' (the Guide button opened it).
 // The automatic open does not move focus. The visitor keeps the normal Tab order.
-const SimFirstRun = ({
+const SimFirstRun = React.memo(({
   mode,
   onClose
 }) => {
@@ -5679,7 +5726,7 @@ const SimFirstRun = ({
     ref: nextRef,
     onClick: () => last ? close() : setIndex(index + 1)
   }, last ? 'Done' : 'Next')));
-};
+});
 Object.assign(window, {
   SimFirstRun,
   simGuideShouldOpen,
@@ -6077,10 +6124,16 @@ const simFormatPercent = (part, whole) => {
   if (pct > 0 && pct < 0.1) return '<0.1%';
   return `${pct.toFixed(pct < 10 ? 1 : 0)}%`;
 };
-const simFormatNumber = (value, digits = 0) => Number(value).toLocaleString('en-GB', {
-  maximumFractionDigits: digits,
-  minimumFractionDigits: digits
-});
+
+// One number format for each count of digits: to make a format costs far more than to use it.
+const SIM_NUMBER_FORMATS = [];
+const simFormatNumber = (value, digits = 0) => {
+  SIM_NUMBER_FORMATS[digits] ||= new Intl.NumberFormat('en-GB', {
+    maximumFractionDigits: digits,
+    minimumFractionDigits: digits
+  });
+  return SIM_NUMBER_FORMATS[digits].format(Number(value));
+};
 const simEncodeScenario = scenario => {
   const params = new URLSearchParams();
   params.set('preset', scenario.preset);
@@ -6777,7 +6830,9 @@ const SimGroup = ({
 }, /*#__PURE__*/React.createElement("summary", null, title), /*#__PURE__*/React.createElement("div", {
   className: "sim-group__body"
 }, children));
-const SimInputs = ({
+
+// While a run plays, the page renders for each picture. The parts that do not show the year stay as they are.
+const SimInputs = React.memo(({
   scenario,
   onChange,
   onPreset,
@@ -6930,7 +6985,7 @@ const SimInputs = ({
       hint: '120 × 72 cells: slowest, most detail.'
     }]
   })));
-};
+});
 
 // ---------------------------------------------------------------- outcomes
 
@@ -7194,7 +7249,7 @@ const simPercentile = (sorted, p) => {
   const upper = Math.ceil(position);
   return sorted[lower] + (sorted[upper] - sorted[lower]) * (position - lower);
 };
-const SimUncertainty = ({
+const SimUncertainty = React.memo(({
   scenario,
   onLoad,
   theme,
@@ -7516,7 +7571,174 @@ const SimUncertainty = ({
     log: VE2D.UQ_PARAMS.find(p => p.key === xParam)?.log,
     onSelect: point => onLoad(point.row.scenario)
   })))));
+});
+
+// A function with one identity for the life of the page, that always runs the newest version.
+const simUseStable = fn => {
+  const newest = useRef(fn);
+  newest.current = fn;
+  return useRef((...args) => newest.current(...args)).current;
 };
+
+// ---------------------------------------------------------------- app bar
+
+const SimAppBar = React.memo(({
+  section,
+  onSection,
+  status,
+  statusText,
+  sheetOpen,
+  onInputs,
+  share,
+  shareNotice,
+  onShare,
+  exportRef,
+  exports,
+  canExportGrid,
+  canReport,
+  view,
+  paletteRef,
+  paletteId,
+  onPalette,
+  theme,
+  onTheme
+}) => {
+  const tabRefs = useRef({});
+  const onTabKey = event => {
+    const index = SIM_SECTIONS.findIndex(s => s.id === section);
+    const delta = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0;
+    if (!delta) return;
+    event.preventDefault();
+    const next = SIM_SECTIONS[(index + delta + SIM_SECTIONS.length) % SIM_SECTIONS.length].id;
+    onSection(next);
+    tabRefs.current[next]?.focus();
+  };
+  return /*#__PURE__*/React.createElement("header", {
+    className: "sim-appbar"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "sim-title"
+  }, /*#__PURE__*/React.createElement("h1", null, "VE simulator"), /*#__PURE__*/React.createElement("p", null, "Vertical-equilibrium model of plume migration, trapping and leakage in a saline aquifer")), /*#__PURE__*/React.createElement("div", {
+    className: "sim-sections",
+    role: "tablist",
+    "aria-label": "Simulator sections",
+    onKeyDown: onTabKey
+  }, SIM_SECTIONS.map(item => /*#__PURE__*/React.createElement("button", {
+    key: item.id,
+    id: `sim-tab-${item.id}`,
+    ref: el => {
+      tabRefs.current[item.id] = el;
+    },
+    type: "button",
+    role: "tab",
+    "aria-selected": section === item.id,
+    "aria-controls": `sim-panel-${item.id}`,
+    tabIndex: section === item.id ? 0 : -1,
+    onClick: () => onSection(item.id)
+  }, item.label))), /*#__PURE__*/React.createElement("div", {
+    className: "sim-actions"
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "sim-status-pill",
+    "data-state": status,
+    role: "status"
+  }, statusText), section === 'simulator' && /*#__PURE__*/React.createElement("button", {
+    type: "button",
+    className: "sim-button sim-inputs-trigger",
+    onClick: onInputs,
+    "aria-expanded": sheetOpen,
+    "aria-controls": "sim-inputs",
+    "aria-label": "Inputs"
+  }, /*#__PURE__*/React.createElement(Icon, {
+    name: "sliders",
+    size: 15
+  }), /*#__PURE__*/React.createElement("span", {
+    className: "sim-button__label"
+  }, "Inputs")), /*#__PURE__*/React.createElement("button", {
+    type: "button",
+    className: "sim-button",
+    onClick: onShare,
+    "aria-label": share === 'Share' ? 'Share: copy a link to this scenario' : share
+  }, /*#__PURE__*/React.createElement(Icon, {
+    name: "link",
+    size: 15
+  }), /*#__PURE__*/React.createElement("span", {
+    className: "sim-button__label"
+  }, share)), /*#__PURE__*/React.createElement("span", {
+    className: "sim-sr-only",
+    role: "status",
+    "aria-live": "polite"
+  }, shareNotice), /*#__PURE__*/React.createElement("details", {
+    className: "sim-menu",
+    ref: exportRef
+  }, /*#__PURE__*/React.createElement("summary", {
+    className: "sim-button",
+    "aria-label": "Export"
+  }, /*#__PURE__*/React.createElement(Icon, {
+    name: "download",
+    size: 15
+  }), /*#__PURE__*/React.createElement("span", {
+    className: "sim-button__label"
+  }, "Export")), /*#__PURE__*/React.createElement("div", {
+    className: "sim-menu__panel"
+  }, /*#__PURE__*/React.createElement("button", {
+    type: "button",
+    onClick: exports.inventory
+  }, "Inventory through time ", /*#__PURE__*/React.createElement("small", null, "CSV")), /*#__PURE__*/React.createElement("button", {
+    type: "button",
+    onClick: exports.grid,
+    disabled: !canExportGrid
+  }, "Grid at this year ", /*#__PURE__*/React.createElement("small", null, "CSV")), /*#__PURE__*/React.createElement("button", {
+    type: "button",
+    onClick: exports.image
+  }, "Current view ", /*#__PURE__*/React.createElement("small", null, view === 'section' ? 'SVG' : 'PNG')), /*#__PURE__*/React.createElement("button", {
+    type: "button",
+    onClick: exports.report,
+    disabled: !canReport
+  }, "Screening report ", /*#__PURE__*/React.createElement("small", null, "PDF")))), /*#__PURE__*/React.createElement("details", {
+    className: "sim-menu sim-palettes",
+    ref: paletteRef
+  }, /*#__PURE__*/React.createElement("summary", {
+    className: "sim-button",
+    "aria-label": "Palette: choose the colours"
+  }, /*#__PURE__*/React.createElement(Icon, {
+    name: "palette",
+    size: 15
+  }), /*#__PURE__*/React.createElement("span", {
+    className: "sim-button__label"
+  }, "Palette")), /*#__PURE__*/React.createElement("fieldset", {
+    className: "sim-menu__panel"
+  }, /*#__PURE__*/React.createElement("legend", {
+    className: "sim-sr-only"
+  }, "Colour palette"), SIM_PALETTES.map(option => /*#__PURE__*/React.createElement("label", {
+    key: option.id,
+    className: "sim-palette-option",
+    "data-active": option.id === paletteId
+  }, /*#__PURE__*/React.createElement("input", {
+    type: "radio",
+    name: "sim-palette",
+    value: option.id,
+    checked: option.id === paletteId,
+    onChange: () => onPalette(option.id)
+  }), /*#__PURE__*/React.createElement("span", {
+    className: "sim-palette-swatch",
+    style: {
+      background: `linear-gradient(90deg, ${option.ramp.join(', ')})`
+    },
+    "aria-hidden": "true"
+  }, option.fluids.map(color => /*#__PURE__*/React.createElement("i", {
+    key: color,
+    style: {
+      background: color
+    }
+  }))), /*#__PURE__*/React.createElement("span", null, option.label, /*#__PURE__*/React.createElement("small", null, option.hint)))))), /*#__PURE__*/React.createElement("button", {
+    type: "button",
+    className: "sim-icon-button",
+    onClick: () => onTheme(t => t === 'night' ? 'day' : 'night'),
+    "aria-label": theme === 'night' ? 'Switch to the day theme' : 'Switch to the night theme'
+  }, /*#__PURE__*/React.createElement(Icon, {
+    name: "circle-half-stroke",
+    size: 15
+  }))));
+});
 
 // ---------------------------------------------------------------- page
 
@@ -7546,7 +7768,6 @@ const SimulatorPage = () => {
   const [sectionLine, setSectionLine] = useState(null);
   const [guideOpen, setGuideOpen] = useState(() => simGuideShouldOpen() ? 'auto' : null);
   const autoplayed = useRef(false);
-  const tabRefs = useRef({});
   const run = useSimSimulation(scenario);
   // Keep showing the previous result until the new one has caught up with the
   // current year, so edits morph instead of flashing an empty map.
@@ -7738,15 +7959,6 @@ const SimulatorPage = () => {
     };
     simOpenReport(simReportHtml(data));
   };
-  const onTabKey = event => {
-    const index = SIM_SECTIONS.findIndex(s => s.id === section);
-    const delta = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0;
-    if (!delta) return;
-    event.preventDefault();
-    const next = SIM_SECTIONS[(index + delta + SIM_SECTIONS.length) % SIM_SECTIONS.length].id;
-    setSection(next);
-    tabRefs.current[next]?.focus();
-  };
   const loadRealization = realization => {
     setScenario(VE2D.normalizeScenario({
       ...realization,
@@ -7756,7 +7968,22 @@ const SimulatorPage = () => {
     setYear(realization.years);
     setPlaying(false);
   };
-  const line = sectionLine || (model ? simDefaultSectionLine(model) : null);
+  const onChange = simUseStable(update);
+  const onPreset = simUseStable(applyPreset);
+  const onRandom = simUseStable(randomise);
+  const onShare = simUseStable(copyLink);
+  const onPalette = simUseStable(choosePalette);
+  const onRealization = simUseStable(loadRealization);
+  const openInputs = simUseStable(() => setSheet('inputs'));
+  const closeSheet = simUseStable(() => setSheet(null));
+  const closeGuide = simUseStable(() => setGuideOpen(null));
+  const exports = useRef({}).current;
+  exports.inventory = simUseStable(exportInventory);
+  exports.grid = simUseStable(exportGrid);
+  exports.image = simUseStable(exportImage);
+  exports.report = simUseStable(exportReport);
+  const defaultLine = useMemo(() => model ? simDefaultSectionLine(model) : null, [model]);
+  const line = sectionLine || defaultLine;
   const statusText = run.status === 'computing' ? `Computing… year ${computedYears}` : run.status === 'error' ? 'Run failed' : 'Up to date';
   const viewProps = {
     model,
@@ -7771,131 +7998,27 @@ const SimulatorPage = () => {
   };
   return /*#__PURE__*/React.createElement("div", {
     className: "sim"
-  }, /*#__PURE__*/React.createElement("header", {
-    className: "sim-appbar"
-  }, /*#__PURE__*/React.createElement("div", {
-    className: "sim-title"
-  }, /*#__PURE__*/React.createElement("h1", null, "VE simulator"), /*#__PURE__*/React.createElement("p", null, "Vertical-equilibrium model of plume migration, trapping and leakage in a saline aquifer")), /*#__PURE__*/React.createElement("div", {
-    className: "sim-sections",
-    role: "tablist",
-    "aria-label": "Simulator sections",
-    onKeyDown: onTabKey
-  }, SIM_SECTIONS.map(item => /*#__PURE__*/React.createElement("button", {
-    key: item.id,
-    id: `sim-tab-${item.id}`,
-    ref: el => {
-      tabRefs.current[item.id] = el;
-    },
-    type: "button",
-    role: "tab",
-    "aria-selected": section === item.id,
-    "aria-controls": `sim-panel-${item.id}`,
-    tabIndex: section === item.id ? 0 : -1,
-    onClick: () => setSection(item.id)
-  }, item.label))), /*#__PURE__*/React.createElement("div", {
-    className: "sim-actions"
-  }, /*#__PURE__*/React.createElement("span", {
-    className: "sim-status-pill",
-    "data-state": run.status,
-    role: "status"
-  }, statusText), section === 'simulator' && /*#__PURE__*/React.createElement("button", {
-    type: "button",
-    className: "sim-button sim-inputs-trigger",
-    onClick: () => setSheet('inputs'),
-    "aria-expanded": sheet === 'inputs',
-    "aria-controls": "sim-inputs",
-    "aria-label": "Inputs"
-  }, /*#__PURE__*/React.createElement(Icon, {
-    name: "sliders",
-    size: 15
-  }), /*#__PURE__*/React.createElement("span", {
-    className: "sim-button__label"
-  }, "Inputs")), /*#__PURE__*/React.createElement("button", {
-    type: "button",
-    className: "sim-button",
-    onClick: copyLink,
-    "aria-label": share === 'Share' ? 'Share: copy a link to this scenario' : share
-  }, /*#__PURE__*/React.createElement(Icon, {
-    name: "link",
-    size: 15
-  }), /*#__PURE__*/React.createElement("span", {
-    className: "sim-button__label"
-  }, share)), /*#__PURE__*/React.createElement("span", {
-    className: "sim-sr-only",
-    role: "status",
-    "aria-live": "polite"
-  }, shareNotice), /*#__PURE__*/React.createElement("details", {
-    className: "sim-menu",
-    ref: exportRef
-  }, /*#__PURE__*/React.createElement("summary", {
-    className: "sim-button",
-    "aria-label": "Export"
-  }, /*#__PURE__*/React.createElement(Icon, {
-    name: "download",
-    size: 15
-  }), /*#__PURE__*/React.createElement("span", {
-    className: "sim-button__label"
-  }, "Export")), /*#__PURE__*/React.createElement("div", {
-    className: "sim-menu__panel"
-  }, /*#__PURE__*/React.createElement("button", {
-    type: "button",
-    onClick: exportInventory
-  }, "Inventory through time ", /*#__PURE__*/React.createElement("small", null, "CSV")), /*#__PURE__*/React.createElement("button", {
-    type: "button",
-    onClick: exportGrid,
-    disabled: !frame
-  }, "Grid at this year ", /*#__PURE__*/React.createElement("small", null, "CSV")), /*#__PURE__*/React.createElement("button", {
-    type: "button",
-    onClick: exportImage
-  }, "Current view ", /*#__PURE__*/React.createElement("small", null, view === 'section' ? 'SVG' : 'PNG')), /*#__PURE__*/React.createElement("button", {
-    type: "button",
-    onClick: exportReport,
-    disabled: !model || !row
-  }, "Screening report ", /*#__PURE__*/React.createElement("small", null, "PDF")))), /*#__PURE__*/React.createElement("details", {
-    className: "sim-menu sim-palettes",
-    ref: paletteRef
-  }, /*#__PURE__*/React.createElement("summary", {
-    className: "sim-button",
-    "aria-label": "Palette: choose the colours"
-  }, /*#__PURE__*/React.createElement(Icon, {
-    name: "palette",
-    size: 15
-  }), /*#__PURE__*/React.createElement("span", {
-    className: "sim-button__label"
-  }, "Palette")), /*#__PURE__*/React.createElement("fieldset", {
-    className: "sim-menu__panel"
-  }, /*#__PURE__*/React.createElement("legend", {
-    className: "sim-sr-only"
-  }, "Colour palette"), SIM_PALETTES.map(option => /*#__PURE__*/React.createElement("label", {
-    key: option.id,
-    className: "sim-palette-option",
-    "data-active": option.id === paletteId
-  }, /*#__PURE__*/React.createElement("input", {
-    type: "radio",
-    name: "sim-palette",
-    value: option.id,
-    checked: option.id === paletteId,
-    onChange: () => choosePalette(option.id)
-  }), /*#__PURE__*/React.createElement("span", {
-    className: "sim-palette-swatch",
-    style: {
-      background: `linear-gradient(90deg, ${option.ramp.join(', ')})`
-    },
-    "aria-hidden": "true"
-  }, option.fluids.map(color => /*#__PURE__*/React.createElement("i", {
-    key: color,
-    style: {
-      background: color
-    }
-  }))), /*#__PURE__*/React.createElement("span", null, option.label, /*#__PURE__*/React.createElement("small", null, option.hint)))))), /*#__PURE__*/React.createElement("button", {
-    type: "button",
-    className: "sim-icon-button",
-    onClick: () => setTheme(t => t === 'night' ? 'day' : 'night'),
-    "aria-label": theme === 'night' ? 'Switch to the day theme' : 'Switch to the night theme'
-  }, /*#__PURE__*/React.createElement(Icon, {
-    name: "circle-half-stroke",
-    size: 15
-  })))), section === 'simulator' && /*#__PURE__*/React.createElement("div", {
+  }, /*#__PURE__*/React.createElement(SimAppBar, {
+    section: section,
+    onSection: setSection,
+    status: run.status,
+    statusText: statusText,
+    sheetOpen: sheet === 'inputs',
+    onInputs: openInputs,
+    share: share,
+    shareNotice: shareNotice,
+    onShare: onShare,
+    exportRef: exportRef,
+    exports: exports,
+    canExportGrid: !!frame,
+    canReport: !!(model && row),
+    view: view,
+    paletteRef: paletteRef,
+    paletteId: paletteId,
+    onPalette: onPalette,
+    theme: theme,
+    onTheme: setTheme
+  }), section === 'simulator' && /*#__PURE__*/React.createElement("div", {
     className: "sim-workbench",
     id: "sim-panel-simulator",
     role: "tabpanel",
@@ -7907,10 +8030,10 @@ const SimulatorPage = () => {
     "aria-label": "Scenario inputs"
   }, /*#__PURE__*/React.createElement(SimInputs, {
     scenario: scenario,
-    onChange: update,
-    onPreset: applyPreset,
-    onRandom: randomise,
-    onClose: () => setSheet(null)
+    onChange: onChange,
+    onPreset: onPreset,
+    onRandom: onRandom,
+    onClose: closeSheet
   })), /*#__PURE__*/React.createElement("div", {
     className: "sim-sheet-backdrop",
     "data-open": sheet === 'inputs',
@@ -7968,7 +8091,7 @@ const SimulatorPage = () => {
     model: model
   })), view === 'map' && /*#__PURE__*/React.createElement(SimFirstRun, {
     mode: guideOpen,
-    onClose: () => setGuideOpen(null)
+    onClose: closeGuide
   }), /*#__PURE__*/React.createElement(SimTransport, {
     year: shownYear,
     years: model?.years || scenario.years,
@@ -7994,7 +8117,7 @@ const SimulatorPage = () => {
   }))), /*#__PURE__*/React.createElement(SimUncertainty, {
     reportRef: uqReportRef,
     scenario: scenario,
-    onLoad: loadRealization,
+    onLoad: onRealization,
     theme: theme,
     hidden: section !== 'uncertainty'
   }), section === 'method' && /*#__PURE__*/React.createElement("div", {

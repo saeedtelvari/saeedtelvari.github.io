@@ -80,6 +80,15 @@ const HkSection = ({ id, kicker, title, intro, children, wide = false }) => (
   </section>
 );
 
+// A flow in a well: dashes that move, on a soft glow. The glow stands still, so the browser does not blur it for each picture.
+const HK_GLOW = [[18, 0.02], [13, 0.045], [8, 0.07], [4, 0.06]];
+const HkFlow = ({ d, kind, slow = false }) => (
+  <g className={`hk-flow hk-flow--${kind}${slow ? ' hk-flow--slow' : ''}`}>
+    {HK_GLOW.map(([width, alpha]) => <path key={width} d={d} strokeWidth={width} opacity={alpha} />)}
+    <path d={d} className="hk-flow__dash" />
+  </g>
+);
+
 // ---- hero: the plant in section, from the district down to the reservoir at 3.2 km
 const HkPlantSection = () => {
   const yOf = km => 96 + km * 142;
@@ -150,12 +159,12 @@ const HkPlantSection = () => {
       <g className="hk-wells">
         <path d={well(318, 200, 0.6)} className="hk-well hk-well--back" />
         <path d={well(342, 470, 0.6)} className="hk-well hk-well--back" />
-        <path d={well(318, 200, 0.6)} className="hk-flow hk-flow--hot hk-flow--slow" />
-        <path d={well(342, 470, 0.6)} className="hk-flow hk-flow--cold hk-flow--slow" />
+        <HkFlow d={well(318, 200, 0.6)} kind="hot" slow />
+        <HkFlow d={well(342, 470, 0.6)} kind="cold" slow />
         <path d={well(296, 120)} className="hk-well" />
         <path d={well(364, 548)} className="hk-well" />
-        <path d={well(296, 120)} className="hk-flow hk-flow--hot" />
-        <path d={well(364, 548)} className="hk-flow hk-flow--cold" />
+        <HkFlow d={well(296, 120)} kind="hot" />
+        <HkFlow d={well(364, 548)} kind="cold" />
         <text x="96" y={resTop - 30} className="hk-svg-note hk-svg-note--hot">producer · 300 m³/h</text>
         <text x="548" y={resTop - 30} textAnchor="end" className="hk-svg-note hk-svg-note--cold">injector · brine back ≤ 40 K cooler</text>
       </g>
@@ -429,13 +438,17 @@ const HkScreen = () => {
           </g>
           {doublets[2] && (
             <g className="hk-pickmark">
-              <circle cx={x(pick[7])} cy={y(pick[6])} r="13" className="hk-ring" />
               <path d={`M${x(pick[7]) + 13} ${y(pick[6]) + 4} L${x(6.3)} ${y(35.1)} L${x(6.6)} ${y(35.1)}`} />
               <text x={x(6.7)} y={y(35.1) - 3}>The pick: €36.14/MWh · 4.27 kt</text>
               <text x={x(6.7)} y={y(35.1) + 13} className="hk-pickmark__sub">2 doublets · 3.2 km · CHP · free cooling + aquifer store</text>
             </g>
           )}
         </svg>
+        {/* The ring has its own small drawing. In the chart, each step of the pulse paints all 720 marks again. */}
+        {doublets[2] && (
+          <svg viewBox="-24 -24 48 48" className="hk-ring" aria-hidden="true"
+            style={{ left: `${x(pick[7]) / W * 100}%`, top: `${y(pick[6]) / H * 100}%`, width: `${48 / W * 100}%` }}><circle r="13" /></svg>
+        )}
         {hover !== null && (
           <div className="hk-tip hk-tip--float" style={{ left: `${x(screen[hover][7]) / W * 100}%`, top: `${y(screen[hover][6]) / H * 100}%` }}>
             <strong>{describe(screen[hover])}</strong>

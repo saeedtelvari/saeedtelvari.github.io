@@ -58,7 +58,12 @@ const simFormatPercent = (part, whole) => {
   return `${pct.toFixed(pct < 10 ? 1 : 0)}%`;
 };
 
-const simFormatNumber = (value, digits = 0) => Number(value).toLocaleString('en-GB', { maximumFractionDigits: digits, minimumFractionDigits: digits });
+// One number format for each count of digits: to make a format costs far more than to use it.
+const SIM_NUMBER_FORMATS = [];
+const simFormatNumber = (value, digits = 0) => {
+  SIM_NUMBER_FORMATS[digits] ||= new Intl.NumberFormat('en-GB', { maximumFractionDigits: digits, minimumFractionDigits: digits });
+  return SIM_NUMBER_FORMATS[digits].format(Number(value));
+};
 
 const simEncodeScenario = scenario => {
   const params = new URLSearchParams();
@@ -470,7 +475,8 @@ const SimGroup = ({ title, open = true, children }) => (
   </details>
 );
 
-const SimInputs = ({ scenario, onChange, onPreset, onRandom, onClose }) => {
+// While a run plays, the page renders for each picture. The parts that do not show the year stay as they are.
+const SimInputs = React.memo(({ scenario, onChange, onPreset, onRandom, onClose }) => {
   const field = key => <SimField key={key} name={key} meta={SIM_FIELDS[key]} value={scenario[key]} limits={VE2D.LIMITS[key]} onChange={value => onChange({ [key]: value })} />;
   const setFault = (index, patch) => onChange({ faults: scenario.faults.map((fault, i) => i === index ? { ...fault, ...patch } : fault) });
   const presetIds = Object.keys(VE2D.PRESETS);
@@ -548,7 +554,7 @@ const SimInputs = ({ scenario, onChange, onPreset, onRandom, onClose }) => {
       </SimGroup>
     </>
   );
-};
+});
 
 // ---------------------------------------------------------------- outcomes
 
@@ -686,7 +692,7 @@ const simPercentile = (sorted, p) => {
   return sorted[lower] + (sorted[upper] - sorted[lower]) * (position - lower);
 };
 
-const SimUncertainty = ({ scenario, onLoad, theme, hidden, reportRef }) => {
+const SimUncertainty = React.memo(({ scenario, onLoad, theme, hidden, reportRef }) => {
   const [specs, setSpecs] = useState(() => simDefaultUqSpecs(scenario));
   const [runs, setRuns] = useState(50);
   const [grid, setGrid] = useState('coarse');
@@ -823,7 +829,77 @@ const SimUncertainty = ({ scenario, onLoad, theme, hidden, reportRef }) => {
       </div>
     </div>
   );
+});
+
+// A function with one identity for the life of the page, that always runs the newest version.
+const simUseStable = fn => {
+  const newest = useRef(fn);
+  newest.current = fn;
+  return useRef((...args) => newest.current(...args)).current;
 };
+
+// ---------------------------------------------------------------- app bar
+
+const SimAppBar = React.memo(({ section, onSection, status, statusText, sheetOpen, onInputs, share, shareNotice, onShare, exportRef, exports, canExportGrid, canReport, view, paletteRef, paletteId, onPalette, theme, onTheme }) => {
+  const tabRefs = useRef({});
+  const onTabKey = event => {
+    const index = SIM_SECTIONS.findIndex(s => s.id === section);
+    const delta = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0;
+    if (!delta) return;
+    event.preventDefault();
+    const next = SIM_SECTIONS[(index + delta + SIM_SECTIONS.length) % SIM_SECTIONS.length].id;
+    onSection(next);
+    tabRefs.current[next]?.focus();
+  };
+  return (
+    <header className="sim-appbar">
+      <div className="sim-title">
+        <h1>VE simulator</h1>
+        <p>Vertical-equilibrium model of plume migration, trapping and leakage in a saline aquifer</p>
+      </div>
+      <div className="sim-sections" role="tablist" aria-label="Simulator sections" onKeyDown={onTabKey}>
+        {SIM_SECTIONS.map(item => (
+          <button key={item.id} id={`sim-tab-${item.id}`} ref={el => { tabRefs.current[item.id] = el; }} type="button" role="tab"
+            aria-selected={section === item.id} aria-controls={`sim-panel-${item.id}`} tabIndex={section === item.id ? 0 : -1}
+            onClick={() => onSection(item.id)}>{item.label}</button>
+        ))}
+      </div>
+      <div className="sim-actions">
+        <span className="sim-status-pill" data-state={status} role="status">{statusText}</span>
+        {section === 'simulator' && <button type="button" className="sim-button sim-inputs-trigger" onClick={onInputs} aria-expanded={sheetOpen} aria-controls="sim-inputs" aria-label="Inputs"><Icon name="sliders" size={15} /><span className="sim-button__label">Inputs</span></button>}
+        <button type="button" className="sim-button" onClick={onShare} aria-label={share === 'Share' ? 'Share: copy a link to this scenario' : share}><Icon name="link" size={15} /><span className="sim-button__label">{share}</span></button>
+        <span className="sim-sr-only" role="status" aria-live="polite">{shareNotice}</span>
+        <details className="sim-menu" ref={exportRef}>
+          <summary className="sim-button" aria-label="Export"><Icon name="download" size={15} /><span className="sim-button__label">Export</span></summary>
+          <div className="sim-menu__panel">
+            <button type="button" onClick={exports.inventory}>Inventory through time <small>CSV</small></button>
+            <button type="button" onClick={exports.grid} disabled={!canExportGrid}>Grid at this year <small>CSV</small></button>
+            <button type="button" onClick={exports.image}>Current view <small>{view === 'section' ? 'SVG' : 'PNG'}</small></button>
+            <button type="button" onClick={exports.report} disabled={!canReport}>Screening report <small>PDF</small></button>
+          </div>
+        </details>
+        <details className="sim-menu sim-palettes" ref={paletteRef}>
+          <summary className="sim-button" aria-label="Palette: choose the colours"><Icon name="palette" size={15} /><span className="sim-button__label">Palette</span></summary>
+          <fieldset className="sim-menu__panel">
+            <legend className="sim-sr-only">Colour palette</legend>
+            {SIM_PALETTES.map(option => (
+              <label key={option.id} className="sim-palette-option" data-active={option.id === paletteId}>
+                <input type="radio" name="sim-palette" value={option.id} checked={option.id === paletteId} onChange={() => onPalette(option.id)} />
+                <span className="sim-palette-swatch" style={{ background: `linear-gradient(90deg, ${option.ramp.join(', ')})` }} aria-hidden="true">
+                  {option.fluids.map(color => <i key={color} style={{ background: color }} />)}
+                </span>
+                <span>{option.label}<small>{option.hint}</small></span>
+              </label>
+            ))}
+          </fieldset>
+        </details>
+        <button type="button" className="sim-icon-button" onClick={() => onTheme(t => t === 'night' ? 'day' : 'night')} aria-label={theme === 'night' ? 'Switch to the day theme' : 'Switch to the night theme'}>
+          <Icon name="circle-half-stroke" size={15} />
+        </button>
+      </div>
+    </header>
+  );
+});
 
 // ---------------------------------------------------------------- page
 
@@ -846,7 +922,6 @@ const SimulatorPage = () => {
   const [sectionLine, setSectionLine] = useState(null);
   const [guideOpen, setGuideOpen] = useState(() => (simGuideShouldOpen() ? 'auto' : null));
   const autoplayed = useRef(false);
-  const tabRefs = useRef({});
 
   const run = useSimSimulation(scenario);
   // Keep showing the previous result until the new one has caught up with the
@@ -999,16 +1074,6 @@ const SimulatorPage = () => {
     simOpenReport(simReportHtml(data));
   };
 
-  const onTabKey = event => {
-    const index = SIM_SECTIONS.findIndex(s => s.id === section);
-    const delta = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0;
-    if (!delta) return;
-    event.preventDefault();
-    const next = SIM_SECTIONS[(index + delta + SIM_SECTIONS.length) % SIM_SECTIONS.length].id;
-    setSection(next);
-    tabRefs.current[next]?.focus();
-  };
-
   const loadRealization = realization => {
     setScenario(VE2D.normalizeScenario({ ...realization, preset: 'custom' }));
     setSection('simulator');
@@ -1016,63 +1081,36 @@ const SimulatorPage = () => {
     setPlaying(false);
   };
 
-  const line = sectionLine || (model ? simDefaultSectionLine(model) : null);
+  const onChange = simUseStable(update);
+  const onPreset = simUseStable(applyPreset);
+  const onRandom = simUseStable(randomise);
+  const onShare = simUseStable(copyLink);
+  const onPalette = simUseStable(choosePalette);
+  const onRealization = simUseStable(loadRealization);
+  const openInputs = simUseStable(() => setSheet('inputs'));
+  const closeSheet = simUseStable(() => setSheet(null));
+  const closeGuide = simUseStable(() => setGuideOpen(null));
+  const exports = useRef({}).current;
+  exports.inventory = simUseStable(exportInventory);
+  exports.grid = simUseStable(exportGrid);
+  exports.image = simUseStable(exportImage);
+  exports.report = simUseStable(exportReport);
+
+  const defaultLine = useMemo(() => (model ? simDefaultSectionLine(model) : null), [model]);
+  const line = sectionLine || defaultLine;
   const statusText = run.status === 'computing' ? `Computing… year ${computedYears}` : run.status === 'error' ? 'Run failed' : 'Up to date';
   const viewProps = { model, frame, palette, theme, layers, reducedMotion, scenario: shown.scenario || scenario, year: shownYear, playing };
 
   return (
     <div className="sim">
-      <header className="sim-appbar">
-        <div className="sim-title">
-          <h1>VE simulator</h1>
-          <p>Vertical-equilibrium model of plume migration, trapping and leakage in a saline aquifer</p>
-        </div>
-        <div className="sim-sections" role="tablist" aria-label="Simulator sections" onKeyDown={onTabKey}>
-          {SIM_SECTIONS.map(item => (
-            <button key={item.id} id={`sim-tab-${item.id}`} ref={el => { tabRefs.current[item.id] = el; }} type="button" role="tab"
-              aria-selected={section === item.id} aria-controls={`sim-panel-${item.id}`} tabIndex={section === item.id ? 0 : -1}
-              onClick={() => setSection(item.id)}>{item.label}</button>
-          ))}
-        </div>
-        <div className="sim-actions">
-          <span className="sim-status-pill" data-state={run.status} role="status">{statusText}</span>
-          {section === 'simulator' && <button type="button" className="sim-button sim-inputs-trigger" onClick={() => setSheet('inputs')} aria-expanded={sheet === 'inputs'} aria-controls="sim-inputs" aria-label="Inputs"><Icon name="sliders" size={15} /><span className="sim-button__label">Inputs</span></button>}
-          <button type="button" className="sim-button" onClick={copyLink} aria-label={share === 'Share' ? 'Share: copy a link to this scenario' : share}><Icon name="link" size={15} /><span className="sim-button__label">{share}</span></button>
-          <span className="sim-sr-only" role="status" aria-live="polite">{shareNotice}</span>
-          <details className="sim-menu" ref={exportRef}>
-            <summary className="sim-button" aria-label="Export"><Icon name="download" size={15} /><span className="sim-button__label">Export</span></summary>
-            <div className="sim-menu__panel">
-              <button type="button" onClick={exportInventory}>Inventory through time <small>CSV</small></button>
-              <button type="button" onClick={exportGrid} disabled={!frame}>Grid at this year <small>CSV</small></button>
-              <button type="button" onClick={exportImage}>Current view <small>{view === 'section' ? 'SVG' : 'PNG'}</small></button>
-              <button type="button" onClick={exportReport} disabled={!model || !row}>Screening report <small>PDF</small></button>
-            </div>
-          </details>
-          <details className="sim-menu sim-palettes" ref={paletteRef}>
-            <summary className="sim-button" aria-label="Palette: choose the colours"><Icon name="palette" size={15} /><span className="sim-button__label">Palette</span></summary>
-            <fieldset className="sim-menu__panel">
-              <legend className="sim-sr-only">Colour palette</legend>
-              {SIM_PALETTES.map(option => (
-                <label key={option.id} className="sim-palette-option" data-active={option.id === paletteId}>
-                  <input type="radio" name="sim-palette" value={option.id} checked={option.id === paletteId} onChange={() => choosePalette(option.id)} />
-                  <span className="sim-palette-swatch" style={{ background: `linear-gradient(90deg, ${option.ramp.join(', ')})` }} aria-hidden="true">
-                    {option.fluids.map(color => <i key={color} style={{ background: color }} />)}
-                  </span>
-                  <span>{option.label}<small>{option.hint}</small></span>
-                </label>
-              ))}
-            </fieldset>
-          </details>
-          <button type="button" className="sim-icon-button" onClick={() => setTheme(t => t === 'night' ? 'day' : 'night')} aria-label={theme === 'night' ? 'Switch to the day theme' : 'Switch to the night theme'}>
-            <Icon name="circle-half-stroke" size={15} />
-          </button>
-        </div>
-      </header>
+      <SimAppBar section={section} onSection={setSection} status={run.status} statusText={statusText} sheetOpen={sheet === 'inputs'} onInputs={openInputs}
+        share={share} shareNotice={shareNotice} onShare={onShare} exportRef={exportRef} exports={exports} canExportGrid={!!frame} canReport={!!(model && row)}
+        view={view} paletteRef={paletteRef} paletteId={paletteId} onPalette={onPalette} theme={theme} onTheme={setTheme} />
 
       {section === 'simulator' && (
         <div className="sim-workbench" id="sim-panel-simulator" role="tabpanel" aria-labelledby="sim-tab-simulator">
           <aside className="sim-rail sim-rail--inputs" id="sim-inputs" data-open={sheet === 'inputs'} aria-label="Scenario inputs">
-            <SimInputs scenario={scenario} onChange={update} onPreset={applyPreset} onRandom={randomise} onClose={() => setSheet(null)} />
+            <SimInputs scenario={scenario} onChange={onChange} onPreset={onPreset} onRandom={onRandom} onClose={closeSheet} />
           </aside>
           <div className="sim-sheet-backdrop" data-open={sheet === 'inputs'} onClick={() => setSheet(null)} aria-hidden="true" />
           <section className="sim-stage" aria-label="Reservoir views">
@@ -1092,7 +1130,7 @@ const SimulatorPage = () => {
               </div>
               {model && <SimLegend view={view} layers={layers} model={model} />}
             </div>
-            {view === 'map' && <SimFirstRun mode={guideOpen} onClose={() => setGuideOpen(null)} />}
+            {view === 'map' && <SimFirstRun mode={guideOpen} onClose={closeGuide} />}
             <SimTransport year={shownYear} years={model?.years || scenario.years} injYears={model?.injYears || scenario.injYears} computedYears={computedYears}
               playing={playing} speed={speed} onPlay={play} onSeek={seek} onSpeed={() => setSpeed(s => (s + 1) % SIM_SPEEDS.length)} />
           </section>
@@ -1101,7 +1139,7 @@ const SimulatorPage = () => {
           </aside>
         </div>
       )}
-      <SimUncertainty reportRef={uqReportRef} scenario={scenario} onLoad={loadRealization} theme={theme} hidden={section !== 'uncertainty'} />
+      <SimUncertainty reportRef={uqReportRef} scenario={scenario} onLoad={onRealization} theme={theme} hidden={section !== 'uncertainty'} />
       {section === 'method' && (
         <div className="sim-method" id="sim-panel-method" role="tabpanel" aria-labelledby="sim-tab-method">
           <GuidePage />

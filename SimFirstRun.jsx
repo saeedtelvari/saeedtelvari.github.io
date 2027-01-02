@@ -58,7 +58,7 @@ const SIM_GUIDE_CARDS = [
 
 // mode is null (closed), 'auto' (first visit) or 'button' (the Guide button opened it).
 // The automatic open does not move focus. The visitor keeps the normal Tab order.
-const SimFirstRun = ({ mode, onClose }) => {
+const SimFirstRun = React.memo(({ mode, onClose }) => {
   const open = !!mode;
   const byButton = mode === 'button';
   const [index, setIndex] = useState(0);
@@ -99,6 +99,6 @@ const SimFirstRun = ({ mode, onClose }) => {
       </div>
     </div>
   );
-};
+});
 
 Object.assign(window, { SimFirstRun, simGuideShouldOpen, SIM_GUIDE_KEY });

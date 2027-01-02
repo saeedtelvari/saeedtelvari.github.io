@@ -54,7 +54,8 @@ const simPrepareCanvas = (canvas, width, height) => {
 
 // Join marching-squares segments into polylines (for smooth strokes and labels).
 const simChainSegments = segments => {
-  const key = (x, y) => `${Math.round(x * 1e4)},${Math.round(y * 1e4)}`;
+  // Both numbers in one: a position is below 2^21 steps, so the sum is exact.
+  const key = (x, y) => Math.round(x * 1e4) * 2097152 + Math.round(y * 1e4);
   const ends = new Map();
   const count = segments.length / 4;
   const used = new Uint8Array(count);
@@ -137,7 +138,7 @@ const simSampleField = (model, values, x, y) => {
 
 // ---------------------------------------------------------------- legend & layers
 
-const SimLegend = ({ view, layers, model }) => {
+const SimLegend = React.memo(({ view, layers, model }) => {
   // Depth range of the aquifer top, for the colour key and the contour note of the map.
   const depthRange = useMemo(() => {
     let lo = Infinity;
@@ -176,9 +177,9 @@ const SimLegend = ({ view, layers, model }) => {
       ))}
     </div>
   );
-};
+});
 
-const SimLayersMenu = ({ layers, onChange, view }) => {
+const SimLayersMenu = React.memo(({ layers, onChange, view }) => {
   const options = [
     ['contours', 'Depth contours'],
     ['traps', 'Structural traps'],
@@ -197,7 +198,7 @@ const SimLayersMenu = ({ layers, onChange, view }) => {
       </div>
     </details>
   );
-};
+});
 
 // ---------------------------------------------------------------- readout
 
@@ -304,11 +305,21 @@ const SimMapView = ({ model, frame, palette, layers, reducedMotion, line, onLine
   const toX = i => layout.sx((i + 0.5) * model.dx);
   const toY = j => layout.sy((j + 0.5) * model.dy);
 
+  // A web font can arrive after the first picture. The still layers hold text, so they are then drawn again.
+  const [fonts, setFonts] = useState(0);
   useEffect(() => {
-    if (!layout || !frame) return;
-    const ctx = simPrepareCanvas(canvasRef.current, size.width, size.height);
-    const { nx, ny, H, zt, zSpill } = model;
-    ctx.clearRect(0, 0, size.width, size.height);
+    const arrived = () => setFonts(count => count + 1);
+    document.fonts?.addEventListener?.('loadingdone', arrived);
+    return () => document.fonts?.removeEventListener?.('loadingdone', arrived);
+  }, []);
+
+  // The parts of the map that stay the same while the run plays: below the plume and above it.
+  const stillLayer = paint => {
+    const canvas = document.createElement('canvas');
+    paint(simPrepareCanvas(canvas, size.width, size.height));
+    return canvas;
+  };
+  const below = useMemo(() => layout && stillLayer(ctx => {
     ctx.fillStyle = palette.stage;
     ctx.fillRect(0, 0, size.width, size.height);
     ctx.imageSmoothingEnabled = true;
@@ -345,6 +356,146 @@ const SimMapView = ({ model, frame, palette, layers, reducedMotion, line, onLine
         }
       }
     }
+    ctx.restore();
+  }), [layout, statics, layers.contours, palette, fonts]);
+
+  // The numbers of the faults that leak now.
+  const leaks = model.faults.map((_, index) => index).filter(index => frame?.leaking?.[index]).join();
+  const injectsNow = reducedMotion && year < model.injYears;
+  const above = useMemo(() => layout && stillLayer(ctx => {
+    // Faults with ticks on the downthrown (hanging-wall) side.
+    model.faults.forEach((fault, index) => {
+      const [x0, y0, x1, y1] = model.faultLines[index];
+      const sealing = fault.trans === 0 || fault.throw >= model.H;
+      const leaking = leaks.split(',').includes(String(index));
+      ctx.save();
+      ctx.lineCap = 'round';
+      if (leaking) {
+        ctx.strokeStyle = palette.glowLeaked;
+        ctx.lineWidth = 6;
+        ctx.globalAlpha = 0.35;
+        ctx.beginPath(); ctx.moveTo(layout.sx(x0), layout.sy(y0)); ctx.lineTo(layout.sx(x1), layout.sy(y1)); ctx.stroke();
+        ctx.globalAlpha = 1;
+      }
+      ctx.strokeStyle = leaking ? palette.glowLeaked : palette.ink;
+      ctx.lineWidth = 2.2;
+      ctx.setLineDash(sealing ? [] : [9, 5]);
+      ctx.beginPath(); ctx.moveTo(layout.sx(x0), layout.sy(y0)); ctx.lineTo(layout.sx(x1), layout.sy(y1)); ctx.stroke();
+      ctx.setLineDash([]);
+      const [nxv, nyv] = simFaultNormal(fault);
+      const length = Math.hypot(x1 - x0, y1 - y0);
+      const spacing = Math.max(300, 26 / layout.scale);
+      ctx.lineWidth = 1.6;
+      for (let s = spacing / 2; s < length; s += spacing) {
+        const px = x0 + (x1 - x0) * s / length;
+        const py = y0 + (y1 - y0) * s / length;
+        ctx.beginPath();
+        ctx.moveTo(layout.sx(px), layout.sy(py));
+        ctx.lineTo(layout.sx(px) + nxv * 6, layout.sy(py) - nyv * 6);
+        ctx.stroke();
+      }
+      const top = y1 > y0 ? [x1, y1] : [x0, y0];
+      ctx.fillStyle = leaking ? palette.glowLeaked : palette.ink;
+      ctx.font = `600 12px ${palette.font}`;
+      ctx.textAlign = 'center';
+      ctx.fillText(`F${index + 1}`, layout.sx(top[0]), layout.sy(top[1]) - 8);
+      ctx.restore();
+    });
+
+    // Section line A–A′.
+    if (line) {
+      ctx.save();
+      ctx.strokeStyle = palette.ink;
+      ctx.setLineDash([4, 4]);
+      ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.moveTo(layout.sx(line.x0), layout.sy(line.y0)); ctx.lineTo(layout.sx(line.x1), layout.sy(line.y1)); ctx.stroke();
+      ctx.setLineDash([]);
+      [[line.x0, line.y0, 'A'], [line.x1, line.y1, 'A′']].forEach(([x, y, label]) => {
+        ctx.fillStyle = palette.surface;
+        ctx.strokeStyle = palette.ink;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.arc(layout.sx(x), layout.sy(y), 9, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = palette.ink;
+        ctx.font = `700 10px ${palette.font}`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(label, layout.sx(x), layout.sy(y) + 0.5);
+      });
+      ctx.restore();
+    }
+
+    // Injector symbol.
+    const wellX = drag?.kind === 'well' ? drag.x : model.wellX;
+    const wellY = drag?.kind === 'well' ? drag.y : model.wellY;
+    ctx.save();
+    ctx.fillStyle = palette.surface;
+    ctx.strokeStyle = palette.ink;
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(layout.sx(wellX), layout.sy(wellY), 7, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = palette.ink;
+    ctx.beginPath(); ctx.arc(layout.sx(wellX), layout.sy(wellY), 2.5, 0, Math.PI * 2); ctx.fill();
+    ctx.font = `700 12px ${palette.font}`;
+    ctx.textAlign = 'left';
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = palette.stage;
+    ctx.strokeText('INJ-1', layout.sx(wellX) + 11, layout.sy(wellY) - 9);
+    ctx.fillText('INJ-1', layout.sx(wellX) + 11, layout.sy(wellY) - 9);
+    if (injectsNow) {
+      ctx.strokeStyle = palette.glowFree;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.arc(layout.sx(wellX), layout.sy(wellY), 14, 0, Math.PI * 2); ctx.stroke();
+    }
+    ctx.restore();
+
+    // Frame, kilometre ticks, scale bar and north arrow.
+    ctx.save();
+    ctx.strokeStyle = palette.rule;
+    ctx.lineWidth = 1;
+    ctx.strokeRect(layout.ox, layout.oy, layout.w, layout.h);
+    ctx.fillStyle = palette.inkFaint;
+    ctx.font = `11px ${palette.mono}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'top';
+    for (let km = 0; km <= model.Lx / 1000; km += 2) ctx.fillText(String(km), layout.sx(km * 1000), layout.oy + layout.h + 6);
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'middle';
+    for (let km = 0; km <= model.Ly / 1000; km += 2) ctx.fillText(String(km), layout.ox - 6, layout.sy(km * 1000));
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'top';
+    ctx.fillText('km', layout.ox + layout.w + 12, layout.oy + layout.h + 6);
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'bottom';
+    ctx.fillText('km', layout.ox - 6, layout.oy - 8);
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'top';
+    const bar = 5000 * layout.scale;
+    const bx = layout.ox + 14;
+    const by = layout.oy + layout.h - 16;
+    ctx.fillStyle = palette.ink;
+    ctx.fillRect(bx, by, bar, 3);
+    ctx.font = `600 11px ${palette.font}`;
+    ctx.textBaseline = 'bottom';
+    ctx.fillText('5 km', bx, by - 3);
+    const ax = layout.ox + layout.w - 20;
+    const ay = layout.oy + layout.h - 44;
+    ctx.beginPath(); ctx.moveTo(ax, ay - 12); ctx.lineTo(ax + 6, ay + 6); ctx.lineTo(ax, ay + 2); ctx.lineTo(ax - 6, ay + 6); ctx.closePath(); ctx.fill();
+    ctx.textAlign = 'center';
+    ctx.fillText('N', ax, ay - 14);
+    ctx.restore();
+  }), [layout, leaks, line, drag, palette, injectsNow, fonts]);
+
+  useEffect(() => {
+    if (!layout || !frame) return;
+    const ctx = simPrepareCanvas(canvasRef.current, size.width, size.height);
+    const { nx, ny, H, zt, zSpill } = model;
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(below, 0, 0, size.width, size.height);
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(layout.ox, layout.oy, layout.w, layout.h);
+    ctx.clip();
 
     // Field rasters at cell resolution, upscaled smoothly.
     plumeCanvas.width = nx;
@@ -428,6 +579,7 @@ const SimMapView = ({ model, frame, palette, layers, reducedMotion, line, onLine
         ctx.fillStyle = palette.accent;
         ctx.lineWidth = 1;
         ctx.font = `11px ${palette.mono}`;
+        if (layers.contours) { ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; }
         for (let level = step; level < pMax / 1e5; level += step) {
           const lines = simChainSegments(VE2D.contourSegments(frame.p, nx, ny, level * 1e5));
           for (const points of lines) {
@@ -440,126 +592,8 @@ const SimMapView = ({ model, frame, palette, layers, reducedMotion, line, onLine
     }
     ctx.restore();
 
-    // Faults with ticks on the downthrown (hanging-wall) side.
-    model.faults.forEach((fault, index) => {
-      const [x0, y0, x1, y1] = model.faultLines[index];
-      const sealing = fault.trans === 0 || fault.throw >= model.H;
-      const leaking = frame.leaking?.[index];
-      ctx.save();
-      ctx.lineCap = 'round';
-      if (leaking) {
-        ctx.strokeStyle = palette.glowLeaked;
-        ctx.lineWidth = 6;
-        ctx.globalAlpha = 0.35;
-        ctx.beginPath(); ctx.moveTo(layout.sx(x0), layout.sy(y0)); ctx.lineTo(layout.sx(x1), layout.sy(y1)); ctx.stroke();
-        ctx.globalAlpha = 1;
-      }
-      ctx.strokeStyle = leaking ? palette.glowLeaked : palette.ink;
-      ctx.lineWidth = 2.2;
-      ctx.setLineDash(sealing ? [] : [9, 5]);
-      ctx.beginPath(); ctx.moveTo(layout.sx(x0), layout.sy(y0)); ctx.lineTo(layout.sx(x1), layout.sy(y1)); ctx.stroke();
-      ctx.setLineDash([]);
-      const [nxv, nyv] = simFaultNormal(fault);
-      const length = Math.hypot(x1 - x0, y1 - y0);
-      const spacing = Math.max(300, 26 / layout.scale);
-      ctx.lineWidth = 1.6;
-      for (let s = spacing / 2; s < length; s += spacing) {
-        const px = x0 + (x1 - x0) * s / length;
-        const py = y0 + (y1 - y0) * s / length;
-        ctx.beginPath();
-        ctx.moveTo(layout.sx(px), layout.sy(py));
-        ctx.lineTo(layout.sx(px) + nxv * 6, layout.sy(py) - nyv * 6);
-        ctx.stroke();
-      }
-      const top = y1 > y0 ? [x1, y1] : [x0, y0];
-      ctx.fillStyle = leaking ? palette.glowLeaked : palette.ink;
-      ctx.font = `600 12px ${palette.font}`;
-      ctx.textAlign = 'center';
-      ctx.fillText(`F${index + 1}`, layout.sx(top[0]), layout.sy(top[1]) - 8);
-      ctx.restore();
-    });
-
-    // Section line A–A′.
-    if (line) {
-      ctx.save();
-      ctx.strokeStyle = palette.ink;
-      ctx.setLineDash([4, 4]);
-      ctx.lineWidth = 1.2;
-      ctx.beginPath(); ctx.moveTo(layout.sx(line.x0), layout.sy(line.y0)); ctx.lineTo(layout.sx(line.x1), layout.sy(line.y1)); ctx.stroke();
-      ctx.setLineDash([]);
-      [[line.x0, line.y0, 'A'], [line.x1, line.y1, 'A′']].forEach(([x, y, label]) => {
-        ctx.fillStyle = palette.surface;
-        ctx.strokeStyle = palette.ink;
-        ctx.lineWidth = 1.5;
-        ctx.beginPath(); ctx.arc(layout.sx(x), layout.sy(y), 9, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-        ctx.fillStyle = palette.ink;
-        ctx.font = `700 10px ${palette.font}`;
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText(label, layout.sx(x), layout.sy(y) + 0.5);
-      });
-      ctx.restore();
-    }
-
-    // Injector symbol.
-    const wellX = drag?.kind === 'well' ? drag.x : model.wellX;
-    const wellY = drag?.kind === 'well' ? drag.y : model.wellY;
-    ctx.save();
-    ctx.fillStyle = palette.surface;
-    ctx.strokeStyle = palette.ink;
-    ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.arc(layout.sx(wellX), layout.sy(wellY), 7, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = palette.ink;
-    ctx.beginPath(); ctx.arc(layout.sx(wellX), layout.sy(wellY), 2.5, 0, Math.PI * 2); ctx.fill();
-    ctx.font = `700 12px ${palette.font}`;
-    ctx.textAlign = 'left';
-    ctx.lineWidth = 3;
-    ctx.strokeStyle = palette.stage;
-    ctx.strokeText('INJ-1', layout.sx(wellX) + 11, layout.sy(wellY) - 9);
-    ctx.fillText('INJ-1', layout.sx(wellX) + 11, layout.sy(wellY) - 9);
-    if (reducedMotion && year < model.injYears) {
-      ctx.strokeStyle = palette.glowFree;
-      ctx.lineWidth = 1.5;
-      ctx.beginPath(); ctx.arc(layout.sx(wellX), layout.sy(wellY), 14, 0, Math.PI * 2); ctx.stroke();
-    }
-    ctx.restore();
-
-    // Frame, kilometre ticks, scale bar and north arrow.
-    ctx.save();
-    ctx.strokeStyle = palette.rule;
-    ctx.lineWidth = 1;
-    ctx.strokeRect(layout.ox, layout.oy, layout.w, layout.h);
-    ctx.fillStyle = palette.inkFaint;
-    ctx.font = `11px ${palette.mono}`;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'top';
-    for (let km = 0; km <= model.Lx / 1000; km += 2) ctx.fillText(String(km), layout.sx(km * 1000), layout.oy + layout.h + 6);
-    ctx.textAlign = 'right';
-    ctx.textBaseline = 'middle';
-    for (let km = 0; km <= model.Ly / 1000; km += 2) ctx.fillText(String(km), layout.ox - 6, layout.sy(km * 1000));
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'top';
-    ctx.fillText('km', layout.ox + layout.w + 12, layout.oy + layout.h + 6);
-    ctx.textAlign = 'right';
-    ctx.textBaseline = 'bottom';
-    ctx.fillText('km', layout.ox - 6, layout.oy - 8);
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'top';
-    const bar = 5000 * layout.scale;
-    const bx = layout.ox + 14;
-    const by = layout.oy + layout.h - 16;
-    ctx.fillStyle = palette.ink;
-    ctx.fillRect(bx, by, bar, 3);
-    ctx.font = `600 11px ${palette.font}`;
-    ctx.textBaseline = 'bottom';
-    ctx.fillText('5 km', bx, by - 3);
-    const ax = layout.ox + layout.w - 20;
-    const ay = layout.oy + layout.h - 44;
-    ctx.beginPath(); ctx.moveTo(ax, ay - 12); ctx.lineTo(ax + 6, ay + 6); ctx.lineTo(ax, ay + 2); ctx.lineTo(ax - 6, ay + 6); ctx.closePath(); ctx.fill();
-    ctx.textAlign = 'center';
-    ctx.fillText('N', ax, ay - 14);
-    ctx.restore();
-  }, [layout, frame, statics, layers, line, drag, palette, reducedMotion, year < model.injYears]);
+    ctx.drawImage(above, 0, 0, size.width, size.height);
+  }, [layout, frame, statics, layers, below, above, palette]);
 
   // Motion layer: flow particles along the CO2 flux, injection pulse, leak beacons.
   // The field is refreshed per frame; the particles persist across frames.

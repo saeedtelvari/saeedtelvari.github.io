@@ -618,7 +618,16 @@ const HkBoard = () => {
   const feedRef = useRef(null);
   const upto = log.filter(e => e.t <= t);
   const llmNo = useMemo(() => { const m = new Map(); let n = 0; log.forEach(e => { if (e.k === 'llm') m.set(e, ++n); }); return m; }, [log]);
-  useEffect(() => { const f = feedRef.current; if (f) f.scrollTop = f.scrollHeight; }, [upto.length, which]);
+  // The log has no layout while the browser skips its section. It goes to its end when the section comes near the screen.
+  const near = useRef(!('contentVisibility' in document.documentElement.style));
+  const toEnd = () => { const f = feedRef.current; if (f && near.current) f.scrollTop = f.scrollHeight; };
+  useEffect(() => {
+    const section = feedRef.current.closest('.hk-section');
+    const turn = event => { near.current = !event.skipped; toEnd(); };
+    section.addEventListener('contentvisibilityautostatechange', turn);
+    return () => section.removeEventListener('contentvisibilityautostatechange', turn);
+  }, []);
+  useEffect(toEnd, [upto.length, which]);
 
   // The bar: drag or click to move. Moving does not pause; the play button does.
   const TW = 1000;

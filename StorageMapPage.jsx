@@ -116,20 +116,68 @@ const SMAP_TARGET = 17;
 
 // Marks that would touch become one group with a count. The distances use only the scale, so a drag does not change the groups.
 // The chosen sites (one, or two for a comparison) stay alone. Each item has a site; a group also has its members.
+// A mark can touch only a mark in its own cell or in a cell beside it, because a cell is as wide as the longest reach of two groups.
+const SMAP_CELL = 43;
+const SMAP_BINS = 4096;
+const smapBin = (cx, cy) => (Math.imul(cx, 73856093) ^ Math.imul(cy, 19349663)) & (SMAP_BINS - 1);
+const smapHeads = new Int32Array(SMAP_BINS);
 const smapGroups = (points, chosenIds) => {
+  const chosen = [].concat(chosenIds);
   const items = [];
-  const isChosen = site => [].concat(chosenIds).includes(site.id);
-  const touch = (one, two) => {
-    const reach = smapRadius(one.members.length) + smapRadius(two.members.length) + 3;
-    return Math.abs(one.px - two.px) < reach && Math.abs(one.py - two.py) < reach && Math.hypot(one.px - two.px, one.py - two.py) < reach;
+  // Each bin is a chain of item numbers: smapHeads has the first one, and next has the one after it.
+  const next = new Int32Array(points.length);
+  smapHeads.fill(-1);
+  const link = item => {
+    item.cx = Math.floor(item.px / SMAP_CELL);
+    item.cy = Math.floor(item.py / SMAP_CELL);
+    const bin = smapBin(item.cx, item.cy);
+    next[item.k] = smapHeads[bin];
+    smapHeads[bin] = item.k;
   };
-  points.forEach(point => {
-    const item = { alone: isChosen(point.site), members: [point.site], px: point.px, py: point.py };
-    const near = !item.alone && items.find(other => !other.alone && touch(other, item));
-    if (!near) { items.push(item); return; }
-    near.members.push(point.site);
-    near.px += (point.px - near.px) / near.members.length;
-    near.py += (point.py - near.py) / near.members.length;
+  const unlink = item => {
+    const bin = smapBin(item.cx, item.cy);
+    if (smapHeads[bin] === item.k) { smapHeads[bin] = next[item.k]; return; }
+    let k = smapHeads[bin];
+    while (next[k] !== item.k) k = next[k];
+    next[k] = next[item.k];
+  };
+  const moved = item => {
+    if (Math.floor(item.px / SMAP_CELL) === item.cx && Math.floor(item.py / SMAP_CELL) === item.cy) return;
+    unlink(item);
+    link(item);
+  };
+  // The first item of the list that touches this one.
+  const firstNear = (px, py, r, self) => {
+    const [cx, cy] = [Math.floor(px / SMAP_CELL), Math.floor(py / SMAP_CELL)];
+    let best = -1;
+    for (let x = cx - 1; x <= cx + 1; x++) {
+      for (let y = cy - 1; y <= cy + 1; y++) {
+        for (let k = smapHeads[smapBin(x, y)]; k >= 0; k = next[k]) {
+          if (k === self || (best >= 0 && k >= best)) continue;
+          const reach = r + items[k].r + 3;
+          const [dx, dy] = [px - items[k].px, py - items[k].py];
+          if (dx * dx + dy * dy < reach * reach) best = k;
+        }
+      }
+    }
+    return best;
+  };
+  points.forEach(({ site, px, py }) => {
+    const alone = chosen.includes(site.id);
+    const k = alone ? -1 : firstNear(px, py, 8.5, -1);
+    if (k < 0) {
+      const item = { k: items.length, alone, members: [site], px, py, r: 8.5, cx: 0, cy: 0, gone: false };
+      items.push(item);
+      // A chosen site joins no group, so the chains do not have it.
+      if (!alone) link(item);
+      return;
+    }
+    const near = items[k];
+    near.members.push(site);
+    near.px += (px - near.px) / near.members.length;
+    near.py += (py - near.py) / near.members.length;
+    near.r = smapRadius(near.members.length);
+    moved(near);
   });
   // Two groups that touch become one group. A group also takes a mark that it covers.
   const join = () => {
@@ -137,18 +185,17 @@ const smapGroups = (points, chosenIds) => {
       again = false;
       for (let a = 0; a < items.length; a++) {
         const one = items[a];
-        if (one.alone || one.members.length < 2) continue;
-        for (let b = 0; b < items.length; b++) {
+        if (one.gone || one.alone || one.members.length < 2) continue;
+        for (let b = firstNear(one.px, one.py, one.r, a); b >= 0; b = firstNear(one.px, one.py, one.r, a)) {
           const two = items[b];
-          if (a === b || two.alone || !touch(one, two)) continue;
           const all = one.members.length + two.members.length;
           one.px += (two.px - one.px) * two.members.length / all;
           one.py += (two.py - one.py) * two.members.length / all;
           one.members.push(...two.members);
-          items.splice(b, 1);
-          if (b < a) a--;
-          // The group moved, so it can touch a mark from the start of the list.
-          b = -1;
+          one.r = smapRadius(all);
+          unlink(two);
+          two.gone = true;
+          moved(one);
           again = true;
         }
       }
@@ -156,21 +203,21 @@ const smapGroups = (points, chosenIds) => {
   };
   join();
   // A chosen mark must not cover the number of a group, so the group moves a little to the side. There it can touch another group.
-  items.filter(item => item.alone).forEach(chosen => {
-    const reach = item => SMAP_TARGET + smapRadius(item.members.length);
+  items.filter(item => item.alone).forEach(mark => {
     for (let round = 0; round < 3; round++) {
-      const close = items.filter(item => item.members.length > 1 && Math.hypot(item.px - chosen.px, item.py - chosen.py) < reach(item));
+      const close = items.filter(item => !item.gone && item.members.length > 1 && Math.hypot(item.px - mark.px, item.py - mark.py) < SMAP_TARGET + item.r);
       if (!close.length) break;
       close.forEach(item => {
-        const far = Math.hypot(item.px - chosen.px, item.py - chosen.py);
-        const [dx, dy] = far > 0.5 ? [(item.px - chosen.px) / far, (item.py - chosen.py) / far] : [0, 1];
-        item.px = chosen.px + dx * (reach(item) + 0.1);
-        item.py = chosen.py + dy * (reach(item) + 0.1);
+        const far = Math.hypot(item.px - mark.px, item.py - mark.py);
+        const [dx, dy] = far > 0.5 ? [(item.px - mark.px) / far, (item.py - mark.py) / far] : [0, 1];
+        item.px = mark.px + dx * (SMAP_TARGET + item.r + 0.1);
+        item.py = mark.py + dy * (SMAP_TARGET + item.r + 0.1);
+        moved(item);
       });
       join();
     }
   });
-  return items.map(({ members, px, py }) => members.length === 1
+  return items.filter(item => !item.gone).map(({ members, px, py }) => members.length === 1
     ? { site: members[0], px, py }
     : { site: { id: 'group-' + members[0].id, name: '' }, members, px, py });
 };
@@ -212,7 +259,7 @@ const smapFind = (sites, text, most = 7) => {
     if (name.includes(wanted) || (site.aka || []).some(other => smapPlain(other).includes(wanted))) return 1;
     return smapPlain(site.country).startsWith(wanted) ? 2 : 9;
   };
-  return sites.map(site => [rank(site), site]).filter(([k]) => k < 9).sort((a, b) => a[0] - b[0] || a[1].name.localeCompare(b[1].name)).slice(0, most).map(([, site]) => site);
+  return sites.map(site => [rank(site), site]).filter(([k]) => k < 9).sort((a, b) => a[0] - b[0] || SMAP_ORDER.compare(a[1].name, b[1].name)).slice(0, most).map(([, site]) => site);
 };
 
 const smapHits = (a, b) => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1];
@@ -258,23 +305,37 @@ const smapPlates = (items, chosenIds, w, h, blocks = []) => {
 };
 
 // Names that fit. A name does not cover another name, a mark or a button. The site firstId comes first.
+const SMAP_PLACES = [['start', 13, 0], ['end', -13, 0], ['middle', 0, -20], ['middle', 0, 20]];
 const smapLabels = (points, firstId, w, h, marks = points, blocks = []) => {
-  const placed = blocks.slice();
-  const ordered = points.slice().sort((a, b) => (b.site.id === firstId) - (a.site.id === firstId));
   const labels = [];
-  ordered.forEach(({ site, px, py }) => {
+  if (!points.length) return labels;
+  const placed = blocks.slice();
+  // The box of each mark, as four numbers: left, top, right, bottom.
+  const edges = new Float64Array(marks.length * 4);
+  marks.forEach((mark, k) => edges.set(smapMarkBox(mark), k * 4));
+  const free = (box, site) => {
+    for (let k = 0; k < placed.length; k++) if (smapHits(box, placed[k])) return false;
+    for (let k = 0, e = 0; k < marks.length; k++, e += 4) {
+      if (box[0] < edges[e + 2] && box[2] > edges[e] && box[1] < edges[e + 3] && box[3] > edges[e + 1] && marks[k].site !== site) return false;
+    }
+    return true;
+  };
+  const add = ({ site, px, py }) => {
     if (px < 0 || py < 0 || px > w || py > h) return;
     const width = site.name.length * 7 + 4;
-    const free = [['start', 13, 0], ['end', -13, 0], ['middle', 0, -20], ['middle', 0, 20]].map(([anchor, ox, oy]) => {
+    for (const [anchor, ox, oy] of SMAP_PLACES) {
       const x = px + ox;
       const left = anchor === 'start' ? x : anchor === 'end' ? x - width : x - width / 2;
-      return { anchor, x, y: py + oy + 4.5, box: [left, py + oy - 9, left + width, py + oy + 9] };
-    }).find(({ box }) => box[0] >= 3 && box[2] <= w - 3 && box[1] >= 3 && box[3] <= h - 3 && !placed.some(other => smapHits(box, other))
-      && !marks.some(other => other.site !== site && smapHits(box, smapMarkBox(other))));
-    if (!free) return;
-    placed.push(free.box);
-    labels.push({ id: site.id, name: site.name, ...free });
-  });
+      const box = [left, py + oy - 9, left + width, py + oy + 9];
+      if (box[0] < 3 || box[2] > w - 3 || box[1] < 3 || box[3] > h - 3 || !free(box, site)) continue;
+      placed.push(box);
+      labels.push({ id: site.id, name: site.name, anchor, x, y: py + oy + 4.5, box });
+      return;
+    }
+  };
+  const first = firstId ? points.find(({ site }) => site.id === firstId) : null;
+  if (first) add(first);
+  points.forEach(point => { if (point !== first) add(point); });
   return labels;
 };
 
@@ -284,55 +345,99 @@ const smapGrid = (view, w, h) => {
   const lines = [];
   for (let degrees = -180; degrees <= 180; degrees += step) {
     const x = (degrees - view.x) * view.s + w / 2;
-    if (x > 0 && x < w) lines.push(`M${x.toFixed(1)} 0V${h}`);
+    if (x > 0 && x < w) lines.push([x, 0, x, h]);
     if (Math.abs(degrees) > 80) continue;
     const y = (smapY(degrees) - view.y) * view.s + h / 2;
-    if (y > 0 && y < h) lines.push(`M0 ${y.toFixed(1)}H${w}`);
+    if (y > 0 && y < h) lines.push([0, y, w, y]);
   }
-  return lines.join('');
+  return lines;
 };
 
-// TopoJSON to one SVG path in map units.
-const smapLandPath = topology => {
+// The land is a list of rings. at has the points in map units: x, y, x, y. box is [left, top, right, bottom].
+// of is the number of the land that a lake is in, or -1. A lake must be in the same path as its land.
+// cut, where a ring has it, marks each point whose line from the point before it is a cut at the side of a part, and not a coast.
+const smapRing = (at, of = -1, cut = null) => {
+  const box = [Infinity, Infinity, -Infinity, -Infinity];
+  for (let k = 0; k < at.length; k += 2) {
+    if (at[k] < box[0]) box[0] = at[k];
+    if (at[k] > box[2]) box[2] = at[k];
+    if (at[k + 1] < box[1]) box[1] = at[k + 1];
+    if (at[k + 1] > box[3]) box[3] = at[k + 1];
+  }
+  return { at, of, cut, box };
+};
+
+// TopoJSON to rings.
+const smapLandRings = topology => {
   const { scale, translate } = topology.transform;
   const arcs = topology.arcs.map(arc => {
     let x = 0;
     let y = 0;
     return arc.map(([dx, dy]) => { x += dx; y += dy; return [x * scale[0] + translate[0], y * scale[1] + translate[1]]; });
   });
-  const parts = [];
-  const addRing = indexes => {
+  const rings = [];
+  const addRing = (indexes, of) => {
     const ring = [];
     indexes.forEach(index => {
       const points = index < 0 ? arcs[~index].slice().reverse() : arcs[index];
       points.forEach((point, k) => { if (k > 0 || ring.length === 0) ring.push(point); });
     });
     // Antarctica is below the map.
-    if (ring.every(point => point[1] < -58)) return;
+    if (ring.every(point => point[1] < -58)) return -1;
     // A ring that crosses the date line runs on without a jump. Then it is drawn on both sides of the map.
+    const at = new Float64Array(ring.length * 2);
     let turn = 0;
-    const flat = ring.map(([lon, lat], k) => {
-      if (k > 0) {
-        const jump = lon - ring[k - 1][0];
-        if (jump > 180) turn -= 360;
-        else if (jump < -180) turn += 360;
-      }
-      return [lon + turn, smapY(smapClamp(lat, -84, 84))];
+    ring.forEach(([lon, lat], k) => {
+      const jump = k > 0 ? lon - ring[k - 1][0] : 0;
+      if (jump > 180) turn -= 360;
+      else if (jump < -180) turn += 360;
+      at[k * 2] = lon + turn;
+      at[k * 2 + 1] = smapY(smapClamp(lat, -84, 84));
     });
-    const west = Math.min(...flat.map(point => point[0]));
-    const east = Math.max(...flat.map(point => point[0]));
-    [0, west < -180.01 ? 360 : 0, east > 180.01 ? -360 : 0].filter((shift, k) => k === 0 || shift).forEach(shift => {
-      parts.push('M' + flat.map(([x, y]) => (x + shift).toFixed(2) + ' ' + y.toFixed(2)).join('L') + 'Z');
-    });
+    const land = smapRing(at, of);
+    const number = rings.push(land) - 1;
+    [land.box[0] < -180.01 ? 360 : 0, land.box[2] > 180.01 ? -360 : 0].filter(Boolean).forEach(shift => rings.push(smapRing(at.map((value, k) => (k % 2 ? value : value + shift)))));
+    return number;
+  };
+  // The first ring of a polygon is the land, and the other rings are its lakes.
+  const addPolygon = ([land, ...lakes]) => {
+    const number = addRing(land, -1);
+    if (number >= 0) lakes.forEach(lake => addRing(lake, number));
   };
   const visit = geometry => {
     if (geometry.type === 'GeometryCollection') geometry.geometries.forEach(visit);
-    else if (geometry.type === 'Polygon') geometry.arcs.forEach(addRing);
-    else if (geometry.type === 'MultiPolygon') geometry.arcs.forEach(polygon => polygon.forEach(addRing));
+    else if (geometry.type === 'Polygon') addPolygon(geometry.arcs);
+    else if (geometry.type === 'MultiPolygon') geometry.arcs.forEach(addPolygon);
   };
   Object.values(topology.objects).forEach(visit);
-  return parts.join('');
+  return rings;
 };
+
+// Cut a ring at the four sides of a box (Sutherland-Hodgman). A point on a side can stay two times, and the shape is the same.
+const smapClip = (at, box) => {
+  let from = at;
+  for (let side = 0; side < 4; side++) {
+    const [axis, limit, sign] = [side % 2, box[side], side < 2 ? 1 : -1];
+    const to = [];
+    for (let k = 0; k < from.length; k += 2) {
+      const b = (k || from.length) - 2;
+      const [now, before] = [(from[k + axis] - limit) * sign, (from[b + axis] - limit) * sign];
+      if ((now >= 0) !== (before >= 0)) {
+        const t = before / (before - now);
+        to.push(from[b] + (from[k] - from[b]) * t, from[b + 1] + (from[k + 1] - from[b + 1]) * t);
+      }
+      if (now >= 0) to.push(from[k], from[k + 1]);
+    }
+    from = to;
+  }
+  return from;
+};
+// The land in a box as one SVG path.
+const smapRingPath = (rings, box) => rings.filter(ring => smapHits(ring.box, box)).map(ring => smapClip(ring.at, box)).filter(at => at.length > 4).map(at => {
+  let path = '';
+  for (let k = 0; k < at.length; k += 2) path += (k ? 'L' : 'M') + at[k].toFixed(2) + ' ' + at[k + 1].toFixed(3);
+  return path + 'Z';
+}).join('');
 
 // The parts of the finer coast that the picture shows.
 const smapPartsIn = (view, w, h) => {
@@ -341,26 +446,29 @@ const smapPartsIn = (view, w, h) => {
   return SMAP_PARTS.filter(([, [west, south, east, north]]) => west < right && east > left && smapY(north) < bottom && smapY(south) > top).map(([name]) => name);
 };
 
-// One part of the finer coast (assets/land-*.json) with the box that it covers: path is the land, and coast is its edge.
-// A cut at the side of the box is not a coast, so it gets no line.
+// One part of the finer coast (assets/land-*.json): the box that it covers, and its rings. lakes has pairs: a lake, and the land that it is in.
 const smapDetail = file => {
   const [west, south, east, north] = file.box;
-  const onCut = ([x, y], [u, v]) => (x === u && (x === west * 100 || x === east * 100)) || (y === v && (y === south * 100 || y === north * 100));
-  const at = ([x, y]) => (x / 100).toFixed(2) + ' ' + smapY(y / 100).toFixed(3);
-  const path = [];
-  const coast = [];
-  file.rings.forEach(ring => {
-    const points = [];
-    for (let k = 0, x = 0, y = 0; k < ring.length; k += 2) points.push([(x += ring[k]), (y += ring[k + 1])]);
-    path.push('M' + points.map(at).join('L') + 'Z');
-    points.forEach((point, k) => {
-      const before = points[(k || points.length) - 1];
-      if (onCut(before, point)) return;
-      const start = !k || onCut(points[(k > 1 ? k : k + points.length) - 2], before);
-      coast.push(start ? `M${at(before)}L${at(point)}` : `L${at(point)}`);
-    });
+  const lakes = new Map(file.lakes);
+  const [top, bottom] = [smapY(north), smapY(south)];
+  const rings = file.rings.map((ring, number) => {
+    const at = new Float64Array(ring.length);
+    const cut = new Uint8Array(ring.length / 2);
+    let [x, y] = [0, 0];
+    for (let k = 0; k < ring.length; k += 2) {
+      x += ring[k];
+      y += ring[k + 1];
+      at[k] = x / 100;
+      at[k + 1] = smapY(y / 100);
+    }
+    // The numbers of a cut are the same as the numbers of the box, because both come from the same whole numbers.
+    for (let k = 0; k < at.length; k += 2) {
+      const from = (k || at.length) - 2;
+      cut[k / 2] = (at[k] === at[from] && (at[k] === west || at[k] === east)) || (at[k + 1] === at[from + 1] && (at[k + 1] === top || at[k + 1] === bottom)) ? 1 : 0;
+    }
+    return smapRing(at, lakes.has(number) ? lakes.get(number) : -1, cut);
   });
-  return { x: west, y: smapY(north), w: east - west, h: smapY(south) - smapY(north), path: path.join(''), coast: coast.join('') };
+  return { x: west, y: top, w: east - west, h: bottom - top, rings };
 };
 
 // ---- the rock section
@@ -384,9 +492,13 @@ const smapDots = (sites, x, room, h) => {
   return [...rows.values()].flatMap(row => row.map((dot, k) => ({ ...dot, px: x + k * step })));
 };
 
+// One formatter and one collator for the page. A call without them makes a new one each time, and that takes most of the time.
+const SMAP_NUMBER = new Intl.NumberFormat('en-GB');
+const SMAP_ORDER = new Intl.Collator();
+const smapNumber = value => SMAP_NUMBER.format(value);
 const smapAmount = tonnes => tonnes >= 1e6
   ? `${(tonnes / 1e6).toFixed(tonnes >= 1e7 ? 0 : 1).replace(/\.0$/, '')} million tonnes`
-  : `${Number(tonnes.toPrecision(3)).toLocaleString('en-GB')} tonnes`;
+  : `${smapNumber(Number(tonnes.toPrecision(3)))} tonnes`;
 
 const SMAP_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 // '2026-09' becomes 'Sep 2026'. '2026' stays '2026'.
@@ -396,11 +508,10 @@ const smapDate = text => {
 };
 
 const smapDepth = ([top, bottom]) => {
-  const number = value => value.toLocaleString('en-GB');
-  return top === bottom ? `about ${number(top)} m` : `${number(top)} to ${number(bottom)} m`;
+  return top === bottom ? `about ${smapNumber(top)} m` : `${smapNumber(top)} to ${smapNumber(bottom)} m`;
 };
 
-const smapRate = mt => (mt >= 1 ? `${Number(mt.toPrecision(3))} million tonnes` : `${Number((mt * 1e6).toPrecision(3)).toLocaleString('en-GB')} tonnes`);
+const smapRate = mt => (mt >= 1 ? `${Number(mt.toPrecision(3))} million tonnes` : `${smapNumber(Number((mt * 1e6).toPrecision(3)))} tonnes`);
 
 const smapYears = site => {
   // A year can have a month: '2012-04' becomes 'Apr 2012'.
@@ -479,7 +590,7 @@ const smapStoredRows = (stores, most) => {
 const smapCountryRows = (stores, most) => {
   const open = stores.filter(site => ['operating', 'construction', 'planned'].includes(site.status));
   const rows = [...new Set(open.map(site => site.country))].map(country => ({ country, sites: open.filter(site => site.country === country) }));
-  return { total: open.length, rows: rows.sort((a, b) => b.sites.length - a.sites.length || a.country.localeCompare(b.country)).slice(0, most) };
+  return { total: open.length, rows: rows.sort((a, b) => b.sites.length - a.sites.length || SMAP_ORDER.compare(a.country, b.country)).slice(0, most) };
 };
 // The sites of one country, by step and by rock, and the sites with the most room. A step without a site has no row, but 'In operation' always has one.
 const smapHome = (stores, country, most) => {
@@ -549,48 +660,9 @@ const SMAP_SHAPES = {
   oil: 'M0 -8.4C2.7 -4.6 5.6 -1.6 5.6 1.9A5.6 5.6 0 1 1 -5.6 1.9C-5.6 -1.6 -2.7 -4.6 0 -8.4Z',
 };
 const smapShapeOf = site => SMAP_SHAPES[site.type === 'oil' && site.status !== 'cancelled' ? 'oil' : site.status];
-// ring: the white edge that separates a mark from the dark sea and from the land.
-const SmapMark = ({ site, x = 0, y = 0, ring = false, hot = false }) => {
-  const d = smapShapeOf(site);
-  return (
-    <g className={`smap-mark is-${site.status}${site.type === 'oil' ? ' is-oil' : ''}${hot ? ' is-hot' : ''}`} transform={`translate(${x.toFixed(1)} ${y.toFixed(1)})`}>
-      {ring && <path className="smap-mark__shade" d={d} />}
-      {ring && <path className="smap-mark__ring" d={d} />}
-      <path className="smap-mark__face" d={d} />
-    </g>
-  );
-};
+const SmapMark = ({ site }) => <g className={`smap-mark is-${site.status}${site.type === 'oil' ? ' is-oil' : ''}`}><path className="smap-mark__face" d={smapShapeOf(site)} /></g>;
 const SmapKeyMark = ({ status = 'operating', type = 'saline' }) => (
   <svg width="18" height="18" viewBox="-9 -9 18 18" aria-hidden="true"><SmapMark site={{ status, type }} /></svg>
-);
-
-// A group: the count, in a ring with the share of each status.
-const SmapGroup = ({ members, x, y, hot }) => {
-  const r = smapRadius(members.length);
-  let start = 0;
-  return (
-    <g className={`smap-group${hot ? ' is-hot' : ''}`} transform={`translate(${x.toFixed(1)} ${y.toFixed(1)})`}>
-      <circle className="smap-group__shade" r={r + 2} />
-      <circle className="smap-group__face" r={r} />
-      {SMAP_STATUS.map(([status]) => {
-        const share = members.filter(site => site.status === status).length / members.length;
-        const from = start;
-        start += share;
-        return share > 0 && <circle key={status} className={`smap-group__arc is-${status}`} r={r - 1.2} pathLength="1" strokeDasharray={`${share} 1`} strokeDashoffset={-from} transform="rotate(-90)" />;
-      })}
-      <text y="4.6" textAnchor="middle">{members.length}</text>
-    </g>
-  );
-};
-
-// The chosen site. In a comparison it has a letter.
-const SmapTarget = ({ x, y, letter = '' }) => (
-  <g className={`smap-target${letter === 'B' ? ' is-second' : ''}`} transform={`translate(${x.toFixed(1)} ${y.toFixed(1)})`}>
-    <circle className="smap-target__halo" r="19" />
-    <circle className="smap-target__halo" r="14" />
-    <circle className="smap-target__face" r={letter ? 10.5 : 8} />
-    {letter && <text y="4.5" textAnchor="middle">{letter}</text>}
-  </g>
 );
 
 const SmapSearch = ({ sites, onPick }) => {
@@ -689,7 +761,7 @@ const SmapDialog = ({ title, onClose, children }) => {
 // A list to select one site from: the second site of a comparison, or the sites at one place.
 const SmapPick = ({ sites, search, onPick }) => {
   const [text, setText] = useState('');
-  const rows = useMemo(() => (text.trim() ? smapFind(sites, text, 60) : sites.slice().sort((a, b) => a.name.localeCompare(b.name))), [sites, text]);
+  const rows = useMemo(() => (text.trim() ? smapFind(sites, text, 60) : sites.slice().sort((a, b) => SMAP_ORDER.compare(a.name, b.name))), [sites, text]);
   const onKeyDown = event => {
     if (event.key === 'Enter' && rows.length) { event.preventDefault(); onPick(rows[0].id); }
   };
@@ -706,33 +778,228 @@ const SmapPick = ({ sites, search, onPick }) => {
   );
 };
 
-// The ground of the map. The picture has the mountains and the sea floor. Near a place its pixels are too large, so the drawn land covers it.
-const SmapGround = React.memo(({ land, parts, names, copies, cover, edge }) => (
-  <React.Fragment>
-    <defs>
-      <linearGradient id="smap-poles" x2="0" y2="1">
-        <stop stopColor="var(--atlas-sea)" /><stop offset=".06" stopColor="var(--atlas-sea)" stopOpacity="0" />
-        <stop offset=".75" stopColor="var(--atlas-sea)" stopOpacity="0" /><stop offset=".82" stopColor="var(--atlas-sea)" />
-      </linearGradient>
-    </defs>
-    {copies.split(',').map(x => <image key={x} href={window.innerWidth > 640 ? SMAP_RELIEF : SMAP_RELIEF_SMALL} x={x} y="-120" width="360" height="240" preserveAspectRatio="none" />)}
-    <rect x="-540" y="-121" width="1080" height="242" fill="url(#smap-poles)" />
-    {cover > 0 && (
-      <g opacity={cover}>
-        <rect className="smap-sea" x="-540" y="-180" width="1080" height="360" />
-        <path className="smap-land" d={land} />
-        {names.split(',').map(name => parts[name] && (
-          <React.Fragment key={name}>
-            {/* The sea of a part is one pixel (edge) smaller on each side, so that no light line shows where two parts touch. */}
-            <rect className="smap-sea" x={parts[name].x + edge} y={parts[name].y + edge} width={parts[name].w - 2 * edge} height={parts[name].h - 2 * edge} />
-            <path className="smap-land" fillRule="evenodd" d={parts[name].path} />
-            <path className="smap-coast" d={parts[name].coast} />
-          </React.Fragment>
-        ))}
-      </g>
-    )}
-  </React.Fragment>
-));
+// ---- the painter of the map
+// The map is one canvas. A frame draws only what the picture shows: no element of the page changes when the map moves.
+const SMAP_SEA = '#10384f';
+const SMAP_TYPE = "'Segoe UI', system-ui, sans-serif";
+// The face, the line and the width of the line of each mark on the sea.
+const SMAP_FACES = {
+  operating: ['#10be9e', '#114842', 1.5], construction: ['#ffc552', '#7b501c', 1.5], planned: ['#fff', '#3768b2', 3],
+  ended: ['#b07fa5', '#553f58', 1.5], cancelled: [null, '#d6e2e2', 2.4],
+};
+const SMAP_ARCS = { operating: '#10be9e', construction: '#ffc552', planned: '#fcfdf8', ended: '#c795bb', cancelled: '#7d97a1' };
+
+// The picture of the mountains, with the sea over its two ends. They become one picture when it loads.
+const smapRelief = image => {
+  const canvas = document.createElement('canvas');
+  canvas.width = image.naturalWidth;
+  canvas.height = image.naturalHeight;
+  const context = canvas.getContext('2d', { alpha: false });
+  context.drawImage(image, 0, 0);
+  const unit = canvas.height / 240;
+  const poles = context.createLinearGradient(0, -unit, 0, 241 * unit);
+  [[0, 1], [0.06, 0], [0.75, 0], [0.82, 1], [1, 1]].forEach(([part, alpha]) => poles.addColorStop(part, `rgba(16, 56, 79, ${alpha})`));
+  context.fillStyle = poles;
+  context.fillRect(0, 0, canvas.width, canvas.height);
+  return canvas;
+};
+
+// The paths of each land: its shape, and its coast without the cuts. A path never changes, so the graphics card uses the same one in each frame.
+const smapTrace = rings => {
+  const traces = new Map();
+  rings.forEach(({ of, box }, number) => { if (of < 0) traces.set(number, { box, land: new Path2D(), coast: new Path2D() }); });
+  rings.forEach(({ at, of, cut }, number) => {
+    const { land, coast } = traces.get(of < 0 ? number : of);
+    land.moveTo(at[0], at[1]);
+    for (let k = 2; k < at.length; k += 2) land.lineTo(at[k], at[k + 1]);
+    land.closePath();
+    if (!cut) return;
+    let pen = false;
+    for (let k = 0; k < at.length; k += 2) {
+      if (cut[k / 2]) { pen = false; continue; }
+      const from = (k || at.length) - 2;
+      if (!pen) coast.moveTo(at[from], at[from + 1]);
+      coast.lineTo(at[k], at[k + 1]);
+      pen = true;
+    }
+  });
+  return [...traces.values()];
+};
+
+// The coasts that the page has. They are not in the state of the page, because a new coast changes only the map and the UK chart.
+const smapCoasts = { world: null, parts: {}, asked: new Set(), readers: new Set() };
+const smapRead = (url, options) => fetch(url, options).then(response => {
+  if (!response.ok) throw new Error(`${url}: ${response.status}`);
+  return response.json();
+});
+// The names are the parts, and 'world' for the coarse land of the full world. Each one loads one time, when a picture needs it.
+const smapNeedCoast = name => {
+  const { parts, asked, readers } = smapCoasts;
+  if (asked.has(name)) return;
+  asked.add(name);
+  smapRead(name === 'world' ? SMAP_LAND : `./assets/land-${name}.json?v=4`).then(file => {
+    if (name === 'world') smapCoasts.world = { traces: smapTrace(smapLandRings(file)) };
+    else {
+      parts[name] = smapDetail(file);
+      parts[name].traces = smapTrace(parts[name].rings);
+    }
+    readers.forEach(read => read(name));
+  }).catch(error => {
+    // The next move of the map asks again.
+    asked.delete(name);
+    console.error(error);
+  });
+};
+
+const smapPainter = canvas => {
+  const context = canvas.getContext('2d', { alpha: false });
+  const shapes = Object.fromEntries(Object.entries(SMAP_SHAPES).map(([id, d]) => [id, new Path2D(d)]));
+  const widths = {};
+  const dot = (r, color) => { context.beginPath(); context.arc(0, 0, r, 0, 7); context.fillStyle = color; context.fill(); };
+  const line = (shape, color, width) => { context.strokeStyle = color; context.lineWidth = width; context.stroke(shape); };
+  const mark = (site, hot) => {
+    const shape = shapes[site.type === 'oil' && site.status !== 'cancelled' ? 'oil' : site.status];
+    const [face, edge, width] = SMAP_FACES[site.status];
+    if (face) {
+      line(shape, 'rgba(10, 38, 62, .38)', 9);
+      context.fillStyle = '#fff';
+      context.fill(shape);
+      line(shape, '#fff', hot ? 9 : site.status === 'planned' ? 6.4 : 5);
+      context.fillStyle = face;
+      context.fill(shape);
+    } else {
+      context.lineCap = 'round';
+      line(shape, '#17394a', hot ? 9 : 6);
+    }
+    line(shape, edge, width);
+    context.lineCap = 'butt';
+  };
+  const group = (members, hot) => {
+    const r = smapRadius(members.length);
+    dot(r + 2, 'rgba(10, 38, 62, .38)');
+    dot(r, hot ? '#22607d' : '#133b50');
+    context.lineWidth = 2.6;
+    let from = -Math.PI / 2;
+    SMAP_STATUS.forEach(([status]) => {
+      let count = 0;
+      for (let k = 0; k < members.length; k++) if (members[k].status === status) count++;
+      if (!count) return;
+      const to = from + 2 * Math.PI * count / members.length;
+      context.beginPath();
+      context.arc(0, 0, r - 1.2, from, to);
+      context.strokeStyle = SMAP_ARCS[status];
+      context.stroke();
+      from = to;
+    });
+    context.fillStyle = '#fff';
+    context.font = `700 13px ${SMAP_TYPE}`;
+    context.fillText(members.length, 0, 4.6);
+  };
+  const target = letter => {
+    const color = letter === 'B' ? '#006a7b' : '#df4919';
+    const halo = letter === 'B' ? 'rgba(0, 106, 123, .34)' : 'rgba(223, 73, 25, .34)';
+    dot(19, halo);
+    dot(14, halo);
+    dot(letter ? 10.5 : 8, color);
+    context.strokeStyle = '#fff';
+    context.lineWidth = 3;
+    context.stroke();
+    if (!letter) return;
+    context.fillStyle = '#fff';
+    context.font = `700 12px ${SMAP_TYPE}`;
+    context.fillText(letter, 0, 4.5);
+  };
+  return ({ view, w, h, relief, names, cover, grid, seas, plates, items, hover, chosen, labels }) => {
+    const { world, parts } = smapCoasts;
+    const ratio = window.devicePixelRatio || 1;
+    const [width, height] = [Math.round(w * ratio), Math.round(h * ratio)];
+    if (canvas.width !== width || canvas.height !== height) { canvas.width = width; canvas.height = height; }
+    const s = view.s;
+    const box = [view.x - w / 2 / s, view.y - h / 2 / s, view.x + w / 2 / s, view.y + h / 2 / s];
+    context.setTransform(s * ratio, 0, 0, s * ratio, (w / 2 - view.x * s) * ratio, (h / 2 - view.y * s) * ratio);
+    context.globalAlpha = 1;
+    context.fillStyle = SMAP_SEA;
+    context.fillRect(box[0] - 1, box[1] - 1, box[2] - box[0] + 2, box[3] - box[1] + 2);
+    // Near a place the pixels of the picture are too large, so the drawn land covers it.
+    if (cover > 0) {
+      const ready = names.filter(name => parts[name]);
+      const inside = ready.some(name => { const part = parts[name]; return part.x < box[0] && part.y < box[1] && part.x + part.w > box[2] && part.y + part.h > box[3]; });
+      if (!inside) {
+        context.fillStyle = '#bacfc1';
+        world.traces.forEach(shape => { if (smapHits(shape.box, box)) context.fill(shape.land, 'evenodd'); });
+      }
+      ready.forEach(name => {
+        const part = parts[name];
+        const seen = part.traces.filter(shape => smapHits(shape.box, box));
+        // The sea of a part is one pixel smaller on each side, so that no light line shows where two parts touch.
+        context.fillStyle = SMAP_SEA;
+        context.fillRect(part.x + 1 / s, part.y + 1 / s, part.w - 2 / s, part.h - 2 / s);
+        context.fillStyle = '#bacfc1';
+        seen.forEach(shape => context.fill(shape.land, 'evenodd'));
+        context.lineJoin = 'round';
+        seen.forEach(shape => line(shape.coast, '#dfe8d8', 1.2 / s));
+      });
+    }
+    if (relief) {
+      context.globalAlpha = 1 - cover;
+      context.imageSmoothingQuality = 'medium';
+      [-540, -180, 180].forEach(x => { if (x < box[2] && x + 360 > box[0]) context.drawImage(relief, x, -120, 360, 240); });
+      context.globalAlpha = 1;
+    }
+    context.setTransform(ratio, 0, 0, ratio, 0, 0);
+    context.beginPath();
+    grid.forEach(([x0, y0, x1, y1]) => { context.moveTo(x0, y0); context.lineTo(x1, y1); });
+    context.strokeStyle = 'rgba(209, 238, 233, .2)';
+    context.lineWidth = 0.8;
+    context.stroke();
+    context.textAlign = 'center';
+    if (seas.length) {
+      context.fillStyle = '#bfdce2';
+      context.font = "italic 15px Georgia, 'Times New Roman', serif";
+      context.letterSpacing = '0.825px';
+      seas.forEach(([name, x, y]) => context.fillText(name, x, y));
+      context.letterSpacing = '0px';
+    }
+    context.beginPath();
+    plates.forEach(({ px, py, x, y }) => { context.moveTo(px, py); context.lineTo(x, y); });
+    context.strokeStyle = '#fff';
+    context.lineWidth = 1.3;
+    context.stroke();
+    context.lineJoin = 'round';
+    const at = ({ px, py }, draw) => { context.setTransform(ratio, 0, 0, ratio, px * ratio, py * ratio); draw(); };
+    items.forEach(item => {
+      if (item.members) at(item, () => group(item.members, item.site.id === hover));
+      else if (!chosen.includes(item.site.id)) at(item, () => mark(item.site, item.site.id === hover));
+    });
+    items.forEach(item => { if (chosen.includes(item.site.id)) at(item, () => target(chosen.length < 2 ? '' : item.site.id === chosen[0] ? 'A' : 'B')); });
+    context.setTransform(ratio, 0, 0, ratio, 0, 0);
+    context.font = `600 13px ${SMAP_TYPE}`;
+    context.strokeStyle = '#18394a';
+    context.lineWidth = 3;
+    context.fillStyle = '#fff';
+    labels.forEach(({ name, anchor, x, y }) => {
+      context.textAlign = anchor === 'middle' ? 'center' : anchor;
+      context.strokeText(name, x, y);
+      context.fillText(name, x, y);
+    });
+    // The name plates of the chosen sites.
+    context.font = `700 13px ${SMAP_TYPE}`;
+    context.textAlign = 'center';
+    plates.forEach(({ name, x, y }) => {
+      const half = (widths[name] || (widths[name] = context.measureText(name).width)) / 2 + 9;
+      context.shadowColor = 'rgba(8, 38, 57, .3)';
+      context.shadowBlur = 8 * ratio;
+      context.shadowOffsetY = 2 * ratio;
+      context.fillStyle = '#fffefa';
+      context.beginPath();
+      context.roundRect(x - half, y - 13.4, half * 2, 26.8, 5);
+      context.fill();
+      context.shadowColor = 'transparent';
+      context.fillStyle = '#102f3c';
+      context.fillText(name, x, y + 4.5);
+    });
+  };
+};
 
 const SmapTip = ({ item, w }) => {
   const { site, members, px, py } = item;
@@ -746,27 +1013,26 @@ const SmapTip = ({ item, w }) => {
   );
 };
 
-const SmapMap = ({ sites, all, land, parts, onNeedPart, selected, other, goTo, onSelect, onPlace }) => {
+const SmapMap = ({ sites, all, selected, other, goTo, onSelect, onPlace }) => {
   const boxRef = useRef(null);
   const [w, h] = useSmapSize(boxRef);
-  const [view, setView] = useState(null);
+  const canvasRef = useRef(null);
   const [region, setRegion] = useState('world');
   const [hover, setHover] = useState(null);
+  const [over, setOver] = useState(null);
   const frame = useRef(0);
   const pointers = useRef(new Map());
   const gesture = useRef(null);
   const current = useRef(null);
-  const shown = !w || !h ? null : view ? smapLimit(view, w, h) : smapViewFor(null, w, h);
-  current.current = shown;
-  const zoomed = shown ? shown.s / smapBaseScale(w, h) : 1;
-  // The picture has 4.6 pixels for each unit. Near a place only a weak light of the mountains stays.
-  const cover = shown ? smapClamp((shown.s - 4.6) / 2.6, 0, 1) * (0.8 + smapClamp((shown.s - 12) / 200, 0, 0.12)) : 0;
-  const coast = shown && shown.s > 3.8 && zoomed > 1.2 ? smapPartsIn(shown, w, h) : [];
-  useEffect(() => { coast.forEach(onNeedPart); }, [coast.join()]);
-
-  // A step of a movement. The next frame starts from this view, also when React did not draw it yet.
-  const put = next => { current.current = next; setView(next); };
+  // What the buttons around the map show about the view. It changes at some scales only, so a move of the map does not render the page.
+  const [flags, setFlags] = useState({ near: false, closest: false, world: true, hint: true });
+  const [relief, setRelief] = useState(null);
+  const paint = useRef(null);
+  const drawn = useRef({});
+  const draw = useRef(null);
   const chase = useRef(null);
+  // A step of a movement.
+  const put = next => { current.current = next; draw.current(); };
   const flyTo = useCallback(target => {
     cancelAnimationFrame(frame.current);
     chase.current = null;
@@ -867,17 +1133,66 @@ const SmapMap = ({ sites, all, land, parts, onNeedPart, selected, other, goTo, o
 
   const selectedId = selected ? selected.id : null;
   const chosenIds = [selectedId, other && other.id].filter(Boolean);
-  // The groups change only with the scale. A drag moves them.
-  const scale = shown ? shown.s : 0;
-  const groups = useMemo(() => smapGroups(!scale ? [] : sites.map(site => ({ site, px: site.lon * scale, py: smapY(site.lat) * scale })), chosenIds), [sites, scale, chosenIds.join()]);
-  const items = !shown ? [] : groups.map(item => ({ ...item, px: item.px - shown.x * scale + w / 2, py: item.py - shown.y * scale + h / 2 }))
-    .filter(({ px, py }) => px > -24 && py > -24 && px < w + 24 && py < h + 24);
+  const spots = useMemo(() => sites.map(site => ({ site, x: site.lon, y: smapY(site.lat) })), [sites]);
+  const wide = w >= 700;
+  // One frame of the map. It uses the last values of this render, and it changes no state while the map moves.
+  draw.current = () => {
+    if (!w || !h) return;
+    const last = drawn.current;
+    const view = current.current = current.current ? smapLimit(current.current, w, h) : smapViewFor(null, w, h);
+    const { s } = view;
+    const zoomed = s / smapBaseScale(w, h);
+    // The groups change only with the scale. A drag moves them.
+    const chosen = chosenIds.join();
+    if (last.spots !== spots || last.s !== s || last.chosen !== chosen) {
+      Object.assign(last, { spots, s, chosen, groups: smapGroups(spots.map(({ site, x, y }) => ({ site, px: x * s, py: y * s })), chosenIds) });
+    }
+    const [left, top] = [w / 2 - view.x * s, h / 2 - view.y * s];
+    const items = [];
+    last.groups.forEach(({ site, members, px, py }) => {
+      const [x, y] = [px + left, py + top];
+      if (x > -24 && y > -24 && x < w + 24 && y < h + 24) items.push({ site, members, px: x, py: y });
+    });
+    last.items = items;
+    // The boxes of the buttons on the map.
+    const blocks = [[0, 0, wide ? 520 : 170, 60], [w - (wide ? 160 : 110), 0, w, 60]];
+    const plates = smapPlates(items, chosenIds, w, h, blocks);
+    const singles = w < 500 && zoomed < 2 ? [] : items.filter(item => !item.members && !chosenIds.includes(item.site.id));
+    const labels = smapLabels(singles, hover, w, h, items, blocks.concat(plates.map(plate => plate.box)));
+    const seas = !wide || zoomed >= 1.6 ? [] : SMAP_SEAS.map(([name, lon, lat]) => [name, ...smapProject({ lon, lat }, view, w, h)]).filter(([, x, y]) => {
+      const box = [x - 62, y - 14, x + 62, y + 8];
+      return x > 66 && x < w - 66 && !items.some(item => smapHits(box, smapMarkBox(item))) && !plates.concat(labels).some(name => smapHits(box, name.box));
+    });
+    const names = s > 3.8 && zoomed > 1.2 ? smapPartsIn(view, w, h) : [];
+    if (last.names !== names.join()) { last.names = names.join(); names.forEach(smapNeedCoast); }
+    if (s > 3.8) smapNeedCoast('world');
+    // The picture has 4.6 pixels for each unit. Near a place only a weak light of the mountains stays.
+    const cover = !smapCoasts.world ? 0 : smapClamp((s - 4.6) / 2.6, 0, 1) * (0.8 + smapClamp((s - 12) / 200, 0, 0.12));
+    if (!paint.current) paint.current = smapPainter(canvasRef.current);
+    paint.current({ view, w, h, relief, names, cover, grid: smapGrid(view, w, h), seas, plates, items, hover, chosen: chosenIds, labels });
+    const now = { near: zoomed > 1.05, closest: s > SMAP_MAX_SCALE * 0.99, world: zoomed < 1.01, hint: zoomed < 1.05 };
+    if (Object.keys(now).some(key => now[key] !== flags[key])) setFlags(now);
+    // The box with the name of a mark follows the mark.
+    if (hover) setOver(items.find(item => item.site.id === hover) || null);
+  };
+  React.useLayoutEffect(() => draw.current(), [w, h, spots, selectedId, other && other.id, hover, relief]);
+  useEffect(() => {
+    const image = new Image();
+    image.onload = () => setRelief(smapRelief(image));
+    image.src = window.innerWidth > 640 ? SMAP_RELIEF : SMAP_RELIEF_SMALL;
+    // The browser can take the memory of a canvas away from a page in the background. Then the map draws itself again.
+    const again = () => draw.current();
+    const canvas = canvasRef.current;
+    canvas.addEventListener('contextrestored', again);
+    smapCoasts.readers.add(again);
+    return () => { canvas.removeEventListener('contextrestored', again); smapCoasts.readers.delete(again); };
+  }, []);
 
   const place = event => {
     const box = boxRef.current.getBoundingClientRect();
     return [event.clientX - box.left, event.clientY - box.top];
   };
-  const nearAt = ([px, py], mouse) => smapNearest(items, px, py, mouse ? 19 : 27);
+  const nearAt = ([px, py], mouse) => smapNearest(drawn.current.items || [], px, py, mouse ? 19 : 27);
   const spread = () => {
     const list = [...pointers.current.values()];
     const cx = list.reduce((sum, p) => sum + p[0], 0) / list.length;
@@ -969,43 +1284,14 @@ const SmapMap = ({ sites, all, land, parts, onNeedPart, selected, other, goTo, o
     if (gesture.current && !gesture.current.moved) { pointers.current.delete(event.pointerId); gesture.current = null; }
   };
 
-  const wide = w >= 700;
-  // The boxes of the buttons on the map.
-  const blocks = [[0, 0, wide ? 520 : 170, 60], [w - (wide ? 160 : 110), 0, w, 60]];
-  const plates = shown ? smapPlates(items, chosenIds, w, h, blocks) : [];
-  const singles = items.filter(item => !item.members && !chosenIds.includes(item.site.id));
-  const labels = shown ? smapLabels(w < 500 && zoomed < 2 ? [] : singles, hover, w, h, items, blocks.concat(plates.map(plate => plate.box))) : [];
-  const over = hover && items.find(item => item.site.id === hover);
-  const copies = shown ? [-540, -180, 180].filter(x => x < shown.x + w / 2 / scale && x + 360 > shown.x - w / 2 / scale).join() : '';
-
   return (
     <div className="smap-map">
-      <div ref={boxRef} className={`smap-canvas${hover ? ' is-over' : ''}${zoomed > 1.05 ? ' is-near' : ''}`} tabIndex={0} role="group"
+      <div ref={boxRef} className={`smap-canvas${hover ? ' is-over' : ''}${flags.near ? ' is-near' : ''}`} tabIndex={0} role="group"
         aria-label="Map. Use the arrow keys to move, plus and minus to zoom, and 0 for the world." onKeyDown={onKeyDown} onPointerDown={onDown} onPointerMove={onMove}
         onPointerUp={onUp} onPointerCancel={onUp} onPointerLeave={onLeave}
         onDoubleClick={event => { const at = place(event); if (!nearAt(at, true)) zoom(2.2, ...at); }}>
-        {shown && (
-          <svg width={w} height={h} role="img" aria-label="World map of the storage sites. The list below the map has the same sites.">
-            <g transform={`translate(${w / 2} ${h / 2}) scale(${scale}) translate(${-shown.x} ${-shown.y})`}>
-              <SmapGround land={land} parts={parts} names={coast.join()} copies={copies} cover={cover} edge={1 / scale} />
-            </g>
-            <path className="smap-grid" d={smapGrid(shown, w, h)} />
-            {wide && zoomed < 1.6 && SMAP_SEAS.map(([name, lon, lat]) => {
-              const [x, y] = smapProject({ lon, lat }, shown, w, h);
-              const box = [x - 62, y - 14, x + 62, y + 8];
-              const taken = items.some(item => smapHits(box, smapMarkBox(item))) || plates.concat(labels).some(name => smapHits(box, name.box));
-              return !taken && x > 66 && x < w - 66 && <text key={name} className="smap-sea-name" x={x} y={y} textAnchor="middle">{name}</text>;
-            })}
-            {plates.map(plate => <path key={plate.id} className="smap-leader" d={`M${plate.px} ${plate.py}L${plate.x} ${plate.y}`} />)}
-            {items.map(({ site, members, px, py }) => (members
-              ? <SmapGroup key={site.id} members={members} x={px} y={py} hot={site.id === hover} />
-              : !chosenIds.includes(site.id) && <SmapMark key={site.id} site={site} x={px} y={py} ring hot={site.id === hover} />))}
-            {items.filter(item => chosenIds.includes(item.site.id)).map(({ site, px, py }) => <SmapTarget key={site.id} x={px} y={py} letter={other ? (site.id === selectedId ? 'A' : 'B') : ''} />)}
-            {labels.map(label => <text key={label.id} className="smap-name" x={label.x} y={label.y} textAnchor={label.anchor}>{label.name}</text>)}
-          </svg>
-        )}
-        {plates.map(plate => <span key={plate.id} className="smap-plate" style={{ left: plate.x, top: plate.y }}>{plate.name}</span>)}
-        {over && !chosenIds.includes(hover) && <SmapTip item={over} w={w} />}
+        <canvas ref={canvasRef} role="img" aria-label="World map of the storage sites. The list below the map has the same sites." />
+        {hover && over && over.site.id === hover && !chosenIds.includes(hover) && <SmapTip item={over} w={w} />}
       </div>
       <div className="smap-regions" role="group" aria-label="Map region">
         {wide || !w ? SMAP_REGIONS.map(([id, label]) => (
@@ -1020,11 +1306,11 @@ const SmapMap = ({ sites, all, land, parts, onNeedPart, selected, other, goTo, o
         )}
       </div>
       <div className="smap-zoom" role="group" aria-label="Zoom">
-        <button type="button" aria-label="Zoom in" onClick={() => zoom(1.8)} disabled={scale > SMAP_MAX_SCALE * 0.99}><SmapIcon name="plus" /></button>
-        <button type="button" aria-label="Zoom out" onClick={() => zoom(1 / 1.8)} disabled={zoomed < 1.01}><SmapIcon name="minus" /></button>
-        <button type="button" aria-label="World view" onClick={() => goRegion('world')} disabled={zoomed < 1.01}><SmapIcon name="globe" /></button>
+        <button type="button" aria-label="Zoom in" onClick={() => zoom(1.8)} disabled={flags.closest}><SmapIcon name="plus" /></button>
+        <button type="button" aria-label="Zoom out" onClick={() => zoom(1 / 1.8)} disabled={flags.world}><SmapIcon name="minus" /></button>
+        <button type="button" aria-label="World view" onClick={() => goRegion('world')} disabled={flags.world}><SmapIcon name="globe" /></button>
       </div>
-      {wide && zoomed < 1.05 && <p className="smap-hint">A number is a group of sites. Select it to zoom in.</p>}
+      {wide && flags.hint && <p className="smap-hint">A number is a group of sites. Select it to zoom in.</p>}
     </div>
   );
 };
@@ -1181,10 +1467,13 @@ const SmapSource = ({ source }) => (
   <a href={source.url} target="_blank" rel="noreferrer">{source.name}{source.date ? `, ${smapDate(source.date)}` : ''}</a>
 );
 
-const SmapList = ({ title, sites, onSelect }) => (
-  <details className="smap-list">
+// The table has more than 600 rows, so the page makes it when the reader opens it.
+const SmapList = React.memo(({ title, sites, onSelect }) => {
+  const [open, setOpen] = useState(false);
+  return (
+  <details className="smap-list" onToggle={event => { if (event.target.open) setOpen(true); }}>
     <summary>{title}</summary>
-    <div className="smap-list__scroll" tabIndex={0} role="region" aria-label={title}>
+    {open && <div className="smap-list__scroll" tabIndex={0} role="region" aria-label={title}>
       <table>
         <thead><tr><th scope="col">Site</th><th scope="col">Country or area</th><th scope="col">Status</th><th scope="col">Depth</th><th scope="col">Rate, a year</th><th scope="col">Source</th></tr></thead>
         <tbody>
@@ -1200,9 +1489,10 @@ const SmapList = ({ title, sites, onSelect }) => (
           ))}
         </tbody>
       </table>
-    </div>
+    </div>}
   </details>
-);
+  );
+});
 
 // The charts below the map look like a sea chart: a group of dots is an island with depth lines around it.
 const SmapChart = ({ title, note, children }) => (
@@ -1371,15 +1661,17 @@ const SmapDotArea = ({ stores, onSelect, boxRef, children }) => {
 // A chart of the United Kingdom, where the author of the site works. The colours show the rock, and the size of a circle shows the room.
 const SMAP_HOME = 'United Kingdom';
 const SMAP_HOME_BOX = [-7, 50, 4, 62];
-const SmapHomeMap = ({ list, room, land, part, onNeedPart, onSelect }) => {
+const SmapHomeMap = ({ list, room, onSelect }) => {
+  const [part, setPart] = useState(smapCoasts.parts.europe);
   const box = useRef(null);
   const [w] = useSmapSize(box);
   // The finer coast loads when the reader comes near to this chart.
   useEffect(() => {
-    if (typeof IntersectionObserver !== 'function') { onNeedPart('europe'); return undefined; }
-    const watch = new IntersectionObserver(seen => { if (seen.some(item => item.isIntersecting)) { onNeedPart('europe'); watch.disconnect(); } }, { rootMargin: '700px' });
+    const read = name => { if (name === 'europe') setPart(smapCoasts.parts.europe); };
+    smapCoasts.readers.add(read);
+    const watch = new IntersectionObserver(seen => { if (seen.some(item => item.isIntersecting)) { smapNeedCoast('europe'); watch.disconnect(); } }, { rootMargin: '700px' });
     watch.observe(box.current);
-    return () => watch.disconnect();
+    return () => { smapCoasts.readers.delete(read); watch.disconnect(); };
   }, []);
   const names = w < 500 ? 150 : 190;
   const [north, south] = [smapY(61.95), smapY(49.7)];
@@ -1399,7 +1691,8 @@ const SmapHomeMap = ({ list, room, land, part, onNeedPart, onSelect }) => {
   const lines = [];
   for (let lon = -20; lon < 25; lon += 2) lines.push(`M${(left + (lon + 7) * s).toFixed(1)} 0V${h}`);
   for (let lat = 50; lat < 62; lat += 2) lines.push(`M0 ${((smapY(lat) - north) * s).toFixed(1)}H${w}`);
-  const coast = part ? part.path : land;
+  // The widest depth line is 66 pixels, so the land goes 40 pixels past the edge of the chart. There the cut does not show.
+  const coast = useMemo(() => (part && w > 0 ? smapRingPath(part.rings, [-7 - (left + 40) / s, north - 40 / s, -7 + (w - left + 40) / s, south + 40 / s]) : ''), [part, w, s]);
   return (
     <div ref={box} className="smap-home__map" style={{ height: h > 0 ? h : 500 }}>
       {w > 0 && (
@@ -1416,13 +1709,13 @@ const SmapHomeMap = ({ list, room, land, part, onNeedPart, onSelect }) => {
               return <circle key={site.id} data-site={site.id} className={`smap-dot is-${site.type}${site.capacityMt ? ' is-room' : ' is-ring'}`} cx={x} cy={y} r={site.capacityMt ? Math.max(5, size(site)) : 4} strokeWidth="1.6" />;
             })}
           </svg>
-          {labels.map(({ site, to }) => <button key={site.id} type="button" style={{ left: to[0], top: to[1] }} onClick={() => onSelect(site.id, true)}><span>{w < 1000 ? site.name.split(': ').pop() : site.name}</span> <b>{site.capacityMt.toLocaleString('en-GB')}</b></button>)}
+          {labels.map(({ site, to }) => <button key={site.id} type="button" style={{ left: to[0], top: to[1] }} onClick={() => onSelect(site.id, true)}><span>{w < 1000 ? site.name.split(': ').pop() : site.name}</span> <b>{smapNumber(site.capacityMt)}</b></button>)}
         </React.Fragment>
       )}
     </div>
   );
 };
-const SmapHome = ({ stores, w, land, part, onNeedPart, onSelect, onPlace }) => {
+const SmapHome = ({ stores, w, onSelect, onPlace }) => {
   const { list, rows, room, known, fields } = smapHome(stores, SMAP_HOME, 8);
   const count = status => list.filter(site => site.status === status).length;
   return (
@@ -1432,7 +1725,7 @@ const SmapHome = ({ stores, w, land, part, onNeedPart, onSelect, onPlace }) => {
         <SmapLegend list={['field', 'saline']} />
         <SmapChart title={`${count('operating') || 'No'} UK ${count('operating') === 1 ? 'site is' : 'sites are'} in operation, and ${count('construction')} are in construction`}
           note="From the public register and the news of the North Sea Transition Authority. A stopped plan can be a licence that the holder gave up.">
-          <SmapIslands list={rows.map(row => ({ ...row, sites: [...row.sites].sort((a, b) => a.type.localeCompare(b.type)) }))} d={17} color="type" />
+          <SmapIslands list={rows.map(row => ({ ...row, sites: [...row.sites].sort((a, b) => SMAP_ORDER.compare(a.type, b.type)) }))} d={17} color="type" />
         </SmapChart>
         <div className="smap-chart">
           <h3>{fields}% of the published UK room is in old gas and oil fields</h3>
@@ -1440,13 +1733,13 @@ const SmapHome = ({ stores, w, land, part, onNeedPart, onSelect, onPlace }) => {
           <button type="button" className="smap-link" onClick={() => onPlace(SMAP_HOME_BOX)}>Show the UK on the large map</button>
         </div>
       </div>
-      <SmapHomeMap list={list} room={room} land={land} part={part} onNeedPart={onNeedPart} onSelect={onSelect} />
+      <SmapHomeMap list={list} room={room} onSelect={onSelect} />
     </section>
   );
 };
 
 // All numbers and titles come from the data file, so an update of the sites also updates the charts.
-const SmapCharts = React.memo(({ stores, updated, land, part, onNeedPart, onSelect, onPlace }) => {
+const SmapCharts = React.memo(({ stores, updated, onSelect, onPlace }) => {
   const box = useRef(null);
   const sheet = useRef(null);
   const [w] = useSmapSize(sheet);
@@ -1502,7 +1795,7 @@ const SmapCharts = React.memo(({ stores, updated, land, part, onNeedPart, onSele
           </div>
         </React.Fragment>
       )}
-      <SmapHome stores={stores} w={w} land={land} part={part} onNeedPart={onNeedPart} onSelect={onSelect} onPlace={onPlace} />
+      <SmapHome stores={stores} w={w} onSelect={onSelect} onPlace={onPlace} />
       <p className="smap-charts__note">The charts do not include the projects that use CO₂ to produce more oil.</p>
     </SmapDotArea>
   );
@@ -1522,8 +1815,6 @@ const SmapCredits = ({ credits }) => (
 
 const StorageMapPage = () => {
   const [data, setData] = useState(null);
-  const [land, setLand] = useState('');
-  const [parts, setParts] = useState({});
   const [failed, setFailed] = useState(false);
   const [off, setOff] = useState(() => new Set(SMAP_HIDDEN));
   const [only, setOnly] = useState({});
@@ -1535,17 +1826,13 @@ const StorageMapPage = () => {
   // The open dialog: 'compare', 'sources', or a list of sites at one place.
   const [dialog, setDialog] = useState(null);
   const [copied, setCopied] = useState(false);
+  const [charts, setCharts] = useState(false);
   const [goTo, setGoTo] = useState(null);
   const topRef = useRef(null);
-  const asked = useRef(new Set());
 
-  const read = (url, options) => fetch(url, options).then(response => {
-    if (!response.ok) throw new Error(`${url}: ${response.status}`);
-    return response.json();
-  });
   useEffect(() => {
     // The browser asks the server for a newer data file on each visit.
-    read(SMAP_DATA, { cache: 'no-cache' }).then(file => {
+    smapRead(SMAP_DATA, { cache: 'no-cache' }).then(file => {
       // A link can name one site (?site=quest) or two (?site=quest&compare=gorgon).
       const asks = new URLSearchParams(window.location.search);
       const [first, second] = ['site', 'compare'].map(key => file.sites.find(site => site.id === asks.get(key)));
@@ -1558,25 +1845,12 @@ const StorageMapPage = () => {
         setGoTo({ id: one.id });
       }
     }).catch(error => { console.error(error); setFailed(true); });
-    // Without the land, the picture and the marks still show.
-    read(SMAP_LAND).then(topology => setLand(smapLandPath(topology))).catch(error => console.error(error));
   }, []);
-  // A part of the finer coast loads when the user zooms in there.
-  const needPart = useCallback(name => {
-    if (asked.current.has(name)) return;
-    asked.current.add(name);
-    read(`./assets/land-${name}.json?v=3`).then(file => setParts(before => ({ ...before, [name]: smapDetail(file) }))).catch(error => {
-      // The next move of the map asks again.
-      asked.current.delete(name);
-      console.error(error);
-    });
-  }, []);
-
   const all = data ? data.sites : [];
   const tour = data ? data.tour : [];
   const sites = useMemo(() => smapShown(all, off, only), [data, off, only]);
   const [stores, oil] = useMemo(() => {
-    const byName = all.slice().sort((a, b) => a.country.localeCompare(b.country) || a.name.localeCompare(b.name));
+    const byName = all.slice().sort((a, b) => SMAP_ORDER.compare(a.country, b.country) || SMAP_ORDER.compare(a.name, b.name));
     return [byName.filter(site => site.type !== 'oil'), byName.filter(site => site.type === 'oil')];
   }, [data]);
   const selected = sites.find(site => site.id === selectedId) || null;
@@ -1591,6 +1865,8 @@ const StorageMapPage = () => {
     if (url.href !== window.location.href) window.history.replaceState(null, '', url);
     setCopied(false);
   }, [data, selectedId, otherId]);
+  // The map shows first. Then the page makes the charts in short steps, so they do not stop a move of the map.
+  useEffect(() => { if (data) React.startTransition(() => setCharts(true)); }, [data]);
   // The key / goes to the search field.
   useEffect(() => {
     const onKey = event => {
@@ -1684,7 +1960,7 @@ const StorageMapPage = () => {
           )}
         </div>
         <div className="smap-stage">
-          <SmapMap sites={sites} all={all} land={land} parts={parts} onNeedPart={needPart} selected={selected} other={other} goTo={goTo} onSelect={id => select(id)} onPlace={setDialog} />
+          <SmapMap sites={sites} all={all} selected={selected} other={other} goTo={goTo} onSelect={id => select(id)} onPlace={setDialog} />
           <div className="smap-key" role="group" aria-label="Status">
             {SMAP_STATUS.map(([id, label]) => (
               <button key={id} type="button" aria-pressed={!off.has(id)} onClick={() => toggle(id)}><SmapKeyMark status={id} /><span>{label}</span>{data && <small>{smapCount(all, off, 'status', id)}</small>}</button>
@@ -1719,7 +1995,7 @@ const StorageMapPage = () => {
           </aside>
         </div>
       </section>
-      {stores.length > 0 && <SmapCharts stores={stores} updated={data.updated} land={land} part={parts.europe} onNeedPart={needPart} onSelect={openFromChart} onPlace={showPlace} />}
+      {charts && <SmapCharts stores={stores} updated={data.updated} onSelect={openFromChart} onPlace={showPlace} />}
       <section className="smap-notes" id="smap-about" aria-label="About the data">
         <h2>About the map</h2>
         <div className="smap-notes__text">
@@ -1737,8 +2013,8 @@ const StorageMapPage = () => {
             Did you find an error? <a href="./index.html#contact">Write to me</a>.
           </p>
         </div>
-        {data && <SmapList title={`All ${stores.length} storage sites and plans, with their sources`} sites={stores} onSelect={select} />}
-        {oil.length > 0 && <SmapList title={`All ${oil.length} oil production projects and plans, with their sources`} sites={oil} onSelect={select} />}
+        {data && <SmapList title={`All ${stores.length} storage sites and plans, with their sources`} sites={stores} onSelect={openFromChart} />}
+        {oil.length > 0 && <SmapList title={`All ${oil.length} oil production projects and plans, with their sources`} sites={oil} onSelect={openFromChart} />}
         {data && data.credits && <SmapCredits credits={data.credits} />}
         <p className="smap-file"><a href={SMAP_DATA} download>Download the data (JSON)</a></p>
       </section>

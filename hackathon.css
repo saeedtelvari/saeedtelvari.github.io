@@ -129,10 +129,13 @@ html:has(.hk-page) { scroll-behavior: smooth; }
 .hk-star { animation: hk-twinkle 5s ease-in-out infinite; }
 .hk-well { fill: none; stroke: rgba(232, 237, 242, 0.55); stroke-width: 4.5; stroke-linecap: round; }
 .hk-well--back { stroke: rgba(232, 237, 242, 0.25); stroke-width: 3.5; }
-.hk-flow { fill: none; stroke-width: 2.4; stroke-linecap: round; stroke-dasharray: 6 12; }
-.hk-flow--hot { stroke: var(--hk-heat); animation: hk-up 1.6s linear infinite; filter: drop-shadow(0 0 4px rgba(240, 136, 74, 0.9)); }
-.hk-flow--cold { stroke: var(--hk-cool); animation: hk-down 1.6s linear infinite; filter: drop-shadow(0 0 4px rgba(74, 168, 232, 0.9)); }
-.hk-flow--slow { opacity: 0.5; animation-duration: 2.4s; }
+.hk-flow { fill: none; stroke-linecap: round; }
+.hk-flow--hot { stroke: var(--hk-heat); }
+.hk-flow--cold { stroke: var(--hk-cool); }
+.hk-flow--slow { opacity: 0.5; }
+.hk-flow__dash { stroke-width: 2.4; stroke-dasharray: 6 12; animation: hk-up 1.6s linear infinite; }
+.hk-flow--cold .hk-flow__dash { animation-name: hk-down; }
+.hk-flow--slow .hk-flow__dash { animation-duration: 2.4s; }
 .hk-pipe { fill: none; stroke-width: 3; stroke-linecap: round; }
 .hk-pipe--warm { stroke: var(--hk-heat); }
 .hk-pipe--cold { stroke: var(--hk-cool); }
@@ -180,7 +183,55 @@ html:has(.hk-page) { scroll-behavior: smooth; }
 
 /* ---------- sections */
 .hk-body { max-width: 1240px; margin: 0 auto; padding: 0 32px 40px; }
-.hk-section { position: relative; padding: 110px 0 56px; }
+/* A section is as wide as the screen, so that its background band stays inside its box.
+   The browser makes the layout of a section only when it comes near the screen: the page is 20 screens high.
+   --hk-tall is the measured height of the content, for the scroll bar and the chapter links before that.
+   A wrong value only makes them less exact. */
+.hk-section {
+  position: relative; margin-inline: calc(50% - 50vw); padding: 110px calc(50vw - 50%) 56px;
+  content-visibility: auto; contain-intrinsic-block-size: auto var(--hk-tall, 1200px);
+}
+#brief { --hk-tall: 1004px; }
+#design { --hk-tall: 1168px; }
+#year { --hk-tall: 1012px; }
+#agent { --hk-tall: 1225px; }
+#replay { --hk-tall: 1464px; }
+#benchmark { --hk-tall: 4084px; }
+#asked { --hk-tall: 1641px; }
+#vsscreen { --hk-tall: 994px; }
+#stress { --hk-tall: 874px; }
+#economics { --hk-tall: 1318px; }
+#build { --hk-tall: 1173px; }
+#gemini { --hk-tall: 735px; }
+@media (max-width: 1080px) {
+  #brief { --hk-tall: 926px; }
+  #design { --hk-tall: 1210px; }
+  #year { --hk-tall: 1376px; }
+  #agent { --hk-tall: 1091px; }
+  #replay { --hk-tall: 2077px; }
+  #benchmark { --hk-tall: 4580px; }
+  #asked { --hk-tall: 1982px; }
+  #vsscreen { --hk-tall: 1559px; }
+  #stress { --hk-tall: 1511px; }
+  #economics { --hk-tall: 1730px; }
+  #build { --hk-tall: 2127px; }
+  #gemini { --hk-tall: 1101px; }
+}
+@media (max-width: 600px) {
+  #brief { --hk-tall: 1602px; }
+  #design { --hk-tall: 1877px; }
+  #year { --hk-tall: 1778px; }
+  #agent { --hk-tall: 1747px; }
+  #replay { --hk-tall: 2781px; }
+  #benchmark { --hk-tall: 6070px; }
+  #asked { --hk-tall: 3227px; }
+  #vsscreen { --hk-tall: 1895px; }
+  #stress { --hk-tall: 1470px; }
+  #economics { --hk-tall: 2772px; }
+  #build { --hk-tall: 2592px; }
+  #gemini { --hk-tall: 1511px; }
+}
+@media print { .hk-section { content-visibility: visible; } }
 /* Each section is a full-width band; every second band is tinted, and each starts with a bright rule. */
 .hk-section::before { content: ""; position: absolute; z-index: -1; top: 0; bottom: 0; left: 50%; width: 100vw; margin-left: -50vw; background: transparent; }
 /* The tinted bands also show dark rock strata (an illustration, very low contrast). The fallback colour is the page colour. */
@@ -294,7 +345,9 @@ html:has(.hk-page) { scroll-behavior: smooth; }
 .hk-screen.is-in .hk-pt--pick { opacity: 1; }
 .hk-pickmark { opacity: 0; transition: opacity 600ms 900ms; pointer-events: none; }
 .hk-screen.is-in .hk-pickmark { opacity: 1; }
-.hk-ring { fill: none; stroke: var(--hk-warn); stroke-width: 2; animation: hk-pulse 2.2s ease-out infinite; transform-box: fill-box; transform-origin: center; }
+.hk-ring { position: absolute; translate: -50% -50%; overflow: visible; pointer-events: none; animation: hk-pulse 2.2s ease-out infinite; }
+.hk-ring circle { fill: none; stroke: var(--hk-warn); stroke-width: 2; opacity: 0; transition: opacity 600ms 900ms; }
+.hk-screen.is-in .hk-ring circle { opacity: 1; }
 .hk-pickmark path { fill: none; stroke: var(--hk-warn); }
 .hk-pickmark text { fill: #fff; font: 700 13px var(--sim-font-head); }
 .hk-pickmark .hk-pickmark__sub { fill: var(--hk-muted); font: 500 11.5px var(--sim-font-ui); }
