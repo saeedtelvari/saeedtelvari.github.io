@@ -6,9 +6,9 @@
 // change.
 // prepared holds the meshes and textures of the picture. The page gives it to
 // view.setGeometry(geometry, prepared). It is null when this worker cannot make them.
-importScripts('./ve2d-model.js?v=6', './storage-game-solver.js?v=1', './storage-game-engine.js?v=3');
+importScripts('./ve2d-model.js?v=5', './storage-game-solver.js?v=2', './storage-game-engine.js?v=4');
 // The picture can also make its meshes on the main thread, so the game goes on without it.
-try { importScripts('./storage-game-view.js?v=1'); } catch (error) { /* prepared stays null */ }
+try { importScripts('./storage-game-view.js?v=2'); } catch (error) { /* prepared stays null */ }
 
 const prepare = geometry => {
   try { return self.StorageGameView ? self.StorageGameView.prepare(geometry) : null; }

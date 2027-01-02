@@ -249,6 +249,39 @@ test('without WebGL2, or with lite 2, the view draws the map from above', () => 
   }
 });
 
+test('the block stays in each picture when the browser clears the screen buffer late', () => {
+  // After each shown picture Chrome owes the screen buffer a clear. It comes with the next clear
+  // or draw to any buffer, but not with a copy.
+  const screen = { owed: false, block: false, target: null };
+  const late = () => { if (screen.owed) Object.assign(screen, { owed: false, block: false }); };
+  const { canvas } = stubCanvas(true, {
+    bindFramebuffer: (kind, buffer) => { if (kind !== 'READ_FRAMEBUFFER') screen.target = buffer; },
+    clear: () => { late(); if (!screen.target) screen.block = false; },
+    drawArrays: late,
+    drawElements: late,
+    blitFramebuffer: () => { if (!screen.target) screen.block = true; }
+  });
+  const view = View.create(canvas, {});
+  view.setGeometry(makeGeometry());
+  view.resize(1000, 640, 1);
+  const frame = makeFrame(), next = makeFrame({ time: 5 + 1 / 12 });
+  const wells = [{ id: 1, x: 500, y: 700 }, { id: 2, x: 900, y: 900 }];
+  const changes = {
+    'a frame': () => view.setFrame(frame, next, 0.25),
+    'other wells': () => view.setWells(wells, 1),
+    'another selected well': () => view.setWells(wells, 2),
+    'a later moment': () => view.setFrame(frame, next, 0.5),
+    'another size': () => view.resize(900, 640, 1)
+  };
+  for (const [name, change] of Object.entries(changes)) {
+    screen.owed = true;
+    change();
+    assert.equal(screen.owed, false, `${name} makes a picture`);
+    assert.equal(screen.block, true, `the block is in the picture after ${name}`);
+  }
+  view.destroy();
+});
+
 test('it draws only when something changed', () => {
   for (const gl of [true, false]) {
     const { canvas, calls } = stubCanvas(gl);

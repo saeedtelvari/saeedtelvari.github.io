@@ -1795,34 +1795,24 @@
 
     // sources: [{ cell, q }]. q is the volume rate in m³/s: above 0 puts CO2 in, below 0
     // takes salt water out.
+    //
+    // A well that takes salt water out can have a lower limit: floor, in Pa below the first
+    // pressure, and factor, the permeability factor at the well. Such a well takes the rate q
+    // while the pressure at it stays above -floor. Otherwise it stands at -floor and takes what
+    // the rock gives.
     sim.setSources = list => {
-      sources = list.map(({ cell, q }) => ({ cell: at[cell], block: cell, q }));
+      sources = list.map(({ cell, q, floor, factor }) => (floor === undefined ? { cell: at[cell], block: cell, q }
+        : { cell: at[cell], block: cell, q, floor, J: wellIndex(cell, factor), fixed: false, taken: q }));
       dirty = true;
       fresh = false;
     };
+    // The last pressure solve at a well with a lower limit: taken, the volume rate (0 or below),
+    // and fixed, true when the well stood at the limit.
+    sim.wellState = cell => sources.find(source => source.block === cell && source.floor !== undefined);
 
-    // One backward Euler step of the pressure over dt, from the columns of now.
-    sim.solvePressure = dt => {
-      const accPerH = p.phi * p.ct * area / dt;
-      kernel.assemble(p.tg, accPerH, sim.previous > 0 ? Math.min(2, dt / sim.previous) : 0);
-      sim.previous = dt;
-      for (let l = 1; l < levels.length; l++) grids[l].bd.fill(0);
-      for (let k = 0; k < faces.length; k++) {
-        const c = faceCell[k], face = faces[k];
-        const w = face.T * 0.5 * (fine.lamT[c] + p.b * fine.H32[c]);
-        const g = face.T * 0.5 * fine.lamG[c] * p.tg * (fine.h32[c] + face.dz);
-        faceW[k] = w;
-        faceG[k] = g;
-        fine.dia[c] += w;
-        fine.rhs[c] -= g;
-        const d = fine.dia[c];
-        A.D[c] = d;
-        A.iD[c] = 1 / d;
-        A.iO[c] = OMEGA / d;
-        for (let l = 1; l < levels.length; l++) grids[l].bd[levels[l].index(face.i >> l, face.j >> l)] += w * 0.5 ** l;
-      }
-      for (const source of sources) fine.rhs[source.cell] += source.q;
-      kernel.crossing();
+    // The pressure of the matrix and the right side that are ready: the coarse grids, then
+    // conjugate gradients from the pressure of now.
+    const solve = accPerH => {
       for (let l = 1; l < levels.length; l++) kernel[`coarsen${l}`](accPerH);
       factorise();
 
@@ -1845,6 +1835,79 @@
         sim.iterations++;
       }
       sim.solves++;
+    };
+
+    // The solve with wells that have a lower limit. A well at its limit is a linear term,
+    // q = -J (p + floor): J goes on the diagonal of each grid, and the rate comes from the
+    // solution. The first mode of a well comes from the old pressure. A test after the solve
+    // can change the mode. Then the same system of the same old state is solved one more time.
+    const solveLimited = (accPerH, wells) => {
+      const coarse = wells.map(({ block }) => {
+        const i = block % nx, j = (block - i) / nx;
+        return levels.map((G, l) => (l ? G.index(i >> l, j >> l) : 0));
+      });
+      const plain = wells.map(({ cell }, w) => ({
+        dia: fine.dia[cell], rhs: fine.rhs[cell], bd: coarse[w].map((q, l) => (l ? grids[l].bd[q] : 0))
+      }));
+      for (const well of wells) well.fixed = fine.pPrev[well.cell] + well.q / well.J < -well.floor;
+      for (let turn = 0; ; turn++) {
+        wells.forEach((well, w) => {
+          for (let l = 1; l < levels.length; l++) grids[l].bd[coarse[w][l]] = plain[w].bd[l];
+        });
+        wells.forEach((well, w) => {
+          const c = well.cell;
+          const d = well.fixed ? plain[w].dia + well.J : plain[w].dia;
+          fine.dia[c] = d;
+          fine.rhs[c] = well.fixed ? plain[w].rhs - well.J * well.floor : plain[w].rhs + well.q;
+          A.D[c] = d;
+          A.iD[c] = 1 / d;
+          A.iO[c] = OMEGA / d;
+          if (well.fixed) for (let l = 1; l < levels.length; l++) grids[l].bd[coarse[w][l]] += well.J;
+        });
+        solve(accPerH);
+        if (turn === 1) break;
+        let wrong = false;
+        for (const well of wells) {
+          const p0 = fine.p[well.cell];
+          // At its limit the well takes J (p + floor). At the asked rate it has p + q / J.
+          const fixed = well.fixed ? well.J * (p0 + well.floor) < -well.q : p0 + well.q / well.J < -well.floor;
+          if (fixed !== well.fixed) { well.fixed = fixed; wrong = true; }
+        }
+        if (!wrong) break;
+      }
+      for (const well of wells) {
+        well.taken = well.fixed ? -clamp(well.J * (fine.p[well.cell] + well.floor), 0, -well.q) : well.q;
+      }
+    };
+
+    // One backward Euler step of the pressure over dt, from the columns of now.
+    sim.solvePressure = dt => {
+      const accPerH = p.phi * p.ct * area / dt;
+      kernel.assemble(p.tg, accPerH, sim.previous > 0 ? Math.min(2, dt / sim.previous) : 0);
+      sim.previous = dt;
+      for (let l = 1; l < levels.length; l++) grids[l].bd.fill(0);
+      for (let k = 0; k < faces.length; k++) {
+        const c = faceCell[k], face = faces[k];
+        const w = face.T * 0.5 * (fine.lamT[c] + p.b * fine.H32[c]);
+        const g = face.T * 0.5 * fine.lamG[c] * p.tg * (fine.h32[c] + face.dz);
+        faceW[k] = w;
+        faceG[k] = g;
+        fine.dia[c] += w;
+        fine.rhs[c] -= g;
+        const d = fine.dia[c];
+        A.D[c] = d;
+        A.iD[c] = 1 / d;
+        A.iO[c] = OMEGA / d;
+        for (let l = 1; l < levels.length; l++) grids[l].bd[levels[l].index(face.i >> l, face.j >> l)] += w * 0.5 ** l;
+      }
+      const limited = [];
+      for (const source of sources) {
+        if (source.floor === undefined) fine.rhs[source.cell] += source.q;
+        else limited.push(source);
+      }
+      kernel.crossing();
+      if (limited.length) solveLimited(accPerH, limited);
+      else solve(accPerH);
       fresh = false;
       kernel.fluxes();
     };
@@ -2084,6 +2147,9 @@
     // from the cell to re takes its share of the pressure.
     const wellLog = Math.log(WELL_RADIUS * model.dx / WELL_BORE);
     const zoneLog = Math.log(WELL_ZONE / WELL_BORE), outerLog = Math.log(WELL_RADIUS * model.dx / WELL_ZONE);
+    // For salt water: the volume rate for each Pa between the cell and the bottom of the well.
+    // It is the inverse of the term that wellPressure adds.
+    const wellIndex = (cell, factorValue) => 2 * Math.PI * p.k * factorValue * H[cell] / (wellLog * p.muW);
     sim.wellPressure = (cell, q, water, factorValue) => {
       const c = at[cell], value = fine.p[c], k = p.k * factorValue, thick = H[cell];
       if (!q) return value;

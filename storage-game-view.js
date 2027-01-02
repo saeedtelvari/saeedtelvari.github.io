@@ -2555,7 +2555,12 @@ void main() {
     const framePass = (m, doc) => {
       const { w, h, fbo, keep, depth } = targets;
       // The static picture, copied as it is. Only the draws below run shaders.
-      gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, null);
+      // After each shown frame the browser owes the screen buffer a clear. Chrome does it at
+      // the next clear or draw, but not at a copy. Without this clear it came after the
+      // copy, and the block was gone.
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.clearColor(0, 0, 0, 0);
+      gl.clear(gl.COLOR_BUFFER_BIT);
       gl.bindFramebuffer(gl.READ_FRAMEBUFFER, fbo);
       gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, gl.COLOR_BUFFER_BIT, gl.NEAREST);
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);

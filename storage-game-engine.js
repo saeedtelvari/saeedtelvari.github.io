@@ -10,10 +10,19 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function (VE2D, Solver) {
   const { YEAR, BAR, MT, LX, LY } = VE2D;
   const MONTH = YEAR / 12;
+  // The water pressure increases this much, in bar, for each metre of depth.
+  const WATER_BAR_PER_M = 0.105;
   // The well limit, in bar over the water pressure for each metre of depth. The rule
   // 40 CFR 146.88(a) holds the pressure below 90 % of the fracture pressure. The fracture
-  // pressure increases 0.16 bar for each metre. The water pressure increases 0.105 bar.
-  const WELL_BAR_PER_M = 0.9 * 0.16 - 0.105;
+  // pressure increases 0.16 bar for each metre.
+  const WELL_BAR_PER_M = 0.9 * 0.16 - WATER_BAR_PER_M;
+  // The game is lost when wells close themselves this many times. One time is one month in
+  // which one or more CO₂ wells close.
+  const MAX_CLOSINGS = 3;
+  // A relief well cannot pull the pressure at its bottom below this part of the water
+  // pressure there. A pump needs pressure at its inlet: with less, gas leaves the salt water
+  // and the pump loses its action. A hole with a very low pressure can also break down.
+  const FLOOR_SHARE = 0.5;
   const CONTACT_COLUMN = 0.5;
   // A warning comes at this part of a limit, and at this distance (m) from a hazard. A
   // fault warns early, because its pressure continues to rise after the wells stop.
@@ -49,12 +58,12 @@
       id: 'dome', name: 'The dome',
       hook: 'CO₂ is lighter than salt water, so it runs uphill. Think about where it goes after it leaves the well.',
       task: 'Store 24 Mt in 25 years with 1 or 2 wells.',
-      lesson: 'The CO₂ ran uphill and collected under the dome. A dome holds a light fluid like an upside-down bowl.',
+      lesson: 'CO₂ runs uphill. A dome holds a light fluid like an upside-down bowl.',
       target: 24, years: 25, waitYears: 300, maxWells: 2, relief: false, startRate: 1, maxRate: 3, maxWater: 0,
       extra: { kind: 'amount', value: 55, text: 'Store 55 Mt or more.' },
       licence: inside(500), oldWells: [], faultLimits: [],
       perm: perm(11),
-      scenario: { ...ROCK, depth: 1300, permMd: 90, thickness: 120, thicknessVar: 30, porosity: 0.3, dipDeg: 0.5, dipAz: 90, domes: 1, domeRelief: 120, dome: { x: 10, y: 6, along: 4, across: 2.8, angle: 10 }, seed: 21 }
+      scenario: { ...ROCK, depth: 1300, permMd: 100, thickness: 120, thicknessVar: 30, porosity: 0.3, dipDeg: 0.5, dipAz: 90, domes: 1, domeRelief: 120, dome: { x: 10, y: 6, along: 4, across: 2.8, angle: 10 }, seed: 21 }
     },
     {
       id: 'tight', name: 'Tight rock',
@@ -99,7 +108,7 @@
       extra: { kind: 'amount', value: 25, text: 'Store 25 Mt or more.' },
       licence: null, oldWells: [], faultLimits: [],
       perm: perm(15),
-      scenario: { ...ROCK, boundary: 'closed', depth: 1600, permMd: 110, thickness: 40, dipDeg: 0.3, dipAz: 90, domes: 1, domeRelief: 80, dome: { x: 8, y: 6, along: 3, across: 2.4, angle: 30 }, seed: 99 }
+      scenario: { ...ROCK, boundary: 'closed', depth: 1600, permMd: 180, thickness: 40, dipDeg: 0.3, dipAz: 90, domes: 1, domeRelief: 80, dome: { x: 8, y: 6, along: 3, across: 2.4, angle: 30 }, seed: 99 }
     }
   ]);
 
@@ -185,6 +194,18 @@
       for (let cell = 0; cell < n; cell++) if (hazard.distance[cell] < HAZARD_SPACE) blocked[cell] = 2;
     }
 
+    // The mean of permeability times thickness at the places where a well can stand. The two
+    // change slowly, so one cell of 16 is enough.
+    let sum = 0, places = 0;
+    for (let j = 2; j < model.ny; j += 4) {
+      for (let i = 2, cell = j * model.nx + 2; i < model.nx; i += 4, cell += 4) {
+        if (blocked[cell]) continue;
+        sum += model.wellFactor(cell) * model.H[cell];
+        places++;
+      }
+    }
+    const meanFlow = sum / places;
+
     const wellLimitBar = WELL_BAR_PER_M * depthAt(LX / 2, LY / 2);
     const geometry = {
       id: site.id, lx: LX, ly: LY, nx: model.nx, ny: model.ny, dx: model.dx, dy: model.dy,
@@ -199,10 +220,14 @@
       shutYears: SHUT_YEARS,
       contactColumn: CONTACT_COLUMN,
       wellLimitBar,
+      maxClosings: MAX_CLOSINGS,
+      floorShare: FLOOR_SHARE,
       warn: { ...WARN },
+      // The distances (m) that a well keeps from another well and from a fault or an old well.
+      space: { well: WELL_SPACE, hazard: HAZARD_SPACE },
       site
     };
-    const data = { model, geometry, hazards, blocked, wellLimitBar };
+    const data = { model, geometry, hazards, blocked, wellLimitBar, meanFlow };
     prepared.set(site, data);
     return data;
   };
@@ -226,7 +251,7 @@
     const site = typeof siteId === 'object' ? siteId : SITES.find(entry => entry.id === siteId);
     if (!site) throw new Error(`unknown site: ${siteId}`);
     const data = prepare(site);
-    const { model, geometry, hazards, blocked, wellLimitBar } = data;
+    const { model, geometry, hazards, blocked, wellLimitBar, meanFlow } = data;
     const { n, p } = model;
     const sim = Solver.createSim(model, options);
     const plan = waitPlan(site.waitYears);
@@ -234,7 +259,7 @@
     // Everything that rewind must bring back, apart from the state of the solver.
     let game = {
       phase: 'plan', month: 0, waitStart: 0, waitStep: 0, flows: '', since: 0,
-      trips: 0, targetHit: false, nextId: 1, wells: [], flags: [],
+      trips: 0, closings: 0, closingMonth: 0, targetHit: false, nextId: 1, wells: [], flags: [],
       marks: { target: null, calm: null, extra: null }
     };
     let events = [];
@@ -246,9 +271,18 @@
     const running = () => game.phase === 'plan' || game.phase === 'inject';
     const wellOf = id => game.wells.find(well => well.id === id);
     const hasRun = well => well.total > 0;
-    // m³/s that the pressure sees: positive for CO2, negative for salt water.
-    const volumeRate = well => well.kind === 'water' ? -well.rate * MT / YEAR / p.rhoW : well.rate * MT / YEAR / p.rhoG;
-    const wellBar = well => sim.wellPressure(well.cell, volumeRate(well), well.kind === 'water', well.perm) / BAR;
+    // m³/s that the pressure sees for a rate in Mt each year: positive for CO2, negative for
+    // salt water.
+    const volumeOf = (kind, rate) => kind === 'water' ? -rate * MT / YEAR / p.rhoW : rate * MT / YEAR / p.rhoG;
+    const wellBar = well => sim.wellPressure(well.cell, volumeOf(well.kind, well.rate), well.kind === 'water', well.perm) / BAR;
+    // The lower limit at a relief well, in bar below the first pressure.
+    const floorBar = cell => FLOOR_SHARE * WATER_BAR_PER_M * model.zt[cell];
+    // What the solver takes from the wells that run. A relief well gives its asked rate and
+    // its lower limit: the solver finds the rate that it can take.
+    const flows = () => game.wells.filter(well => well.closedUntil === null && well.asked > 0).map(well => {
+      const flow = { cell: well.cell, q: volumeOf(well.kind, well.asked) };
+      return well.kind === 'water' ? { ...flow, floor: floorBar(well.cell) * BAR, factor: well.perm } : flow;
+    });
     // CO2 that leaves the block through an open side stays under ground. It counts as moving.
     const stored = () => sim.injected / MT;
     const where = () => {
@@ -285,7 +319,7 @@
       if (reason) return fail(reason);
       const name = kind === 'water' ? 'W' : [...'ABCD'].find(letter => !game.wells.some(well => well.name === letter));
       const asked = game.phase === 'plan' ? (kind === 'water' ? Math.min(site.startRate, site.maxWater) : site.startRate) : 0;
-      const well = { id: game.nextId++, name, kind, cell: 0, x: 0, y: 0, perm: 1, asked, rate: 0, closedUntil: null, total: 0 };
+      const well = { id: game.nextId++, name, kind, cell: 0, x: 0, y: 0, perm: 1, asked, rate: 0, atFloor: false, closedUntil: null, total: 0 };
       setPlace(well, x, y);
       game.wells.push(well);
       return { ok: true, id: well.id };
@@ -333,6 +367,7 @@
       game.waitStep = 0;
       for (const well of game.wells) {
         well.asked = well.rate = 0;
+        well.atFloor = false;
         if (well.closedUntil !== Infinity) well.closedUntil = null;
       }
       events.push({ type: 'closed' });
@@ -364,7 +399,7 @@
     // ---------------------------------------------------------------- physics
 
     // Runs to the time "end" with the given number of pressure steps. After each one, "check"
-    // can end the run: then the result is false.
+    // can end the run: then the result is false. Its argument is true after the last step.
     const advance = (end, parts, check) => {
       const start = sim.t;
       for (let k = 1; k <= parts; k++) {
@@ -372,7 +407,7 @@
         sim.solvePressure(to - sim.t);
         while (to - sim.t > 1) sim.transport(to - sim.t);
         sim.t = to;
-        if (check && k < parts && !check()) return false;
+        if (check && !check(k === parts)) return false;
       }
       return true;
     };
@@ -448,17 +483,61 @@
       return 1 - where().moving / stored() >= value;
     };
 
+    // After a pressure step: the rate that each relief well took, and the total of each well.
+    const count = parts => {
+      for (const well of game.wells) {
+        const state = well.kind === 'water' ? sim.wellState(well.cell) : undefined;
+        if (state && well.closedUntil === null && well.asked > 0) {
+          well.atFloor = state.fixed;
+          well.rate = state.fixed ? -state.taken * p.rhoW * YEAR / MT : well.asked;
+        }
+        // 1, 2 or 4 parts of a month.
+        well.total += well.rate / 12 / parts;
+      }
+    };
+
+    // Each CO2 well at its limit closes at once: its rate is 0 for the rest of the month.
+    // Gives false when this was one closing too many.
+    const closeWells = () => {
+      const over = game.wells.filter(well => well.kind === 'co2' && well.rate > 0)
+        .map(well => ({ well, bar: wellBar(well) })).filter(({ bar }) => bar / wellLimitBar >= 1);
+      if (!over.length) return true;
+      if (game.closingMonth !== game.month) {
+        game.closingMonth = game.month;
+        game.closings++;
+      }
+      for (const { well, bar } of over) {
+        game.trips++;
+        game.marks.calm = false;
+        well.closedUntil = game.month / 12 + SHUT_YEARS;
+        well.asked = well.rate = 0;
+        once(`well:${well.id}`, false);
+        events.push({ type: 'trip', well: well.id, name: well.name, bar, closings: game.closings });
+      }
+      sim.setSources(flows());
+      if (game.closings < MAX_CLOSINGS) return true;
+      lose('closings');
+      return false;
+    };
+
     const stepMonth = () => {
-      for (const well of game.wells) well.rate = well.closedUntil === null ? well.asked : 0;
-      const flows = game.wells.filter(well => well.rate > 0).map(well => ({ cell: well.cell, q: volumeRate(well) }));
-      const key = flows.map(flow => `${flow.cell}:${flow.q}`).join(' ');
+      for (const well of game.wells) {
+        well.rate = well.closedUntil === null ? well.asked : 0;
+        well.atFloor = false;
+      }
+      const sources = flows();
+      const key = sources.map(flow => `${flow.cell}:${flow.q}`).join(' ');
       game.since = key === game.flows ? game.since + 1 : 0;
       game.flows = key;
-      sim.setSources(flows);
+      sim.setSources(sources);
       game.month++;
-      const whole = advance(game.month * MONTH, pressureSteps(game.since), checkFaults);
-      for (const well of game.wells) well.total += well.rate / 12;
-      if (!whole || !checkSite()) return;
+      const parts = pressureSteps(game.since);
+      // The limits hold after each pressure step. The checks after the last step come below.
+      const whole = advance(game.month * MONTH, parts, last => {
+        count(parts);
+        return last || (checkFaults() && closeWells());
+      });
+      if (!whole || !checkSite() || !closeWells()) return;
 
       const now = game.month / 12;
       for (const well of game.wells) {
@@ -470,6 +549,7 @@
           if (well.closedUntil === null && sim.column(well.cell) > CONTACT_COLUMN) {
             well.closedUntil = Infinity;
             well.asked = well.rate = 0;
+            well.atFloor = false;
             events.push({ type: 'relief-closed', well: well.id, name: well.name });
           }
           continue;
@@ -477,14 +557,7 @@
         if (!(well.rate > 0)) continue;
         const bar = wellBar(well);
         const ratio = bar / wellLimitBar;
-        if (ratio >= 1) {
-          game.trips++;
-          game.marks.calm = false;
-          well.closedUntil = now + SHUT_YEARS;
-          well.asked = well.rate = 0;
-          events.push({ type: 'trip', well: well.id, name: well.name, bar });
-        }
-        once(`well:${well.id}`, ratio >= WARN.well && ratio < 1, () => ({ type: 'warn-well', well: well.id, name: well.name, bar, ratio }));
+        once(`well:${well.id}`, ratio >= WARN.well, () => ({ type: 'warn-well', well: well.id, name: well.name, bar, ratio }));
       }
       if (!game.targetHit && stored() >= site.target - 1e-6) {
         game.targetHit = true;
@@ -505,7 +578,7 @@
       const end = game.waitStart + since * YEAR;
       const parts = since - plan[game.waitStep] < MONTHLY_WAIT_YEARS ? Math.max(1, Math.ceil(plan[game.waitStep] * 12 - 1e-9)) : 1;
       sim.setSources([]);
-      const whole = advance(end, parts, checkFaults);
+      const whole = advance(end, parts, last => last || checkFaults());
       game.waitStep++;
       if (!whole || !checkSite()) return;
       if (game.waitStep === plan.length) {
@@ -531,10 +604,14 @@
         time: time(),
         wells: game.wells.map(well => {
           const bar = wellBar(well);
+          // For a relief well, ratio is the part of its lower limit that it uses.
+          const ratio = well.kind === 'water' ? clamp(-bar / floorBar(well.cell), 0, 1) : Math.max(0, bar / wellLimitBar);
           return {
             id: well.id, name: well.name, kind: well.kind, x: well.x, y: well.y, rate: well.rate, asked: well.asked,
             perm: well.perm,
-            bar, ratio: Math.max(0, bar / wellLimitBar), closedUntil: well.closedUntil, total: well.total,
+            // Permeability times thickness at the well, over the mean of the site.
+            flow: well.perm * model.H[well.cell] / meanFlow,
+            bar, ratio, atFloor: well.atFloor, closedUntil: well.closedUntil, total: well.total,
             canMove: running() && !hasRun(well)
           };
         }),
@@ -544,6 +621,7 @@
         }),
         nearest,
         stored: stored(),
+        closings: game.closings,
         where: where(),
         marks: { ...game.marks }
       };

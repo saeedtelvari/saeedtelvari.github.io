@@ -15,7 +15,7 @@ const block = page.slice(page.indexOf('// ---- pure helpers'), page.indexOf('// 
 const sg = new Function(`${block}
 return { sgMakeGame, sgTaskParts, sgGoals, sgMessage, sgLossText, sgBackYear, sgLinePos, sgYearText, sgSnap,
   sgNearestHazard, sgFreePlaces, sgBetter, sgReadBest, sgVerdicts, sgRefusal, sgPlaceText, sgMapText, sgPace, sgRock,
-  sgTripText, sgReopenText, SG_NO_FLOW, SG_SITES, SG_STORE, SG_WORKER, sgRules, sgWellRule, SG_HINTS, sgOnTop, sgGuideAt,
+  sgTripText, sgReopenText, SG_NO_FLOW, SG_SITES, SG_STORE, SG_WORKER, sgRules, sgWellRule, sgLossRule, SG_RELIEF_RULE, SG_GUIDE_MAX, SG_HINTS, sgOnTop, sgGuideAt,
   sgGuideText, sgTops, SG_GUIDE_KEY, SG_GUIDE_RATE, SG_GUIDE_STEPS, SG_SHUT_MONTHS, SG_CONTACT_M, SG_BAR_LINE };`)();
 
 const geometryOf = site => StorageGame.create(site).geometry;
@@ -80,19 +80,41 @@ test('the year line, the year text and the year to go back to', () => {
   // A loss in the wait, or at the end of the time, goes back to the plan.
   assert.equal(sg.sgBackYear(230, 17, 'licence'), 0);
   assert.equal(sg.sgBackYear(25, null, 'time'), 0);
+  // The steps of the guided game start at the plan.
+  assert.equal(sg.sgBackYear(9.5, null, 'licence', true), 0);
 });
 
 test('a loss names its cause and the time as the year line shows it', () => {
   const site = { years: 25, target: 9 };
-  for (const cause of ['fault-pressure', 'fault-co2', 'old-well', 'licence', 'time']) {
-    const { text, tip } = sg.sgLossText(cause, 6.5, null, site);
-    plain(text);
-    plain(tip);
+  for (const cause of ['fault-pressure', 'fault-co2', 'old-well', 'licence', 'closings', 'time']) {
+    for (const facts of [{}, { closings: 3 }, { closings: 3, canDrill: true }, { closings: 3, relief: 'drill', canDrill: true }]) {
+      const { text, tip } = sg.sgLossText(cause, 6.5, null, site, facts);
+      plain(text);
+      plain(tip);
+    }
   }
   assert.match(sg.sgLossText('licence', 0.4, null, site).text, /in the first year/);
   assert.match(sg.sgLossText('licence', 6.5, null, site).text, /after 6 years\./);
   assert.match(sg.sgLossText('old-well', 230, 17, site).text, /213 years after the wells closed/);
   assert.match(sg.sgLossText('time', 25, null, site).text, /9 Mt/);
+  assert.match(sg.sgLossText('closings', 6.5, null, site, { closings: 3 }).text, /for the third time after 6 years/);
+});
+
+test('when the time runs out, the advice comes from what the player did', () => {
+  const site = { years: 25, target: 9 };
+  const tip = facts => sg.sgLossText('time', 25, null, site, facts).tip;
+  assert.match(tip({ closings: 0, relief: 'drill', canDrill: false }), /^Drill the relief well first\./);
+  assert.match(tip({ closings: 2, relief: 'raise', canDrill: true }), /^Raise the rate of the relief well first\./);
+  // Higher rates do not help when the wells closed themselves.
+  for (const canDrill of [true, false]) {
+    assert.match(tip({ closings: 2, relief: null, canDrill }), /Set lower rates/);
+    assert.doesNotMatch(tip({ closings: 2, relief: null, canDrill }), /Raise/);
+  }
+  assert.equal(tip({ closings: 0, relief: null, canDrill: true, atMax: true }), 'Drill one more well.');
+  assert.equal(tip({ closings: 0, relief: null, canDrill: false, atMax: false }), 'Raise the rates.');
+  assert.equal(sg.sgLossRule('time', { closings: 2, relief: null }), 'well');
+  assert.equal(sg.sgLossRule('time', { closings: 0, relief: null }), 'time');
+  assert.equal(sg.sgLossRule('closings', { closings: 3, relief: null }), 'closings');
 });
 
 test('one message line: a warning comes before the advice of the phase', () => {
@@ -183,6 +205,11 @@ test('the rock at a well has one of three words, and a trip has its sentences', 
   assert.match(sg.sgReopenText(['A'], 'raise'), /Or raise the rate of the relief well\. Then press Play\.$/);
   assert.match(sg.sgReopenText(['A'], 'drill'), /A relief well also helps\. Then press Play\.$/);
   for (const help of ['raise', 'drill']) plain(sg.sgReopenText(['A', 'B'], help));
+  // The player hears two times what the next closing costs.
+  assert.match(sg.sgTripText(['A'], 12, 2, 3), /for 12 months\. The third time ends the game\.$/);
+  assert.match(sg.sgTripText(['A', 'B'], 12, 1, 3), /closed themselves\. One more time ends the game\.$/);
+  assert.doesNotMatch(sg.sgTripText(['A'], 12, 0, 3), /ends the game/);
+  assert.match(sg.sgReopenText(['A'], null, 1), /One more time ends the game\. Set a lower rate, then press Play\.$/);
 });
 
 test('a screen reader gets the places of the dome, the fault and the old wells of each site', () => {
@@ -234,7 +261,7 @@ test('each site states its own rules, and only the rules that it has', () => {
   for (const site of StorageGame.SITES) {
     const geometry = geometryOf(site.id);
     const rules = sg.sgRules(site, geometry);
-    assert.deepEqual(rules.map(rule => rule.id), ['fault-pressure', 'fault-co2', 'old-well', 'licence', 'time']);
+    assert.deepEqual(rules.map(rule => rule.id), ['fault-pressure', 'fault-co2', 'old-well', 'licence', 'closings', 'time']);
     const has = Object.fromEntries(rules.map(rule => [rule.id, rule.has]));
     assert.equal(has['fault-pressure'], site.faultLimits.length > 0, site.id);
     assert.equal(has['fault-co2'], site.faultLimits.length > 0, site.id);
@@ -245,13 +272,20 @@ test('each site states its own rules, and only the rules that it has', () => {
       plain(rule.rule);
       if (rule.avoid) plain(rule.avoid);
     }
-    const [pressure, , , , time] = rules;
+    const [pressure, , , , closings, time] = rules;
+    assert.match(closings.rule, /for the third time/);
+    assert.equal(geometry.maxClosings, 3);
     if (site.faultLimits.length) assert.ok(pressure.rule.includes(`${site.faultLimits[0]} bar`), pressure.rule);
     assert.ok(time.rule.includes(`year ${site.years}`) && time.rule.includes(`${site.target} Mt`), time.rule);
     const well = sg.sgWellRule(site, geometry);
     well.forEach(plain);
     assert.ok(well[0].includes(`${Math.round(geometry.wellLimitBar)} bar`), well[0]);
   }
+  sg.SG_RELIEF_RULE.forEach(plain);
+  const engine = read('storage-game-engine.js');
+  const { space } = geometryOf('dome');
+  assert.equal(space.well, Number(engine.match(/const WELL_SPACE = (\d+);/)[1]));
+  assert.equal(space.hazard, Number(engine.match(/const HAZARD_SPACE = (\d+);/)[1]));
 });
 
 // A game from a plan: wells in the free places that the drill button uses, each at one rate.
@@ -297,19 +331,25 @@ test('the rate of the guided game closes no well on the top of the dome, and rea
 
 test('the step of the guide comes from the state of the game, and each step has its words', () => {
   const at = (change, flags = {}) => sg.sgGuideAt(flags, { phase: 'plan', co2: [], startRate: 1, ...change });
-  const well = asked => [{ asked, closedUntil: null, name: 'A' }];
+  const well = (asked, onTop = true) => [{ asked, closedUntil: null, name: 'A', onTop }];
   assert.equal(at({}), 1);
   assert.equal(at({ co2: well(1) }), 2);
   assert.equal(at({ co2: well(1) }, { placed: true }), 3);
   assert.equal(at({ co2: well(0.7) }), 3);
   assert.equal(at({ co2: well(sg.SG_GUIDE_RATE) }), 4);
+  // A well in a bad place or with a high rate keeps its step open, so a loss does not come again.
+  assert.equal(at({ co2: well(sg.SG_GUIDE_RATE, false) }, { placed: true }), 2);
+  assert.equal(at({ co2: well(sg.SG_GUIDE_MAX + 0.1) }, { placed: true }), 3);
+  assert.equal(at({ co2: [...well(sg.SG_GUIDE_RATE), ...well(3)] }, { placed: true }), 3);
+  assert.equal(at({ phase: 'inject', co2: well(3, false) }), 5);
   assert.equal(at({ phase: 'inject', co2: well(1.5) }), 5);
   assert.equal(at({ phase: 'inject', co2: well(1.5) }, { paused: true, resumed: true }), 6);
   assert.equal(at({ phase: 'wait' }), 7);
   assert.equal(at({ phase: 'done' }), sg.SG_GUIDE_STEPS + 1);
   const site = StorageGame.SITES[0];
-  const facts = { name: 'A', site, playing: false, canStop: false, closed: false, idle: false, lost: false };
-  const states = [{}, { playing: true }, { canStop: true }, { closed: true }, { idle: true }, { lost: true }];
+  const facts = { name: 'A', site, playing: false, canStop: false, closed: false, idle: false, lost: false, look: '', closings: 0, lastTime: 'third', off: false, fast: false, count: 1 };
+  const states = [{}, { playing: true }, { canStop: true }, { canStop: true, count: 2 }, { closed: true }, { idle: true }, { idle: true, closings: 1 }, { lost: true },
+    { look: 'year 3 of 25' }, { off: true }, { fast: true }];
   for (let step = 1; step <= sg.SG_GUIDE_STEPS + 1; step++) {
     for (const change of states) {
       for (const flags of [{}, { paused: true }]) {
@@ -763,6 +803,79 @@ test('a loss in the guided game is explained, and the guide goes on after Go bac
   world.game.goBack();
   world.until(ui => !ui.loss && ui.phase === 'plan');
   assert.equal(world.ui.guide.step, 4);
+});
+
+test('the guide asks for a better place and a lower rate before it asks for the start', () => {
+  const world = openSite();
+  world.game.guideStart();
+  world.settle();
+  const id = drillOne(world);
+  world.game.guideNext();
+  world.game.move(id, 1625, 6125);
+  world.settle();
+  const guide = () => world.ui.guide;
+  assert.equal(guide().step, 2);
+  assert.match(guide().text, /^Well A is not on the light top\./);
+  assert.equal(guide().next, false);
+  world.game.setRate(id, sg.SG_GUIDE_RATE);
+  world.settle();
+  assert.equal(guide().step, 2, 'the rate does not hide the bad place');
+  world.game.move(id, 9875, 6125);
+  world.settle();
+  assert.equal(guide().step, 4);
+  world.game.setRate(id, 3);
+  world.settle();
+  assert.equal(guide().step, 3);
+  assert.match(guide().text, /^Well A is fast\./);
+  assert.equal(guide().target, 'rate');
+  assert.equal(guide().well, id);
+});
+
+test('the guide says how to leave an earlier year, and keeps its step', () => {
+  const world = openSite();
+  world.game.guideStart();
+  world.settle();
+  const id = drillOne(world);
+  world.game.setRate(id, sg.SG_GUIDE_RATE);
+  world.settle();
+  world.game.start();
+  world.until(() => world.game.values().time > 1.5);
+  world.game.pause();
+  world.game.lookAt(0);
+  world.settle();
+  assert.equal(world.ui.preview, true);
+  assert.equal(world.ui.guide.step, 5);
+  assert.equal(world.ui.guide.target, 'now');
+  assert.match(world.ui.guide.text, /^The picture shows year 0 of 3\./);
+  world.game.lookLatest();
+  world.settle();
+  assert.equal(world.ui.guide.step, 5);
+  assert.equal(world.ui.guide.act, 'Press Play.');
+});
+
+test('the third closing ends the game, after two warnings', () => {
+  const world = openSite({ years: 9, target: 400, maxRate: 50 }, 'tight');
+  const id = drillOne(world);
+  const said = [];
+  world.game.setRate(id, 50);
+  world.settle();
+  world.game.start();
+  for (let time = 1; time <= 3; time++) {
+    world.until(ui => ui.loss || /reached its limit and closed itself/.test(ui.message.text));
+    if (world.ui.loss) break;
+    said.push(world.ui.message.text);
+    assert.equal(world.ui.closings, time);
+    world.until(ui => !ui.playing);
+    world.game.setRate(id, 50);
+    world.settle();
+    world.game.play();
+  }
+  assert.equal(said.length, 2);
+  assert.match(said[0], /The third time ends the game\.$/);
+  assert.match(said[1], /One more time ends the game\.$/);
+  assert.equal(world.ui.loss.cause, 'closings');
+  assert.equal(world.ui.loss.facts.closings, 3);
+  assert.equal(world.ui.message.rule, 'closings');
 });
 
 test('the guided game starts again on the dome, from another site', () => {
