@@ -102,3 +102,51 @@ A section directly below the game. The button next to the title moves there, and
 - **A hint for each site,** closed until the player opens it.
 
 All numbers in the guide come from the engine. No number is typed into the page.
+
+## 5. Result
+
+### 5.1 Solver
+
+All times are on one core of the Ryzen 7 5700X, with no other load. The old solver has 3,840 cells and the new one 61,440.
+
+| Part | Old | New | Goal |
+| --- | --- | --- | --- |
+| Cells | 250 m | 62.5 m | 62.5 m |
+| Median month with its picture data | 1.3 to 2.1 ms | 1.6 to 1.9 ms | 2.5 ms |
+| One full game | 0.62 to 1.12 s | 0.92 to 1.15 s | 1 s |
+| Iterations for one pressure solve in a game | grows with the grid | 1.1 to 1.4 | does not grow |
+| Radius of a plume at 45° against 0° | −12 % | −0.7 % | 2 % |
+| Well pressure against the radial solution | 10 to 19 % high at 150 mD | within 3 % at 33 and 150 mD | 3 % |
+| Stored years of a game | a full copy of all arrays for each year | 5 to 10 MB for all years | 15 MB |
+
+- The stencil has an equivalent well radius of 0.162079 × the cell. A five-point stencil has 0.198506.
+- Near a well only CO₂ flows, and buoyancy moves it. The near-well term uses `h² = he² + C ln(re/r)`. It has no fitted number.
+- The pressure kernels need 1.2 to 2.5 times their arithmetic limit. The two kernels of the CO₂ flow need 3 to 4 times their limit, because the runs of active cells are short and the kernels divide.
+- Not reached: two sites need a little more than 1 s, and a site opens in 120 to 200 ms. The depth field of `ve2d-model.js` takes 28 ms of this, and we do not change that file.
+
+### 5.2 Picture
+
+The values are for 1.01 million pixels on the RTX 5060.
+
+| Part | Old | New | Goal |
+| --- | --- | --- | --- |
+| Graphics card, one frame | 0.20 to 0.24 ms | 0.045 ms | 0.08 ms |
+| Graphics card, static pass with a frame | 0.22 ms | 0.148 ms | 0.18 ms |
+| Processor, one frame | 0.11 to 0.13 ms | 0.008 to 0.016 ms | 0.05 ms |
+| Memory of the card on a phone | 23.9 MB at 780 × 578 | 18.1 MB at 1170 × 867 | 30 MB |
+
+The largest gain came from the floor mesh. The old mesh had triangles of about 3 pixels, so the card shaded each pixel many times.
+
+### 5.3 Page
+
+The values are for a processor that is 4 times slower.
+
+- The running game keeps the full rate of the screen. It has no task of more than 50 ms.
+- The page computed the tops of the domes and the background lines again and again. Now it computes each height one time. The first render went from 159 to 77 ms, and the answer to a new site from 124 to 44 ms.
+- The largest task that remains is `bundle.js` with 260 to 280 ms. It is the code of the home page. The game needs only its header and footer. A small shared bundle would remove this task.
+
+### 5.4 Changes to the sites
+
+- The dome has 90 mD and a target of 24 Mt. With 20 Mt, 29 % of random games reached the target.
+- The slope has another roof pattern, and its third mark is 24 Mt or more. With the old mark, 3.2 % of random games won all three marks.
+- The fault multiplier applies to a length of 250 m. Without this rule, smaller cells made the fault more open.

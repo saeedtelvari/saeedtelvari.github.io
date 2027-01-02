@@ -1,5 +1,7 @@
 # "Run the storage site": game design and contracts
 
+This is the design of the first version. `2027-01-02-storage-game-guide-and-speed.md` replaces its parts on the solver (section 3), the grid, the stored years and the drawing. It also has the new values of the dome and the slope.
+
 A small browser game on its own page, `storage-game.html`. The player drills wells, sets the rates and stores a target amount of CO₂. The pressure must stay below its limit, and the CO₂ must stay away from the faults, the old wells and the licence line. The physics is the VE model of the site (`ve2d-model.js`), live, in a worker.
 
 Rules for all text on the page and for all comments: short sentences, active voice, simple words, no contractions, no slang. Write "about", not false precision. Do not say that this is the first game of its kind. Use no company name and no real project name. Do not mention methane, gas caps or three phases: this page is about CO₂ and salt water only.

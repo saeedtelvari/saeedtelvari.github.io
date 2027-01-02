@@ -219,8 +219,10 @@ const sgPlaceText = (g, x, y) => {
 // The depth of the roof at a place, from the grid of the geometry.
 const sgDepthAt = (g, x, y) => g.top.values[Math.round(sgClamp(y / g.ly, 0, 1) * (g.top.ny - 1)) * g.top.nx + Math.round(sgClamp(x / g.lx, 0, 1) * (g.top.nx - 1))];
 
-// The places at a distance around a place, in 16 directions.
-const sgRing = (x, y, radius) => Array.from({ length: 16 }, (_, k) => ({ x: x + radius * Math.cos(k * Math.PI / 8), y: y + radius * Math.sin(k * Math.PI / 8) }));
+// 16 directions.
+const SG_AROUND = Array.from({ length: 16 }, (_, k) => [Math.cos(k * Math.PI / 8), Math.sin(k * Math.PI / 8)]);
+// The places at a distance around a place.
+const sgRing = (x, y, radius) => SG_AROUND.map(([east, north]) => ({ x: x + radius * east, y: y + radius * north }));
 
 // The likely path of the CO₂ from a place: always to the highest roof at 500 m, until none is higher.
 const sgUphill = (g, x, y) => {
@@ -243,11 +245,18 @@ const sgUphill = (g, x, y) => {
 
 // The tops of the domes: no roof is higher within 1 km. The highest come first.
 const sgTops = (g, count) => {
+  // Most places fail at one of the first directions, so the test stops there and makes no lists.
+  const highest = (x, y, depth) => {
+    for (const radius of [500, 1000]) {
+      for (const [east, north] of SG_AROUND) if (sgDepthAt(g, x + radius * east, y + radius * north) < depth) return false;
+    }
+    return true;
+  };
   const found = [];
   for (let x = 1000; x <= g.lx - 1000; x += 250) {
     for (let y = 1000; y <= g.ly - 1000; y += 250) {
       const depth = sgDepthAt(g, x, y);
-      if (sgRing(x, y, 500).concat(sgRing(x, y, 1000)).every(at => sgDepthAt(g, at.x, at.y) >= depth)) found.push({ x, y, depth });
+      if (highest(x, y, depth)) found.push({ x, y, depth });
     }
   }
   return found.sort((a, b) => a.depth - b.depth)
@@ -2361,7 +2370,7 @@ const SgAbout = ({ geometry }) => (
     <h2>What is real, and what is simple</h2>
     <h3>The physics</h3>
     <ul>
-      <li>The game runs the same vertical equilibrium (VE) model as the VE simulator on this site, live in your browser.</li>
+      <li>The game solves the same vertical equilibrium (VE) equations as the VE simulator on this site, live in your browser. It uses smaller squares and its own fast solver.</li>
       <li>Each well raises the pressure in the whole rock, and the wells add up.</li>
       <li>A part of the CO₂ stays in the pores behind it, and a part dissolves in the salt water.</li>
     </ul>
@@ -2385,26 +2394,34 @@ const SgAbout = ({ geometry }) => (
 // Very faint contour lines behind the lower part of the sheet. The field repeats after one tile,
 // so the lines of one tile go on in the next one.
 const sgContourPath = (size, cells) => {
-  const height = (i, j) => {
-    const a = 2 * Math.PI * i / cells;
-    const b = 2 * Math.PI * j / cells;
-    return Math.sin(a + 1.3 * Math.sin(b)) + 0.7 * Math.cos(2 * b + Math.sin(2 * a + 1)) + 0.35 * Math.sin(3 * a - 2 * b + 0.5);
-  };
+  // The height at each corner, one time. Each corner belongs to four cells and to all levels.
+  const wide = cells + 1;
+  const heights = new Float64Array(wide * wide);
+  for (let j = 0; j < wide; j++) {
+    for (let i = 0; i < wide; i++) {
+      const a = 2 * Math.PI * i / cells;
+      const b = 2 * Math.PI * j / cells;
+      heights[j * wide + i] = Math.sin(a + 1.3 * Math.sin(b)) + 0.7 * Math.cos(2 * b + Math.sin(2 * a + 1)) + 0.35 * Math.sin(3 * a - 2 * b + 0.5);
+    }
+  }
   const step = size / cells;
+  const east = [0, 1, 1, 0];
+  const north = [0, 0, 1, 1];
   const parts = [];
   for (let level = -1.45; level < 1.6; level += 0.34) {
     for (let j = 0; j < cells; j++) {
       for (let i = 0; i < cells; i++) {
-        const corners = [[i, j], [i + 1, j], [i + 1, j + 1], [i, j + 1]].map(([x, y]) => [x, y, height(x, y) - level]);
-        const crossings = [];
-        corners.forEach(([x0, y0, v0], k) => {
-          const [x1, y1, v1] = corners[(k + 1) % 4];
-          if (v0 > 0 !== v1 > 0) {
-            const t = v0 / (v0 - v1);
-            crossings.push(`${((x0 + t * (x1 - x0)) * step).toFixed(1)} ${((y0 + t * (y1 - y0)) * step).toFixed(1)}`);
-          }
-        });
-        for (let k = 0; k + 1 < crossings.length; k += 2) parts.push(`M${crossings[k]}L${crossings[k + 1]}`);
+        let crossings = 0;
+        for (let k = 0; k < 4; k++) {
+          const n = (k + 1) % 4;
+          const v0 = heights[(j + north[k]) * wide + i + east[k]] - level;
+          const v1 = heights[(j + north[n]) * wide + i + east[n]] - level;
+          if (v0 > 0 === v1 > 0) continue;
+          const t = v0 / (v0 - v1);
+          const x = (i + east[k] + t * (east[n] - east[k])) * step;
+          const y = (j + north[k] + t * (north[n] - north[k])) * step;
+          parts.push(`${crossings++ % 2 ? 'L' : 'M'}${x.toFixed(1)} ${y.toFixed(1)}`);
+        }
       }
     }
   }
@@ -2420,6 +2437,12 @@ const SgContours = () => {
     </svg>
   );
 };
+
+// The texts below the game change only with the site and with the marked rule. Without this, each
+// new number of a running game makes them again. Their actions read only references.
+const SgHowToOnce = React.memo(SgHowTo, (a, b) => a.known === b.known && a.marked === b.marked);
+const SgAboutOnce = React.memo(SgAbout);
+const SgContoursOnce = React.memo(SgContours);
 
 const SgPlay = () => {
   const gameRef = useRef(null);
@@ -2443,7 +2466,7 @@ const SgPlay = () => {
   const nodesRef = useRef(new Map());
   uiRef.current = ui;
   // "How to play" keeps the numbers of the last site while the next one loads.
-  if (ui.site) knownRef.current = { site: ui.site, geometry: ui.geometry };
+  if (ui.site && (!knownRef.current || knownRef.current.geometry !== ui.geometry)) knownRef.current = { site: ui.site, geometry: ui.geometry };
 
   const nodes = key => {
     if (!nodesRef.current.has(key)) nodesRef.current.set(key, rootRef.current.querySelectorAll(`[data-sg="${key}"]`));
@@ -2724,9 +2747,9 @@ const SgPlay = () => {
         </div>
       </div>
       <section className="sg-more" aria-label="About the game">
-        <SgContours />
-        <SgHowTo known={knownRef.current} marked={marked} onBack={backToGame} onGuide={startGuide} />
-        <SgAbout geometry={knownRef.current && knownRef.current.geometry} />
+        <SgContoursOnce />
+        <SgHowToOnce known={knownRef.current} marked={marked} onBack={backToGame} onGuide={startGuide} />
+        <SgAboutOnce geometry={knownRef.current && knownRef.current.geometry} />
       </section>
     </React.Fragment>
   );
