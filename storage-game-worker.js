@@ -1,13 +1,22 @@
 // storage-game-worker.js — runs the game off the main thread.
 // In:  { type: 'open', id, site } | { type: 'do', id, call, args } | { type: 'step', id, count }
-// Out: { type: 'opened', id, geometry, frame } | { type: 'frame', id, frame, result }
+// Out: { type: 'opened', id, geometry, frame, prepared } | { type: 'frame', id, frame, result }
 //      | { type: 'error', id, message }. args is the list of arguments of the call.
+// prepared holds the meshes and textures of the picture. The page gives it to
+// view.setGeometry(geometry, prepared). It is null when this worker cannot make them.
 importScripts('./ve2d-model.js?v=6', './storage-game-engine.js?v=2');
+// The picture can also make its meshes on the main thread, so the game goes on without it.
+try { importScripts('./storage-game-view.js?v=1'); } catch (error) { /* prepared stays null */ }
+
+const prepare = geometry => {
+  try { return self.StorageGameView ? self.StorageGameView.prepare(geometry) : null; }
+  catch (error) { return null; }
+};
 
 const CALLS = new Set(['addWell', 'moveWell', 'removeWell', 'setRate', 'start', 'stop', 'rewind', 'frame']);
 let game = null;
 
-const send = (message, frame) => self.postMessage(message, [frame.h.buffer, frame.trail.buffer, frame.p.buffer]);
+const send = (message, frame, more = []) => self.postMessage(message, [frame.h.buffer, frame.trail.buffer, frame.p.buffer, ...more]);
 
 self.onmessage = ({ data }) => {
   const { type, id } = data;
@@ -15,7 +24,8 @@ self.onmessage = ({ data }) => {
     if (type === 'open') {
       game = StorageGame.create(data.site);
       const frame = game.frame();
-      send({ type: 'opened', id, geometry: game.geometry, frame }, frame);
+      const prepared = prepare(game.geometry);
+      send({ type: 'opened', id, geometry: game.geometry, frame, prepared }, frame, prepared ? self.StorageGameView.buffersOf(prepared) : []);
       return;
     }
     if (!game) throw new Error('no site is open');

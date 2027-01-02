@@ -9,7 +9,7 @@ const { useState, useEffect, useRef } = React;
 const SG_STORE = 'storage-game-v1';
 // The player saw the first question of the game, so it does not show again.
 const SG_GUIDE_KEY = 'storage-game-guide-v1';
-const SG_WORKER = './storage-game-worker.js?v=2';
+const SG_WORKER = './storage-game-worker.js?v=3';
 // The speed of the game. The worker needs only a small part of this time for each month.
 const SG_MONTHS_PER_SECOND = 12;
 const SG_WAIT_STEPS_PER_SECOND = 7.5;
@@ -500,7 +500,7 @@ const sgMakeGame = env => {
   };
   const best = sgReadBest(storage);
   const s = {
-    status: 'idle', siteId: 'dome', site: null, geometry: null, top: null, epoch: 0,
+    status: 'idle', siteId: 'dome', site: null, geometry: null, prepared: null, top: null, epoch: 0,
     latest: null, cur: null, next: null, queue: [], t: 0, asking: 0,
     years: [], kept: new Map(), preview: null, past: null, closedAt: null, events: [],
     playing: false, hidden: { tab: false, view: false }, speed: 1, camera: 'block',
@@ -970,7 +970,7 @@ const sgMakeGame = env => {
     }
     waiting.clear();
     Object.assign(s, {
-      status: 'loading', siteId, site: null, geometry: null, top: null, latest: null, cur: null, next: null, queue: [], t: 0, asking: 0,
+      status: 'loading', siteId, site: null, geometry: null, prepared: null, top: null, latest: null, cur: null, next: null, queue: [], t: 0, asking: 0,
       years: [], kept: new Map(), preview: null, past: null, closedAt: null, events: [], playing: false, selected: null, rates: {},
       sending: {}, again: {}, wanted: {}, note: null, warned: {}, loss: null, result: null, plan: [], guide: null
     });
@@ -986,11 +986,13 @@ const sgMakeGame = env => {
     send({ type: 'open', site: siteId }, data => {
       s.status = 'ready';
       s.geometry = data.geometry;
+      // The worker makes the meshes of the picture, so that the page does not stop for them.
+      s.prepared = data.prepared || null;
       s.site = data.geometry.site;
       s.top = sgTops(s.geometry, 1)[0] || null;
       s.latest = s.cur = data.frame;
       keep(data.frame);
-      if (view) view.setGeometry(s.geometry);
+      if (view) view.setGeometry(s.geometry, s.prepared);
       draw();
       emit();
     });
@@ -1370,7 +1372,7 @@ const sgMakeGame = env => {
       wellKey = '';
       ringKey = '';
       if (view && s.geometry) {
-        view.setGeometry(s.geometry);
+        view.setGeometry(s.geometry, s.prepared);
         view.setCamera(s.camera, false);
         draw();
       }

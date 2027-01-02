@@ -1,5 +1,7 @@
 // The picture of the storage site game: a block model on a printed map sheet.
 // One WebGL2 canvas, no library, no rules. A plain 2D version covers the other devices.
+// A static pass draws the block when the camera, the size or the site changes. A frame
+// pass copies it and draws only what can change.
 (function (root, factory) {
   const api = factory();
   if (typeof module === 'object' && module.exports) module.exports = api;
@@ -151,24 +153,58 @@
 
   // ------------------------------------------------------------------ camera
 
-  const boxOf = (surface, above) => {
+  // A camera is one object that stays. A camera move writes new numbers into it, so a move
+  // makes no garbage.
+  const newCamera = () => {
+    const camera = {
+      az: 0, el: 90, above: 1, scale: 1, width: 0, height: 0, cx: 0, cy: 0, mx: 0, my: 0,
+      r: [1, 0, 0], u: [0, 1, 0], f: [0, 0, -1], view: [0, 0, 1], matrix: new Float32Array(16),
+      box: { x0: 0, x1: 0, y0: 0, y1: 0, z0: 0, z1: 0 },
+      toScreen: p => screenInto(camera, p[0], p[1], p[2], [0, 0, 0]),
+      ray: (left, top) => {
+        const sx = camera.mx + (left - camera.cx) / camera.scale, sy = camera.my - (top - camera.cy) / camera.scale;
+        const { r, u } = camera;
+        return { o: [r[0] * sx + u[0] * sy, r[1] * sx + u[1] * sy, r[2] * sx + u[2] * sy], d: camera.f };
+      }
+    };
+    return camera;
+  };
+
+  // The screen place (CSS px) and the view depth of a point, written into out.
+  const screenInto = (c, x, y, z, out) => {
+    out[0] = c.cx + (x * c.r[0] + y * c.r[1] + z * c.r[2] - c.mx) * c.scale;
+    out[1] = c.cy - (x * c.u[0] + y * c.u[1] + z * c.u[2] - c.my) * c.scale;
+    out[2] = x * c.f[0] + y * c.f[1] + z * c.f[2];
+    return out;
+  };
+
+  const boxOf = (surface, above, box) => {
     const w = surface.lx / 2000, h = surface.ly / 2000, slab = SLAB * (1 - above);
-    return { x0: -w - (surface.mirror ? slab : 0), x1: w + (surface.mirror ? 0 : slab), y0: -h, y1: h + slab, z0: lerp(surface.zBase, 0, above), z1: lerp(surface.zTop, 0, above) };
+    box.x0 = -w - (surface.mirror ? slab : 0);
+    box.x1 = w + (surface.mirror ? 0 : slab);
+    box.y0 = -h;
+    box.y1 = h + slab;
+    box.z0 = lerp(surface.zBase, 0, above);
+    box.z1 = lerp(surface.zTop, 0, above);
+    return box;
   };
 
   // Parallel projection. az turns the view, el tilts it (90 is straight down).
-  const makeCamera = (surface, az, el, width, height) => {
+  const HALF_DEPTH = 60;   // km from the middle of the depth range to its ends
+  const makeCamera = (surface, az, el, width, height, into) => {
+    const camera = into || newCamera();
     const a = az * DEG, e = el * DEG;
     const sa = Math.sin(a), ca = Math.cos(a), se = Math.sin(e), ce = el >= 90 ? 0 : Math.cos(e);
-    const r = [ca, -sa, 0];
-    const u = [sa * se, ca * se, ce];
-    const f = [sa * ce, ca * ce, -se];
-    const dot = (p, q) => p[0] * q[0] + p[1] * q[1] + p[2] * q[2];
+    const { r, u, f } = camera;
+    r[0] = ca; r[1] = -sa; r[2] = 0;
+    u[0] = sa * se; u[1] = ca * se; u[2] = ce;
+    f[0] = sa * ce; f[1] = ca * ce; f[2] = -se;
     const above = smooth((el - CAMERAS.block.el) / (90 - CAMERAS.block.el));
-    const box = boxOf(surface, above);
+    const box = boxOf(surface, above, camera.box);
     let ax = Infinity, bx = -Infinity, ay = Infinity, by = -Infinity;
-    for (const x of [box.x0, box.x1]) for (const y of [box.y0, box.y1]) for (const z of [box.z0, box.z1]) {
-      const sx = dot([x, y, z], r), sy = dot([x, y, z], u);
+    for (let k = 0; k < 8; k++) {
+      const x = k & 1 ? box.x1 : box.x0, y = k & 2 ? box.y1 : box.y0, z = k & 4 ? box.z1 : box.z0;
+      const sx = x * r[0] + y * r[1] + z * r[2], sy = x * u[0] + y * u[1] + z * u[2];
       ax = Math.min(ax, sx); bx = Math.max(bx, sx); ay = Math.min(ay, sy); by = Math.max(by, sy);
     }
     const padX = width * lerp(0.045, 0.06, above);
@@ -176,22 +212,20 @@
     const scale = Math.max(1e-6, Math.min((width - 2 * padX) / (bx - ax), (height - padTop - padBottom) / (by - ay)));
     const cx = width / 2, cy = padTop + (height - padTop - padBottom) / 2;
     const mx = (ax + bx) / 2, my = (ay + by) / 2;
-    const toScreen = p => [cx + (dot(p, r) - mx) * scale, cy - (dot(p, u) - my) * scale, dot(p, f)];
-    const ray = (left, topPx) => {
-      const sx = mx + (left - cx) / scale, sy = my - (topPx - cy) / scale;
-      return { o: [r[0] * sx + u[0] * sy, r[1] * sx + u[1] * sy, r[2] * sx + u[2] * sy], d: f };
-    };
+    camera.az = az; camera.el = el; camera.above = above; camera.scale = scale;
+    camera.width = width; camera.height = height;
+    camera.cx = cx; camera.cy = cy; camera.mx = mx; camera.my = my;
+    camera.view[0] = -f[0]; camera.view[1] = -f[1]; camera.view[2] = -f[2];
     // Column-major matrix from world km to clip space.
-    const half = 60;
     const kx = 2 * scale / width, ky = 2 * scale / height;
-    const tx = 2 * (cx - mx * scale) / width - 1, ty = 1 - 2 * (cy + my * scale) / height;
-    const matrix = new Float32Array([
-      r[0] * kx, u[0] * ky, f[0] / half, 0,
-      r[1] * kx, u[1] * ky, f[1] / half, 0,
-      r[2] * kx, u[2] * ky, f[2] / half, 0,
-      tx, ty, 0, 1
-    ]);
-    return { az, el, above, scale, width, height, toScreen, ray, matrix, view: [-f[0], -f[1], -f[2]] };
+    const m = camera.matrix;
+    m[0] = r[0] * kx; m[1] = u[0] * ky; m[2] = f[0] / HALF_DEPTH; m[3] = 0;
+    m[4] = r[1] * kx; m[5] = u[1] * ky; m[6] = f[1] / HALF_DEPTH; m[7] = 0;
+    m[8] = r[2] * kx; m[9] = u[2] * ky; m[10] = f[2] / HALF_DEPTH; m[11] = 0;
+    m[12] = 2 * (cx - mx * scale) / width - 1;
+    m[13] = 1 - 2 * (cy + my * scale) / height;
+    m[14] = 0; m[15] = 1;
+    return camera;
   };
 
   // ------------------------------------------------------------------ project and pick
@@ -244,13 +278,11 @@
     return null;
   };
 
-  // Device pixels for each CSS pixel. The limits keep the GPU memory small.
-  const renderScale = (width, height, dpr, lite) => {
-    const limit = lite >= 1 ? 0.9e6 : 1.3e6;
-    return Math.min(Math.min(dpr || 1, 2), Math.sqrt(limit / Math.max(1, width * height)));
-  };
+  // Device pixels for each CSS pixel: the full resolution of the screen.
+  const renderScale = (width, height, dpr) => dpr || 1;
 
   // ------------------------------------------------------------------ meshes
+  // Nothing from here to prepare() uses the DOM, so a worker can make all of it.
 
   // Two passes of a moving mean in each direction.
   const boxBlur = (source, nx, ny, radius) => {
@@ -281,26 +313,42 @@
     const wide = blur(Float32Array.from(values), Math.round(1300 / (lx / (nx - 1))));
     const cast = new Float32Array(n), cavity = new Float32Array(n);
     // The 20 samples toward the sun have the same offsets for all nodes, so the offsets and
-    // the weights are made one time.
-    const sun = [];
-    for (let k = 1; k <= 20; k++) {
-      const r = 130 * k;
+    // the four weights are made one time, in flat arrays.
+    const SAMPLES = 20;
+    const offset = new Int32Array(SAMPLES), rows = new Int32Array(SAMPLES), gain = new Float64Array(SAMPLES), left = new Float64Array(SAMPLES);
+    const w00 = new Float64Array(SAMPLES), w10 = new Float64Array(SAMPLES), w01 = new Float64Array(SAMPLES), w11 = new Float64Array(SAMPLES);
+    const across = new Float64Array(SAMPLES);
+    for (let k = 0; k < SAMPLES; k++) {
+      const r = 130 * (k + 1);
       const du = -Math.SQRT1_2 * r / (lx / (nx - 1)), dv = Math.SQRT1_2 * r / (ly / (ny - 1));
-      const di = Math.floor(du), dj = Math.floor(dv);
-      sun.push({ du, dv, di, dj, a: du - di, b: dv - dj, gain: surface.stretch / r });
+      const di = Math.floor(du), dj = Math.floor(dv), a = du - di, b = dv - dj;
+      offset[k] = dj * nx + di;
+      rows[k] = dj;
+      gain[k] = surface.stretch / r;
+      left[k] = -du;
+      across[k] = a;
+      w00[k] = (1 - a) * (1 - b); w10[k] = a * (1 - b); w01[k] = (1 - a) * b; w11[k] = a * b;
     }
+    const down = Math.SQRT1_2 / (ly / (ny - 1)) * 130;
     for (let j = 0; j < ny; j++) {
       for (let i = 0; i < nx; i++) {
         const c = j * nx + i;
         const depth = values[c];
         let slope = -1;
-        for (const s of sun) {
-          if (i + s.du < 0 || j + s.dv > ny - 1) break;
-          const i0 = i + s.di, j0 = Math.min(ny - 2, j + s.dj);
-          const at = j0 * nx + i0, b = j + s.dj - j0 + s.b;
-          const there = (values[at] * (1 - s.a) + values[at + 1] * s.a) * (1 - b)
-            + (values[at + nx] * (1 - s.a) + values[at + nx + 1] * s.a) * b;
-          slope = Math.max(slope, (depth - there) * s.gain);
+        for (let k = 0; k < SAMPLES; k++) {
+          // The samples end at the west and north borders of the grid.
+          if (i < left[k] || j + down * (k + 1) > ny - 1) break;
+          let there;
+          if (j + rows[k] <= ny - 2) {
+            const at = c + offset[k];
+            there = values[at] * w00[k] + values[at + 1] * w10[k] + values[at + nx] * w01[k] + values[at + nx + 1] * w11[k];
+          } else {
+            // In the last row of cells the sample lies on the row itself.
+            const at = c + offset[k] - nx, a = across[k];
+            there = values[at + nx] * (1 - a) + values[at + nx + 1] * a;
+          }
+          const rise = (depth - there) * gain[k];
+          if (rise > slope) slope = rise;
         }
         cast[c] = smooth((slope - 0.16) / 0.3);
         cavity[c] = clamp((wide[c] - depth) * surface.stretch / 1000 * 2.6, -1, 1);
@@ -309,25 +357,69 @@
     return { cast: blur(cast, 2), cavity };
   };
 
-  // The reservoir top as triangles. Each triangle that a fault crosses is cut at the trace,
-  // and the two sides are joined by an upright wall, so a fault is a clean step.
-  // Most nodes are far from all faults. They take a short way, because this work runs on
-  // the main thread at each change of site.
-  const floorMesh = (surface, geometry) => {
+  // The slope of the rock at each node, from its two neighbours in the row and in the column
+  // (2.5 node steps to each side), stretched as the picture is.
+  const slopeStep = (lx, nx) => 2.5 * lx / (nx - 1);
+  const between = (values, from, stride, size, u) => {
+    const i = Math.min(size - 2, Math.floor(u));
+    const a = u - i;
+    return values[from + i * stride] * (1 - a) + values[from + (i + 1) * stride] * a;
+  };
+  const nodeSlope = (surface, top, i, j, out) => {
+    const { nx, ny, values } = top;
+    const { lx, ly } = surface;
+    const delta = slopeStep(lx, nx), stepX = lx / (nx - 1), stepY = ly / (ny - 1);
+    const x = lx * i / (nx - 1), y = ly * j / (ny - 1);
+    const x0 = Math.max(0, x - delta), x1 = Math.min(lx, x + delta);
+    const y0 = Math.max(0, y - delta), y1 = Math.min(ly, y + delta);
+    out[0] = (between(values, j * nx, 1, nx, x1 / stepX) - between(values, j * nx, 1, nx, x0 / stepX)) / (x1 - x0) * surface.stretch;
+    out[1] = (between(values, i, nx, ny, y1 / stepY) - between(values, i, nx, ny, y0 / stepY)) / (y1 - y0) * surface.stretch;
+    return out;
+  };
+
+  // The shading data of the floor as a texture on the depth nodes: depth minus the mean, the
+  // two slopes and the cast shadow; and the hollow or ridge value.
+  const topMaps = (surface, top, light) => {
+    const { nx, ny, values } = top;
+    const data = new Float32Array(nx * ny * 4);
+    const slope = [0, 0];
+    for (let j = 0; j < ny; j++) {
+      for (let i = 0; i < nx; i++) {
+        const c = j * nx + i;
+        nodeSlope(surface, top, i, j, slope);
+        data[4 * c] = values[c] - surface.mean;
+        data[4 * c + 1] = slope[0];
+        data[4 * c + 2] = slope[1];
+        data[4 * c + 3] = light.cast[c];
+      }
+    }
+    return { nx, ny, data, cavity: light.cavity };
+  };
+
+  // Floor squares of BLOCK by BLOCK node cells get two triangles. The shading of their pixels
+  // comes from the texture of topMaps, so the picture keeps the full detail of the depth grid.
+  // Small triangles cost much: the card shades them in groups of four pixels.
+  const BLOCK = 4;
+
+  // The reservoir top as triangles. Squares near a fault keep all nodes, and each triangle
+  // that a fault crosses is cut at the trace. The two sides are joined by an upright wall, so
+  // a fault is a clean step. The block border keeps all nodes, because the side walls meet it.
+  // Vertex: place, normal, [depth, cast, hollow], [side of fault 0..2, from texture].
+  const FLOOR_STRIDE = 13;
+  const floorMesh = (surface, geometry, light = nodeLight(surface, geometry.top)) => {
     const { top } = geometry;
     const { nx, ny, values } = top;
     const { lx, ly, faults, stretch } = surface;
-    const light = nodeLight(surface, top);
-    const STRIDE = 12;
+    const STRIDE = FLOOR_STRIDE;
     const nf = faults.length;
-    let vertices = new Float32Array((nx * ny + 2048) * STRIDE);
+    let vertices = new Float32Array(4096 * STRIDE);
     let used = 0;
-    let indices = new Uint32Array((nx - 1) * (ny - 1) * 6 + 8192);
+    let indices = new Uint32Array(16384);
     let count = 0;
     const walls = [];
-    const delta = 2.5 * lx / (nx - 1);
+    const delta = slopeStep(lx, nx);
 
-    const put = (x, y, d, gx, gy, cast, cavity, s0, s1, s2) => {
+    const put = (x, y, d, gx, gy, cast, cavity, s0, s1, s2, mapped) => {
       if ((used + 1) * STRIDE > vertices.length) {
         const more = new Float32Array(vertices.length * 2);
         more.set(vertices);
@@ -348,6 +440,7 @@
       vertices[at + 9] = s0;
       vertices[at + 10] = s1;
       vertices[at + 11] = s2;
+      vertices[at + 12] = mapped;
       return used++;
     };
     const index = v => {
@@ -368,7 +461,7 @@
         (surface.depthAt(x1, y, p.side) - surface.depthAt(x0, y, p.side)) / (x1 - x0),
         (surface.depthAt(x, y1, p.side) - surface.depthAt(x, y0, p.side)) / (y1 - y0),
         surface.sample({ nx, ny, values: light.cast }, x, y), surface.sample({ nx, ny, values: light.cavity }, x, y),
-        p.side[0] || 0, p.side[1] || 0, p.side[2] || 0);
+        p.side[0] || 0, p.side[1] || 0, p.side[2] || 0, 0);
     };
 
     // The signed distance of each node from each fault. It is zero or more on the + side.
@@ -389,24 +482,22 @@
       for (let k = 0; k < nf; k++) if (Math.abs(away[c * nf + k]) < clear) return false;
       return true;
     };
-    const between = (from, stride, size, u) => {
-      const i = Math.min(size - 2, Math.floor(u));
-      const a = u - i;
-      return values[from + i * stride] * (1 - a) + values[from + (i + 1) * stride] * a;
-    };
-    const stepX = lx / (nx - 1), stepY = ly / (ny - 1);
     const shared = new Int32Array(nx * ny).fill(-1);
+    const slope = [0, 0];
     const nodeIndex = c => {
       if (shared[c] >= 0) return shared[c];
       if (!plain(c)) return (shared[c] = push(node(c)));
       const i = c % nx, j = (c - i) / nx;
-      const x = lx * i / (nx - 1), y = ly * j / (ny - 1);
-      const x0 = Math.max(0, x - delta), x1 = Math.min(lx, x + delta);
-      const y0 = Math.max(0, y - delta), y1 = Math.min(ly, y + delta);
-      return (shared[c] = put(x, y, values[c],
-        (between(j * nx, 1, nx, x1 / stepX) - between(j * nx, 1, nx, x0 / stepX)) / (x1 - x0),
-        (between(i, nx, ny, y1 / stepY) - between(i, nx, ny, y0 / stepY)) / (y1 - y0),
-        light.cast[c], light.cavity[c], sideAt(c, 0), sideAt(c, 1), sideAt(c, 2)));
+      nodeSlope(surface, top, i, j, slope);
+      return (shared[c] = put(lx * i / (nx - 1), ly * j / (ny - 1), values[c], slope[0] / stretch, slope[1] / stretch,
+        light.cast[c], light.cavity[c], sideAt(c, 0), sideAt(c, 1), sideAt(c, 2), 0));
+    };
+    // A node of a large square. Its slope, shadow and hollow come from the texture.
+    const coarse = new Int32Array(nx * ny).fill(-1);
+    const mapped = c => {
+      if (coarse[c] >= 0) return coarse[c];
+      const i = c % nx, j = (c - i) / nx;
+      return (coarse[c] = put(lx * i / (nx - 1), ly * j / (ny - 1), values[c], 0, 0, 0, 0, sideAt(c, 0), sideAt(c, 1), sideAt(c, 2), 1));
     };
 
     // Cut one triangle by fault k. It returns the pieces, or null when the trace misses it.
@@ -473,20 +564,71 @@
       index(nodeIndex(c));
     };
 
-    for (let j = 0; j < ny - 1; j++) {
-      for (let i = 0; i < nx - 1; i++) {
-        const c = j * nx + i;
-        triangle(c, c + 1, c + nx + 1);
-        triangle(c, c + nx + 1, c + nx);
+    // The large squares: which of them need all nodes.
+    const across = Math.ceil((nx - 1) / BLOCK), down = Math.ceil((ny - 1) / BLOCK);
+    const fine = new Uint8Array(across * down);
+    for (let b = 0; b < down; b++) {
+      for (let a = 0; a < across; a++) {
+        const i0 = a * BLOCK, j0 = b * BLOCK, i1 = Math.min(nx - 1, i0 + BLOCK), j1 = Math.min(ny - 1, j0 + BLOCK);
+        let near = i1 - i0 < 2 || j1 - j0 < 2;
+        for (let j = j0; j <= j1 && !near; j++) {
+          for (let i = i0; i <= i1 && !near; i++) {
+            const c = j * nx + i;
+            for (let k = 0; k < nf; k++) {
+              const f = faults[k];
+              if (Math.abs(away[c * nf + k]) < clear && Math.abs(surface.alongOf(f, lx * i / (nx - 1), ly * j / (ny - 1))) <= 1 + clear / f.half) near = true;
+            }
+          }
+        }
+        fine[b * across + a] = near ? 1 : 0;
       }
     }
-    return { vertices: vertices.subarray(0, used * STRIDE), indices: indices.subarray(0, count), walls, stride: STRIDE };
+    // A side of a large square needs all its nodes at the block border and next to a fine square.
+    const full = (a, b) => a < 0 || b < 0 || a >= across || b >= down || fine[b * across + a] === 1;
+    const ring = [];
+    for (let b = 0; b < down; b++) {
+      for (let a = 0; a < across; a++) {
+        const i0 = a * BLOCK, j0 = b * BLOCK, i1 = Math.min(nx - 1, i0 + BLOCK), j1 = Math.min(ny - 1, j0 + BLOCK);
+        if (fine[b * across + a]) {
+          for (let j = j0; j < j1; j++) {
+            for (let i = i0; i < i1; i++) {
+              const c = j * nx + i;
+              triangle(c, c + 1, c + nx + 1);
+              triangle(c, c + nx + 1, c + nx);
+            }
+          }
+          continue;
+        }
+        const south = full(a, b - 1), east = full(a + 1, b), north = full(a, b + 1), west = full(a - 1, b);
+        const c00 = j0 * nx + i0, c10 = j0 * nx + i1, c11 = j1 * nx + i1, c01 = j1 * nx + i0;
+        if (!south && !east && !north && !west) {
+          for (const c of [c00, c10, c11, c00, c11, c01]) index(mapped(c));
+          continue;
+        }
+        ring.length = 0;
+        for (let i = i0; i < i1; i += south ? 1 : i1 - i0) ring.push(j0 * nx + i);
+        for (let j = j0; j < j1; j += east ? 1 : j1 - j0) ring.push(j * nx + i1);
+        for (let i = i1; i > i0; i -= north ? 1 : i1 - i0) ring.push(j1 * nx + i);
+        for (let j = j1; j > j0; j -= west ? 1 : j1 - j0) ring.push(j * nx + i0);
+        const centre = (j0 + (j1 - j0 >> 1)) * nx + i0 + (i1 - i0 >> 1);
+        for (let k = 0; k < ring.length; k++) {
+          index(mapped(centre));
+          index(mapped(ring[k]));
+          index(mapped(ring[(k + 1) % ring.length]));
+        }
+      }
+    }
+    return { vertices: vertices.slice(0, used * STRIDE), indices: indices.slice(0, count), walls, stride: STRIDE };
   };
 
   // All upright faces share one layout: place, nine boundaries, [along, light, kind], sides.
   const FACE_STRIDE = 18;
+  // The reservoir band of the two cut faces at the front: place, [along, floor height, light], sides.
+  const BAND_STRIDE = 9;
   const faceMeshes = (surface, walls) => {
     const data = [];
+    const band = [];
+    const cuts = [];       // upright lines across the band: [along, strength, width in CSS px]
     const lines = [];
     const { lx, ly, faults, zBase, zTop } = surface;
     const m = x => (surface.mirror ? lx - x : x);
@@ -494,6 +636,10 @@
       data.push(surface.X(x), surface.Y(y), z, ...H, s, light, kind, side[0] || 0, side[1] || 0, side[2] || 0);
     };
     const quad = (a, b, c, e) => { for (const v of [a, b, c, a, c, e]) vertex(...v); };
+    const bandQuad = (p, q, light, offset) => {
+      const v = (a, z) => band.push(surface.X(a.x), surface.Y(a.y), z, a.s + offset, a.floor, light, a.side[0] || 0, a.side[1] || 0, a.side[2] || 0);
+      v(p, p.H[2]); v(q, q.H[2]); v(q, q.floor); v(p, p.H[2]); v(q, q.floor); v(p, p.floor);
+    };
 
     // Sample one straight face. Fault crossings give two samples at one place.
     const samples = (ax, ay, bx, by) => {
@@ -531,6 +677,7 @@
           [q.x, q.y, low(q), q.H, q.s + offset, light, kind, q.side],
           [q.x, q.y, high(q), q.H, q.s + offset, light, kind, q.side],
           [p.x, p.y, high(p), p.H, p.s + offset, light, kind, p.side]);
+        if (kind === 0) bandQuad(p, q, light, offset);
       }
       return list;
     };
@@ -571,7 +718,9 @@
     const corner = sideAt(m(lx), ly);
     quad(top(m(lx), ly, corner), top(m(lx + slab), ly, corner), top(m(lx + slab), ly + slab, corner), top(m(lx), ly + slab, corner));
 
-    // The walls of the fault steps.
+    // The walls of the fault steps. Their crest and foot get an edge line, as all other
+    // edges of the block do.
+    const steps = [];
     for (const wall of walls) {
       const f = faults[wall.fault];
       const { plus, minus } = wall;
@@ -585,6 +734,7 @@
       const shade = 0.8 + 0.22 * f.down * (f.nx * LIGHT[0] + f.ny * LIGHT[1]);
       quad([a.x, a.y, a.lo, Ha, a.s, shade, 4, a.foot], [b.x, b.y, b.lo, Hb, b.s, shade, 4, b.foot],
         [b.x, b.y, b.hi, Hb, b.s, shade, 4, b.side], [a.x, a.y, a.hi, Ha, a.s, shade, 4, a.side]);
+      steps.push([a, b]);
     }
 
     // The drawn edges of the block.
@@ -620,6 +770,7 @@
     edge([0, ly, floorAt(0, ly)], [0, ly, zTop], 0.5, 1);
     edge([lx, ly, floorAt(lx, ly)], [lx, ly, zTop], 0.22, 1);
     edge([0, 0, zBase], [0, 0, floorAt(0, 0)], 0.55, 1);
+    cuts.push(0, 0.55, 1);
     along(south, 0, 0, zBase, 0.75, 1.3);
     along(west, 0, 0, zBase, 0.75, 1.3);
     edge([lx, 0, zBase], [W, 0, zBase], 0.75, 1.3);
@@ -630,22 +781,32 @@
     profile(west, INK, 0.45, 0.8, 0.012);
     profile(north, INK, 0.4, 1, 0);
     profile(east, INK, 0.4, 1, 0);
+    for (const [a, b] of steps) {
+      if (Math.max(a.hi - a.lo, b.hi - b.lo) < 0.02) continue;
+      line([a.x, a.y, a.hi], [b.x, b.y, b.hi], INK, 0.4, 1, a.side, b.side);
+      line([a.x, a.y, a.lo], [b.x, b.y, b.lo], INK, 0.4, 1, a.foot, b.foot);
+    }
 
     // The fault trace on the faces.
-    for (const [list, back] of [[north, true], [east, true], [south, false], [west, false]]) {
+    for (const [list, back, offset] of [[north, true, 0], [east, true, 0], [south, false, 0], [west, false, -ly / 1000]]) {
       for (let i = 0; i + 1 < list.length; i++) {
         const p = list[i], q = list[i + 1];
         if (p.fault < 0 || p.fault !== q.fault) continue;
         if (back) line([p.x, p.y, Math.min(p.floor, q.floor)], [p.x, p.y, zTop], INK, 0.6, 1.2, p.side);
-        else line([p.x, p.y, zBase], [p.x, p.y, Math.max(p.floor, q.floor)], INK, 0.7, 1.3, p.side);
+        else {
+          line([p.x, p.y, zBase], [p.x, p.y, Math.max(p.floor, q.floor)], INK, 0.7, 1.3, p.side);
+          if (cuts.length < 24) cuts.push(p.s + offset, 0.7, 1.3);
+        }
       }
     }
-    return { vertices: new Float32Array(data), lines, stride: FACE_STRIDE };
+    return { vertices: new Float32Array(data), band: new Float32Array(band), cuts: new Float32Array(cuts), lines, stride: FACE_STRIDE };
   };
 
   // Glass planes above the floor at each fault: place, along (km), height (0 to 1), fault.
+  // ends holds the first and the last place of each plane along its fault.
   const glassMesh = surface => {
     const data = [];
+    const ends = new Float32Array(6);
     surface.faults.forEach((f, k) => {
       const points = [];
       const count = Math.ceil(2 * f.half / 100);
@@ -664,29 +825,92 @@
         const v = (a, up) => data.push(surface.X(a.x), surface.Y(a.y), up === 2 ? high : up ? crest : a.floor, a.s, up, k);
         for (const low of [0, 1]) { v(p, low); v(q, low); v(q, low + 1); v(p, low); v(q, low + 1); v(p, low + 1); }
       }
-      f.glass = points.length ? [points[0].s, points[points.length - 1].s] : [0, 0];
+      if (points.length) ends.set([points[0].s, points[points.length - 1].s], 2 * k);
     });
-    return { vertices: new Float32Array(data), stride: 6 };
+    return { vertices: new Float32Array(data), ends, stride: 6 };
   };
 
   // Line segments as screen quads: a, b, corner, colour, [width, style, flow], side.
   const LINE_STRIDE = 18;
+  const LINE_CORNERS = Object.freeze([0, -1, 1, -1, 1, 1, 0, -1, 1, 1, 0, 1]);
   const lineData = lines => {
     const data = new Float32Array(lines.length * 6 * LINE_STRIDE);
     let at = 0;
+    // Direct writes: a list made with spread for each corner costs ten times more.
     for (const l of lines) {
-      for (const [t, s] of [[0, -1], [1, -1], [1, 1], [0, -1], [1, 1], [0, 1]]) {
+      const { a, b, colour, alpha, width } = l, style = l.style || 0, flow = l.flow || 0;
+      for (let k = 0; k < 12; k += 2) {
+        const t = LINE_CORNERS[k];
         const side = t ? l.sideB || l.side : l.side;
-        data.set([...l.a, ...l.b, t, s, ...l.colour, l.alpha, l.width, l.style || 0, l.flow || 0, side[0] || 0, side[1] || 0, side[2] || 0], at);
+        data[at] = a[0]; data[at + 1] = a[1]; data[at + 2] = a[2];
+        data[at + 3] = b[0]; data[at + 4] = b[1]; data[at + 5] = b[2];
+        data[at + 6] = t; data[at + 7] = LINE_CORNERS[k + 1];
+        data[at + 8] = colour[0]; data[at + 9] = colour[1]; data[at + 10] = colour[2]; data[at + 11] = alpha;
+        data[at + 12] = width; data[at + 13] = style; data[at + 14] = flow;
+        data[at + 15] = side[0] || 0; data[at + 16] = side[1] || 0; data[at + 17] = side[2] || 0;
         at += LINE_STRIDE;
       }
     }
     return data;
   };
 
+  // A small mark of a geometry, so that prepared arrays of another site are not used.
+  const PREPARED = 3;
+  const markOf = geometry => {
+    const { top, faults, oldWells, lx, ly } = geometry;
+    const v = top.values, n = v.length;
+    return [top.nx, top.ny, lx, ly, (faults || []).length, (oldWells || []).length, v[0], v[n >> 1], v[n - 1]].join();
+  };
+
+  // All the mesh and texture work of one site, with no DOM and no graphics card. A worker
+  // can call it and transfer the arrays (see buffersOf). setGeometry then only uploads.
+  const prepare = geometry => {
+    const surface = makeSurface(geometry);
+    const light = nodeLight(surface, geometry.top);
+    const floor = floorMesh(surface, geometry, light);
+    const faces = faceMeshes(surface, floor.walls);
+    const glass = glassMesh(surface);
+    const oldWells = (geometry.oldWells || []).slice(0, 8);
+    const oldLines = [];
+    const oldHeads = new Float32Array(oldWells.length * 3);
+    oldWells.forEach((w, i) => {
+      const z = surface.zAt(w.x, w.y);
+      const a = [surface.X(w.x), surface.Y(w.y), z + 0.75];
+      oldLines.push({ a, b: [a[0], a[1], z], colour: hex('#8a8a9c'), alpha: 1, width: 2.4, style: 2, side: [] });
+      oldHeads.set(a, 3 * i);
+    });
+    const around = geometry.around;
+    const reach = Math.max(1, Math.round(450 / ((around.x1 - around.x0) / (around.nx - 1))));
+    return {
+      version: PREPARED,
+      mark: markOf(geometry),
+      floor: { vertices: floor.vertices, indices: floor.indices },
+      top: topMaps(surface, geometry.top, light),
+      face: faces.vertices,
+      band: faces.band,
+      cuts: faces.cuts,
+      edges: lineData(faces.lines.concat(oldLines)),
+      glass: glass.vertices,
+      ends: glass.ends,
+      around: { nx: around.nx, ny: around.ny, values: boxBlur(Float32Array.from(around.values, d => d - surface.mean), around.nx, around.ny, reach) },
+      oldHeads
+    };
+  };
+
+  // The buffers of prepare(), for the transfer list of postMessage.
+  const buffersOf = prepared => [...new Set([prepared.floor.vertices, prepared.floor.indices, prepared.top.data, prepared.top.cavity,
+    prepared.face, prepared.band, prepared.cuts, prepared.edges, prepared.glass, prepared.ends, prepared.around.values, prepared.oldHeads].map(a => a.buffer))];
+
   // ------------------------------------------------------------------ shaders
+  // Two passes. The static pass draws the block and the map sheet: it runs only when the
+  // camera, the size or the site changes. It stores, for each pixel, the colour, the depth
+  // and "keep": how much of the marks of the frame pass show on the floor there. The frame
+  // pass copies the static picture and then draws only what can change: CO2, the pressure
+  // lines, the wells, the fault state.
 
   const HEAD = '#version 300 es\nprecision highp float;\nprecision highp int;\nprecision highp sampler2D;\n';
+  // No program has two outputs. With two, the D3D translation of the browser builds the
+  // pixel shader a second time at the first draw, and the screen stops for half a second.
 
   const SLIP_GLSL = `
 uniform vec4 uSlip;      // fault index, drop in km, side that drops, unused
@@ -723,99 +947,133 @@ vec4 cubic(sampler2D tex, vec2 uv) {
   vec2 w3 = f3 / 6.0;
   vec2 g0 = w0 + w1, g1 = 1.0 - g0;
   vec2 a = (p - 0.5 + w1 / g0) / size, b = (p + 1.5 + w3 / g1) / size;
-  return g0.y * (g0.x * texture(tex, a) + g1.x * texture(tex, vec2(b.x, a.y)))
-       + g1.y * (g0.x * texture(tex, vec2(a.x, b.y)) + g1.x * texture(tex, b));
+  return g0.y * (g0.x * textureLod(tex, a, 0.0) + g1.x * textureLod(tex, vec2(b.x, a.y), 0.0))
+       + g1.y * (g0.x * textureLod(tex, vec2(a.x, b.y), 0.0) + g1.x * textureLod(tex, b, 0.0));
 }
 `;
+
+  // The depth that the static pass stored, one texel for each pixel of the canvas.
+  const STORED_GLSL = `
+uniform sampler2D uDepthMap;
+`;
+  // The depth of the static picture at this pixel. The frame pass tests against it.
+  const DEPTH_GLSL = STORED_GLSL + `
+float staticDepth() { return texelFetch(uDepthMap, ivec2(gl_FragCoord.xy), 0).r; }
+`;
+
+  // The marks of the floor that stay above CO2 and pressure lines. Each one paints the
+  // picture and takes its part from "keep".
+  const MARKS_GLSL = `
+uniform vec4 uLicence;
+uniform float uHasLicence;
+uniform int uOldCount;
+uniform vec2 uOld[8];
+uniform vec3 uTarget;       // x, y in km, 1 to show the ring
+uniform float uPx;          // device pixels per km
+uniform float uDpr;
+const vec3 INK = vec3(0.165, 0.161, 0.278);
+float line(float distancePx, float width) { return clamp(width * uDpr * 0.5 + 0.5 - distancePx, 0.0, 1.0); }
+
+void boundaryMarks(vec2 q, inout vec3 col, inout float keep) {
+  // Licence line: dashed ink.
+  if (uHasLicence > 0.5) {
+    vec2 d2 = max(uLicence.xy - q, q - uLicence.zw);
+    float sd = length(max(d2, 0.0)) + min(max(d2.x, d2.y), 0.0);
+    float along = d2.x > d2.y ? q.y : q.x;
+    float dist = abs(sd) / max(fwidth(sd), 1e-6);
+    float dash = 1.0 - smoothstep(0.58, 0.62, fract(along / 0.62));
+    float halo = line(dist, 3.6) * dash * 0.55, ink = line(dist, 1.45) * dash * 0.9;
+    col = mix(col, vec3(1.0), halo);
+    col = mix(col, INK, ink);
+    keep *= (1.0 - halo) * (1.0 - ink);
+  }
+
+  // Old wells: the map symbol of a closed well.
+  for (int i = 0; i < 8; i++) {
+    if (i >= uOldCount) break;
+    vec2 rel = q - uOld[i];
+    float r = length(rel);
+    if (r > 0.75) continue;
+    float ring = abs(r - 0.27) * uPx;
+    float arm = min(abs(rel.x + rel.y), abs(rel.x - rel.y)) * 0.707 * uPx;
+    float inCross = 1.0 - smoothstep(0.40, 0.43, r);
+    float pale = (1.0 - smoothstep(0.34, 0.5, r)) * 0.75, ink = max(line(ring, 1.3), line(arm, 1.2) * inCross) * 0.9;
+    col = mix(col, vec3(0.97, 0.95, 0.94), pale);
+    col = mix(col, INK, ink);
+    keep *= (1.0 - pale) * (1.0 - ink);
+  }
+}
+
+void surveyor(vec2 q, inout vec3 col, inout float keep) {
+  // The ring of a surveyor: the place where the player must tap.
+  if (uTarget.z > 0.5) {
+    vec2 rel = q - uTarget.xy;
+    float r = length(rel) * uPx / uDpr;     // CSS px
+    if (r < 28.0) {
+      float arm = min(abs(rel.x), abs(rel.y)) * uPx;
+      float out_ = clamp((r - 13.0) * uDpr + 0.5, 0.0, 1.0) * clamp((20.0 - r) * uDpr + 0.5, 0.0, 1.0);
+      float halo = max(max(line(abs(r - 13.0) * uDpr, 5.6), line(r * uDpr, 8.4)), line(arm, 5.0) * out_);
+      float ink = max(max(line(abs(r - 13.0) * uDpr, 2.4), line(r * uDpr, 5.2)), line(arm, 2.0) * out_);
+      col = mix(col, vec3(1.0, 0.99, 0.96), halo * 0.88);
+      col = mix(col, INK, ink * 0.95);
+      keep *= (1.0 - halo * 0.88) * (1.0 - ink * 0.95);
+    }
+  }
+}
+`;
+
+  // ---------------------------- static pass
 
   const FLOOR_VS = HEAD + SLIP_GLSL + `
 layout(location=0) in vec3 aPos;
 layout(location=1) in vec3 aNormal;
 layout(location=2) in vec3 aData;
-layout(location=3) in vec3 aSide;
+layout(location=3) in vec4 aSide;   // side of fault 0..2, 1 when the data come from the texture
 uniform mat4 uMat;
+uniform vec2 uSize;
+uniform vec2 uTopSize;
 out vec3 vNormal;
 out vec3 vData;
 out vec2 vPos;
+out vec3 vTop;
 void main() {
   vNormal = aNormal; vData = aData; vPos = aPos.xy;
-  gl_Position = uMat * vec4(slip(aPos, aSide), 1.0);
+  vTop = vec3(((aPos.xy / uSize + 0.5) * (uTopSize - 1.0) + 0.5) / uTopSize, aSide.w);
+  gl_Position = uMat * vec4(slip(aPos, aSide.xyz), 1.0);
 }`;
 
-  const FLOOR_FS = HEAD + NOISE_GLSL + BICUBIC_GLSL + `
+  const FLOOR_FS = HEAD + '// PROG floor\n' + 'out vec4 outColor;\n' + NOISE_GLSL + MARKS_GLSL + `
 in vec3 vNormal;
 in vec3 vData;          // depth (m), cast shadow, hollow or ridge
 in vec2 vPos;
-out vec4 outColor;
-uniform sampler2D uState;   // mobile column, trail, pressure
+in vec3 vTop;           // place in the texture of the floor data, 1 to use it
+uniform sampler2D uTopMap;  // depth minus the mean, two slopes, cast shadow
+uniform sampler2D uCavity;
+uniform float uMean;
 uniform vec2 uSize;         // block size in km
 uniform vec4 uDepth;        // shallowest, range, contour step, unused
-uniform vec2 uPress;        // well limit in bar, strength of the lines
-uniform vec3 uView;
-uniform float uPx;          // device pixels per km
-uniform float uDpr;
 uniform float uDot;         // pattern spacing in km
 uniform float uAbove;
 uniform float uMirror;
 uniform int uFaults;
 uniform vec4 uFaultLine[3]; // km from the south-west corner
-uniform vec2 uFaultMark[3]; // pressure ratio, side that drops
-uniform vec3 uWarn;          // fault: ochre from, vermilion from. Well: full vermilion at.
-uniform vec4 uLicence;
-uniform float uHasLicence;
-uniform int uOldCount;
-uniform vec2 uOld[8];
-uniform int uWellCount;
-uniform vec4 uWell[8];      // x, y, chosen, unused
+uniform vec3 uDown;         // side of each fault that drops
 uniform float uBold;        // more hill light for a dome, less for a rough slope
 
 const vec3 L = vec3(-0.56, 0.56, 0.61);
-const vec3 INK = vec3(0.165, 0.161, 0.278);
-
-vec4 spline(float f) {
-  float f2 = f * f, f3 = f2 * f;
-  return vec4(1.0 - 3.0 * f + 3.0 * f2 - f3, 4.0 - 6.0 * f2 + 3.0 * f3, 1.0 + 3.0 * f + 3.0 * f2 - 3.0 * f3, f3) / 6.0;
-}
-
-// The state at a point. A fault parts the rock, so near it only the cells of this side count.
-vec4 stateAt(vec2 q) {
-  int fault = -1;
-  for (int i = 0; i < 3; i++) {
-    if (i >= uFaults) break;
-    vec2 a = uFaultLine[i].xy, ab = uFaultLine[i].zw - a;
-    float len = length(ab);
-    float s = dot(q - a, ab / len);
-    if (s > -0.3 && s < len + 0.3 && abs(dot(q - a, vec2(-ab.y, ab.x) / len)) < 0.56) fault = i;
-  }
-  if (fault < 0) return cubic(uState, q / uSize);
-  ivec2 size = textureSize(uState, 0);
-  vec2 cell = uSize / vec2(size);
-  vec2 g = q / cell - 0.5, base = floor(g);
-  vec4 wx = spline(g.x - base.x), wy = spline(g.y - base.y);
-  vec2 a = uFaultLine[fault].xy, ab = uFaultLine[fault].zw - a;
-  vec2 normal = vec2(-ab.y, ab.x);
-  float here = sign(dot(q - a, normal));
-  vec4 sum = vec4(0.0);
-  float total = 0.0;
-  for (int j = 0; j < 4; j++) {
-    for (int i = 0; i < 4; i++) {
-      ivec2 c = clamp(ivec2(base) + ivec2(i - 1, j - 1), ivec2(0), size - 1);
-      if (sign(dot((vec2(c) + 0.5) * cell - a, normal)) * here < 0.0) continue;
-      float w = wx[i] * wy[j];
-      sum += w * texelFetch(uState, c, 0);
-      total += w;
-    }
-  }
-  return total > 1e-4 ? sum / total : vec4(0.0);
-}
-
-float line(float distancePx, float width) { return clamp(width * uDpr * 0.5 + 0.5 - distancePx, 0.0, 1.0); }
-// Distance in pixels to the nearest whole value of f.
-float iso(float f) { return abs(fract(f - 0.5) - 0.5) / max(fwidth(f), 1e-5); }
 
 void main() {
   vec2 q = vPos + 0.5 * uSize;
-  float depth = vData.x;
+  float depth = vData.x, cast_ = vData.y, hollow = vData.z;
+  vec3 normal = vNormal;
+  if (vTop.z > 0.5) {
+    vec4 t = texture(uTopMap, vTop.xy);
+    depth = t.r + uMean;
+    normal = vec3(t.gb, 1.0);
+    cast_ = t.a;
+    hollow = texture(uCavity, vTop.xy).r;
+  }
+  float keep = 1.0;     // how much the marks of the frame pass show here
 
   // Sandstone, pale on the highs and deeper in the lows.
   float t = clamp((depth - uDepth.x) / uDepth.y, 0.0, 1.0);
@@ -831,110 +1089,24 @@ void main() {
   col = mix(col, col * vec3(0.74, 0.66, 0.72), (1.0 - smoothstep(0.45, 1.15, d)) * 0.5 * step(0.35, hash1(cell + 3.0)));
 
   // Soft light from the north-west, warm on the lit side and cool in the shade.
-  vec3 n = normalize(vec3(vNormal.xy * uBold, vNormal.z));
+  vec3 n = normalize(vec3(normal.xy * uBold, normal.z));
   float lit = dot(n, L) - L.z;
   col *= 1.0 + lit * 0.52;
   col = mix(col, col * vec3(0.80, 0.75, 0.93), clamp(-lit * 2.2, 0.0, 1.0) * 0.55);
   col += vec3(0.036, 0.028, 0.008) * clamp(lit * 2.6, 0.0, 1.0);
-  col *= mix(vec3(1.0), vec3(0.76, 0.70, 0.86), vData.y * 0.62);
-  col *= 1.0 + 0.085 * vData.z;
+  col *= mix(vec3(1.0), vec3(0.76, 0.70, 0.86), cast_ * 0.62);
+  col *= 1.0 + 0.085 * hollow;
 
   // Contour lines of the depth.
-  float f = depth / uDepth.z;
-  float fade = 1.0 - smoothstep(0.16, 0.34, fwidth(f) * uDpr);
-  float minor = line(iso(f), 0.7) * fade;
-  float major = line(iso(f / 5.0), 1.15);
+  float f = depth / uDepth.z, wf = max(fwidth(f), 1e-5);
+  float fade = 1.0 - smoothstep(0.16, 0.34, wf * uDpr);
+  float minor = line(abs(fract(f - 0.5) - 0.5) / wf, 0.7) * fade;
+  float major = line(abs(fract(f / 5.0 - 0.5) - 0.5) * 5.0 / wf, 1.15);
   col = mix(col, vec3(0.38, 0.22, 0.38), max(minor * 0.36, major * 0.54));
 
-  vec4 state = stateAt(q);
-  float h = state.r, trail = state.g, press = state.b;
+  boundaryMarks(q, col, keep);
 
-  // CO2: petrol glass under the roof, deeper for a thicker column.
-  float w = max(fwidth(h), 0.015);
-  float edge = 0.3;
-  float inside = smoothstep(edge - w, edge + w, h);
-  float px = (h - edge) / w;
-
-  // Trapped trail: a pale wash and a stipple.
-  float held = smoothstep(0.2, 3.0, trail) * (1.0 - inside);
-  if (held > 0.0) {
-    float S = uDot * 0.78;
-    vec2 c2 = floor(q / S);
-    c2.x += 0.0;
-    float d2 = length(fract(q / S + vec2(0.5 * mod(c2.y, 2.0), 0.0)) - 0.5) * S * uPx / uDpr;
-    col = mix(col, vec3(0.62, 0.78, 0.83), held * 0.68);
-    col = mix(col, vec3(0.19, 0.45, 0.57), (1.0 - smoothstep(0.8, 1.6, d2)) * held * 0.9);
-  }
-
-  if (h > 0.02) {
-    float thick = 1.0 - exp(-h / 15.0);
-    vec3 glass = mix(vec3(0.20, 0.51, 0.63), vec3(0.060, 0.375, 0.49), smoothstep(0.03, 0.45, thick));
-    glass = mix(glass, vec3(0.040, 0.235, 0.335), smoothstep(0.42, 0.95, thick));
-    glass *= 1.0 + lit * 0.55;
-    float alpha = mix(0.68, 0.94, smoothstep(0.0, 0.7, thick));
-    col = mix(col, glass, inside * alpha);
-    vec3 gn = normalize(vec3(vNormal.xy * 2.2, vNormal.z));
-    float spec = pow(max(dot(gn, normalize(L + uView)), 0.0), 30.0);
-    col += vec3(0.75, 0.9, 0.95) * inside * spec * 0.14;
-    col += vec3(0.085, 0.12, 0.13) * inside * smoothstep(1.0, 1.8 * uDpr, px) * (1.0 - smoothstep(2.0 * uDpr, 4.5 * uDpr, px));
-    col = mix(col, vec3(0.025, 0.205, 0.285), line(abs(px), 1.25) * 0.9 * smoothstep(0.04, 0.2, h));
-  }
-
-  // Lines of equal pressure, each 5 bar, from ochre to vermilion.
-  if (uPress.y > 0.0) {
-    float fp = press / 5.0;
-    float level = floor(fp + 0.5) * 5.0;
-    vec3 tone = mix(vec3(0.753, 0.478, 0.110), vec3(0.749, 0.227, 0.169), smoothstep(0.35, uWarn.z, level / uPress.x));
-    // The state texture rounds the pressure. A flat place must not fill with line colour.
-    float sloped = smoothstep(0.0, 6e-4, fwidth(fp));
-    float a = line(iso(fp), 1.25) * step(0.6, fp) * (1.0 - smoothstep(0.2, 0.4, fwidth(fp) * uDpr)) * uPress.y * sloped;
-    col = mix(col, vec3(0.99, 0.95, 0.9), line(iso(fp), 3.2) * step(0.6, fp) * uPress.y * 0.3 * (1.0 - inside) * sloped);
-    col = mix(col, mix(tone, tone + 0.16, inside), a * mix(0.95, 0.5, inside));
-  }
-
-  // Wells: a soft shadow toward the south-east, a foot, and a ring for the chosen one.
-  for (int i = 0; i < 8; i++) {
-    if (i >= uWellCount) break;
-    vec2 foot = uWell[i].xy;
-    vec2 rel = q - foot;
-    vec2 away = vec2(0.707, -0.707);
-    float along = clamp(dot(rel, away) / 1.7, 0.0, 1.0);
-    float off2 = length(rel - away * along * 1.7);
-    col *= 1.0 - 0.2 * (1.0 - along) * (1.0 - smoothstep(0.02 + along * 0.07, 0.09 + along * 0.16, off2));
-    float r = length(rel);
-    col = mix(col, INK, (1.0 - smoothstep(0.10, 0.17, r)) * 0.55);
-    if (uWell[i].z > 0.5) {
-      float ring = abs(r - 0.48) * uPx;
-      col = mix(col, vec3(1.0), line(ring, 4.2) * 0.85);
-      col = mix(col, vec3(0.06, 0.353, 0.44), line(ring, 1.8));
-    }
-  }
-
-  // Licence line: dashed ink.
-  if (uHasLicence > 0.5) {
-    vec2 d2 = max(uLicence.xy - q, q - uLicence.zw);
-    float sd = length(max(d2, 0.0)) + min(max(d2.x, d2.y), 0.0);
-    float along = d2.x > d2.y ? q.y : q.x;
-    float dist = abs(sd) / max(fwidth(sd), 1e-6);
-    float dash = 1.0 - smoothstep(0.58, 0.62, fract(along / 0.62));
-    col = mix(col, vec3(1.0), line(dist, 3.6) * dash * 0.55);
-    col = mix(col, INK, line(dist, 1.45) * dash * 0.9);
-  }
-
-  // Old wells: the map symbol of a closed well.
-  for (int i = 0; i < 8; i++) {
-    if (i >= uOldCount) break;
-    vec2 rel = q - uOld[i];
-    float r = length(rel);
-    if (r > 0.75) continue;
-    float ring = abs(r - 0.27) * uPx;
-    float arm = min(abs(rel.x + rel.y), abs(rel.x - rel.y)) * 0.707 * uPx;
-    float inCross = 1.0 - smoothstep(0.40, 0.43, r);
-    col = mix(col, vec3(0.97, 0.95, 0.94), (1.0 - smoothstep(0.34, 0.5, r)) * 0.75);
-    col = mix(col, INK, max(line(ring, 1.3), line(arm, 1.2) * inCross) * 0.9);
-  }
-
-  // Fault traces, with a tick on the side that dropped.
+  // The low side of each fault is in the shade of the step. The frame pass draws the trace.
   for (int i = 0; i < 3; i++) {
     if (i >= uFaults) break;
     vec2 a = uFaultLine[i].xy, ab = uFaultLine[i].zw - a;
@@ -943,17 +1115,11 @@ void main() {
     float s = dot(q - a, dir);
     if (s < 0.0 || s > len) continue;
     float sd = dot(q - a, vec2(-dir.y, dir.x));
-    float near = smoothstep(uWarn.x, 1.0, uFaultMark[i].x);
-    vec3 tone = mix(INK, mix(vec3(0.753, 0.478, 0.110), vec3(0.749, 0.227, 0.169), smoothstep(uWarn.y, 1.0, uFaultMark[i].x)), near);
     float dist = abs(sd) * uPx;
-    float reach = sd * uFaultMark[i].y;   // positive on the low side
+    float reach = sd * uDown[i];   // positive on the low side
     float ends = smoothstep(0.0, 1.5, min(s, len - s));
     col = mix(col, col * vec3(0.62, 0.56, 0.74), step(0.0, reach) * exp(-reach / 0.3) * 0.75 * ends);
     col += vec3(0.11, 0.09, 0.08) * step(reach, 0.0) * line(abs(dist - 2.4 * uDpr), 1.6) * ends;
-    col = mix(col, tone, near * 0.3 * (1.0 - smoothstep(2.0, 9.0 * uDpr, dist)));
-    col = mix(col, tone, line(dist, 1.7));
-    float tick = abs(mod(s + 0.6, 1.2) - 0.6) * uPx;
-    col = mix(col, tone, line(tick, 1.3) * step(0.0, reach) * (1.0 - smoothstep(0.2, 0.23, reach)) * 0.85);
   }
 
   // The inner corner of the block is in its own shade.
@@ -962,7 +1128,23 @@ void main() {
   col *= 1.0 - ao * (1.0 - uAbove);
   col += 0.05 * (exp(-q.y / 0.14) + exp(-qx / 0.14)) * (1.0 - uAbove);
 
+  surveyor(q, col, keep);
+
   outColor = vec4(col, 1.0);
+}`;
+
+  // "Keep" alone, for the floor squares that the picture shows.
+  const KEEP_FS = HEAD + '// PROG keep\n' + MARKS_GLSL + `
+in vec2 vPos;
+uniform vec2 uSize;
+out vec4 outColor;
+void main() {
+  vec2 q = vPos + 0.5 * uSize;
+  vec3 col = vec3(0.0);
+  float keep = 1.0;
+  boundaryMarks(q, col, keep);
+  surveyor(q, col, keep);
+  outColor = vec4(keep);
 }`;
 
   const FACE_VS = HEAD + SLIP_GLSL + `
@@ -983,18 +1165,15 @@ void main() {
   gl_Position = uMat * vec4(slip(aPos, aSide), 1.0);
 }`;
 
-  const FACE_FS = HEAD + NOISE_GLSL + BICUBIC_GLSL + `
+  const FACE_FS = HEAD + '// PROG face\n' + 'out vec4 outColor;\n' + NOISE_GLSL + `
 in vec3 vPos;
 in vec4 vH0;
 in vec4 vH1;
 in float vH2;
 in vec3 vMeta;          // km along the face, light, kind
-out vec4 outColor;
-uniform sampler2D uState;
 uniform vec3 uLayer[10];
 uniform int uPattern[10];
-uniform vec2 uSize;
-uniform vec4 uBox;      // base, sea floor, height of 1 m, alpha
+uniform vec4 uBox;      // base, sea floor, unused, alpha
 uniform vec2 uCorner;   // the inner corner of the two back walls
 uniform float uRise;    // screen height of one km of height, per km of width
 uniform float uPx;
@@ -1044,6 +1223,7 @@ void main() {
   float z = vPos.z;
   float kind = vMeta.z;
   float s = vMeta.x;
+  vec2 frag = gl_FragCoord.xy;
   float H[9] = float[9](vH0.x, vH0.y, vH0.z, vH0.w, vH1.x, vH1.y, vH1.z, vH1.w, vH2);
   int k = 0;
   float lo = uBox.x, hi = H[0];
@@ -1076,8 +1256,8 @@ void main() {
   float dir = dFdx(s) < 0.0 ? -1.0 : 1.0;
   float along = clamp(abs(dFdx(s)) * uPx * 0.9, 0.5, 4.0);
   vec2 p = vec2(s * dir * uPx * 0.9, q * uPx * uRise * inversesqrt(1.0 + slope * slope)) / uDpr;
-  if (uPattern[k] == 3) p = vec2(gl_FragCoord.x, q * uPx * uRise) / uDpr;
-  if (kind > 2.5 && kind < 3.5) { p = gl_FragCoord.xy / uDpr; slope = 0.0; along = 1.0; }
+  if (uPattern[k] == 3) p = vec2(frag.x, q * uPx * uRise) / uDpr;
+  if (kind > 2.5 && kind < 3.5) { p = frag / uDpr; slope = 0.0; along = 1.0; }
   float mark = pattern(uPattern[k], p, slope, along) * smoothstep(3.5, 6.5, tall);
   col = mix(col, col * vec3(0.66, 0.60, 0.68), mark * 0.62);
 
@@ -1085,21 +1265,6 @@ void main() {
   float edge = min(z - lo, hi - z) / fz;
   float contact = lineA(edge, 0.6 * uDpr) * step(0.5, float(k) + step(hi - z, z - lo));
   col = mix(col, col * vec3(0.55, 0.49, 0.62), contact * 0.62);
-
-  // CO2 and its trail in the cut faces of the reservoir.
-  if (kind < 0.5 && k == 3) {
-    vec2 uv = (vPos.xy + 0.5 * uSize) / uSize;
-    vec4 state = cubic(uState, uv);
-    float under = H[3] - z;
-    float hz = state.r * uBox.z, tz = (state.r + state.g) * uBox.z;
-    float wet = smoothstep(-fz, fz, hz - under) * smoothstep(0.15, 0.5, state.r);
-    float kept = smoothstep(-fz, fz, tz - under) * smoothstep(0.2, 1.5, state.g) * (1.0 - wet);
-    vec2 dots = fract(vec2(s, z) * uPx / uDpr / 4.6) - 0.5;
-    col = mix(col, vec3(0.62, 0.76, 0.81), kept * 0.6);
-    col = mix(col, vec3(0.24, 0.49, 0.60), kept * (1.0 - smoothstep(0.16, 0.34, length(dots))) * 0.85);
-    col = mix(col, mix(vec3(0.12, 0.45, 0.55), vec3(0.05, 0.27, 0.37), smoothstep(0.0, 30.0, state.r)), wet * 0.93);
-    col = mix(col, vec3(0.025, 0.2, 0.28), lineA(abs(under - hz) / fz, 0.7 * uDpr) * smoothstep(0.3, 0.8, state.r));
-  }
 
   if (kind > 2.5 && kind < 3.5) col = mix(col, vec3(0.885, 0.884, 0.845), 0.6);
 
@@ -1116,17 +1281,489 @@ void main() {
   outColor = vec4(col, 1.0) * uBox.w;
 }`;
 
+  const SHEET_VS = HEAD + `
+void main() {
+  vec2 p = vec2(gl_VertexID == 1 ? 3.0 : -1.0, gl_VertexID == 2 ? 3.0 : -1.0);
+  // At the far end: the sheet does not run where the block is.
+  gl_Position = vec4(p, 1.0, 1.0);
+}`;
+
+  const SHEET_FS = HEAD + '// PROG sheet\n' + 'out vec4 outColor;\n' + NOISE_GLSL + `
+uniform sampler2D uAround;   // depth minus the mean, coarse and wide
+uniform vec4 uRect;          // its corners in km
+uniform vec2 uO;
+uniform vec2 uDX;
+uniform vec2 uDY;
+uniform vec4 uBlock;         // the footprint of the block in km
+uniform vec2 uView;
+uniform float uStep;
+uniform float uDpr;
+uniform float uPx;
+uniform float uAbove;
+uniform int uFaults;
+uniform vec4 uFaultLine[3];
+const vec3 INK = vec3(0.165, 0.161, 0.278);
+float line(float d, float w) { return clamp(w * uDpr * 0.5 + 0.5 - d, 0.0, 1.0); }
+float box(vec2 p, vec4 b) {
+  vec2 d = max(b.xy - p, p - b.zw);
+  return length(max(d, 0.0)) + min(max(d.x, d.y), 0.0);
+}
+// The blend of four nodes, done here with full precision. A 16-bit texture rounds the depth,
+// and a flat place at a contour level then fills with ink.
+float around(vec2 uv) {
+  ivec2 last = textureSize(uAround, 0) - 1;
+  vec2 t = clamp(uv, 0.0, 1.0) * vec2(last);
+  ivec2 i = min(ivec2(t), last - 1);
+  vec2 f = t - vec2(i);
+  float a = texelFetch(uAround, i, 0).r, b = texelFetch(uAround, i + ivec2(1, 0), 0).r;
+  float c = texelFetch(uAround, i + ivec2(0, 1), 0).r, d = texelFetch(uAround, i + ivec2(1, 1), 0).r;
+  return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
+vec4 over(vec4 top, vec4 under) { return top + under * (1.0 - top.a); }
+void main() {
+  vec2 frag = gl_FragCoord.xy;
+  vec2 p = uO + frag.x * uDX + frag.y * uDY;
+  vec2 uv = (p - uRect.xy) / (uRect.zw - uRect.xy);
+  float depth = around(uv);
+  // The lines end softly before the edge of the depth grid.
+  vec2 spare = min(p - uRect.xy, uRect.zw - p);
+  float known = smoothstep(0.0, 3.5, min(spare.x, spare.y));
+
+  float out_ = box(p, uBlock);
+  float edge = min(min(frag.x, uView.x - frag.x), min(frag.y, uView.y - frag.y));
+  float vignette = smoothstep(0.0, 0.17 * min(uView.x, uView.y), edge);
+  float reach = 1.0 - smoothstep(1.5, 8.5, out_);
+  float show = vignette * mix(0.35, 1.0, reach) * known;
+
+  // Printed contour lines of the same rock surface.
+  float f = depth / uStep, wf = max(fwidth(f), 1e-5);
+  float fade = 1.0 - smoothstep(0.14, 0.3, wf * uDpr);
+  float a = max(line(abs(fract(f - 0.5) - 0.5) / wf, 0.8) * 0.2 * fade, line(abs(fract(f / 5.0 - 0.5) - 0.5) * 5.0 / wf, 1.1) * 0.36);
+  a *= show;
+  vec3 ink = vec3(0.33, 0.29, 0.47);
+  vec4 col = vec4(ink * a, a);
+
+  // A light map grid with small crosses.
+  vec2 g = abs(fract(p / 4.0 + 0.5) - 0.5) * 4.0 * uPx;
+  float grid = max(line(g.x, 0.8), line(g.y, 0.8)) * 0.055;
+  float cross_ = max(line(g.x, 1.0) * step(g.y, 4.0 * uDpr), line(g.y, 1.0) * step(g.x, 4.0 * uDpr)) * 0.34;
+  float ga = max(grid, cross_) * vignette;
+  col = over(vec4(INK * ga, ga), col);
+
+  // Faults go on across the paper as dashed lines.
+  for (int i = 0; i < 3; i++) {
+    if (i >= uFaults) break;
+    vec2 a0 = uFaultLine[i].xy, ab = uFaultLine[i].zw - a0;
+    float len = length(ab);
+    vec2 dir = ab / len;
+    float s = dot(p - a0, dir);
+    if (s < 0.0 || s > len) continue;
+    float d = abs(dot(p - a0, vec2(-dir.y, dir.x))) * uPx;
+    float fa = line(d, 1.1) * (1.0 - smoothstep(0.55, 0.6, fract(s / 0.7))) * 0.45 * vignette * smoothstep(0.0, 2.0, min(s, len - s));
+    col = over(vec4(INK * fa, fa), col);
+  }
+
+  // The block rests on the paper: a soft shadow to the south-east and a close dark line.
+  float soft = box(p - vec2(0.85, -0.85), uBlock);
+  float sh = 0.24 * (1.0 - smoothstep(-0.5, 1.7, soft)) + 0.22 * (1.0 - smoothstep(0.0, 0.34, out_));
+  sh *= smoothstep(0.0, 0.05 * min(uView.x, uView.y), edge) * (1.0 - 0.6 * uAbove);
+  col = over(col * (1.0 - 0.4 * sh), vec4(vec3(0.20, 0.19, 0.34) * sh, sh));
+  float frame = max(line(abs(out_ * uPx - 1.0), 1.0) * 0.8, line(abs(out_ * uPx - 6.0 * uDpr), 1.6) * 0.55) * uAbove;
+  col = over(vec4(INK * frame, frame), col);
+  col += (hash1(frag) - 0.5) * 0.012 * col.a;
+  outColor = col;
+}`;
+
+  // Lines as screen quads. The static pass draws the edges of the block with it. The frame
+  // pass draws the well rods with it, against the stored depth (uTest 1).
+  const LINE_VS = HEAD + SLIP_GLSL + `
+layout(location=0) in vec3 aA;
+layout(location=1) in vec3 aB;
+layout(location=2) in vec2 aCorner;
+layout(location=3) in vec4 aColor;
+layout(location=4) in vec3 aStyle;  // width (CSS px), style, flow
+layout(location=5) in vec3 aSide;
+uniform mat4 uMat;
+uniform vec2 uView;
+uniform float uDpr;
+out vec4 vColor;
+out vec3 vStyle;
+out vec3 vLine;                     // across (px), half width (px), km from the start
+out vec2 vEnds;                     // px from the start, length in px
+void main() {
+  vec3 A = slip(aA, aSide), B = slip(aB, aSide);
+  vec4 a = uMat * vec4(A, 1.0), b = uMat * vec4(B, 1.0);
+  vec2 dir = (b.xy - a.xy) * uView * 0.5;
+  float len = length(dir);
+  dir = len > 0.01 ? dir / len : vec2(0.0, -1.0);
+  vec2 normal = vec2(-dir.y, dir.x);
+  float half_ = aStyle.x * uDpr * 0.5;
+  float wide = half_ + 1.0;
+  float more = min(half_, 1.0) * 0.5;
+  vec4 p = mix(a, b, aCorner.x);
+  vec2 off = normal * aCorner.y * wide + dir * (aCorner.x * 2.0 - 1.0) * more;
+  p.xy += off / (uView * 0.5);
+  p.z -= 0.0012;
+  vColor = aColor; vStyle = aStyle;
+  vLine = vec3(aCorner.y * wide, half_, distance(aA, aB) * aCorner.x);
+  vEnds = vec2(aCorner.x * len + (aCorner.x * 2.0 - 1.0) * more, len);
+  gl_Position = p;
+}`;
+
+  const LINE_FS = HEAD + '// PROG line\n' + 'out vec4 outColor;\n' + DEPTH_GLSL + `
+in vec4 vColor;
+in vec3 vStyle;
+in vec3 vLine;
+in vec2 vEnds;
+uniform float uTime;
+uniform float uFade;
+uniform float uTest;
+void main() {
+  float across = vLine.x, half_ = vLine.y;
+  float a = clamp(half_ + 0.5 - abs(across), 0.0, 1.0);
+  if (uTest > 0.5) {
+    if (gl_FragCoord.z > staticDepth() + 2e-5) discard;
+    // No multisample in the frame pass: the two ends of a rod get soft edges here.
+    a *= clamp(min(vEnds.x, vEnds.y - vEnds.x) + 1.0, 0.0, 1.0);
+  }
+  vec3 col = vColor.rgb;
+  if (vStyle.y > 0.5) {
+    // A round steel rod with light from the left.
+    float u = clamp(across / half_, -1.0, 1.0);
+    float nz = sqrt(1.0 - u * u);
+    float diffuse = max(-0.66 * u + 0.75 * nz, 0.0);
+    col = vColor.rgb * (0.42 + 0.78 * diffuse) + vec3(0.5) * pow(diffuse, 9.0);
+    // The pulse of the flow: down for CO2, up for salt water.
+    if (abs(vStyle.z) > 0.5) {
+      float phase = fract(vLine.z / 0.95 - sign(vStyle.z) * uTime * 1.5);
+      float band = smoothstep(0.0, 0.3, phase) * (1.0 - smoothstep(0.34, 0.5, phase));
+      vec3 flow = vStyle.z > 0.0 ? vec3(0.20, 0.78, 0.90) : vec3(0.72, 0.86, 0.95);
+      col = mix(col, flow * (0.75 + 0.35 * diffuse), band * 0.92);
+    }
+  }
+  a *= vColor.a * uFade;
+  outColor = vec4(col * a, a);
+}`;
+
+  // ---------------------------- frame pass
+
+  // The state of this moment: the blend of the two frames, in one texture.
+  const MIX_VS = HEAD + `
+void main() {
+  vec2 p = vec2(gl_VertexID == 1 ? 3.0 : -1.0, gl_VertexID == 2 ? 3.0 : -1.0);
+  gl_Position = vec4(p, 0.0, 1.0);
+}`;
+  const MIX_FS = HEAD + `// PROG mix
+uniform sampler2D uH0;
+uniform sampler2D uT0;
+uniform sampler2D uP0;
+uniform sampler2D uH1;
+uniform sampler2D uT1;
+uniform sampler2D uP1;
+uniform float uMix;
+out vec4 outColor;
+void main() {
+  ivec2 c = ivec2(gl_FragCoord.xy);
+  vec3 a = vec3(texelFetch(uH0, c, 0).r, texelFetch(uT0, c, 0).r, texelFetch(uP0, c, 0).r);
+  vec3 b = vec3(texelFetch(uH1, c, 0).r, texelFetch(uT1, c, 0).r, texelFetch(uP1, c, 0).r);
+  outColor = vec4(mix(a, b, uMix), 0.0);
+}`;
+
+  // The marks of the floor that can change. It draws the floor squares again over the copy
+  // of the static picture, and only the pixels where something shows. The result goes over
+  // the picture: premultiplied colour, and the part of the picture that it hides.
+  const FILL_VS = HEAD + SLIP_GLSL + `
+layout(location=0) in vec3 aPos;
+layout(location=1) in vec3 aNormal;
+layout(location=3) in vec4 aSide;
+uniform mat4 uMat;
+uniform vec2 uSize;
+uniform vec2 uTopSize;
+out vec2 vPos;
+out vec3 vNormal;
+out vec3 vTop;
+void main() {
+  vPos = aPos.xy;
+  vNormal = aNormal;
+  vTop = vec3(((aPos.xy / uSize + 0.5) * (uTopSize - 1.0) + 0.5) / uTopSize, aSide.w);
+  gl_Position = uMat * vec4(slip(aPos, aSide.xyz), 1.0);
+}`;
+
+  const FILL_FS = HEAD + '// PROG fill\n' + BICUBIC_GLSL + DEPTH_GLSL + `
+in vec2 vPos;
+in vec3 vNormal;
+in vec3 vTop;               // place in the texture of the floor data, 1 to use it
+out vec4 outColor;
+uniform sampler2D uState;   // mobile column, trail, pressure
+uniform sampler2D uKeep;    // of the static pass: how much the marks show
+uniform sampler2D uTopMap;  // depth minus the mean, two slopes, cast shadow
+uniform vec3 uView;
+uniform float uBold;
+uniform vec2 uSize;         // block size in km
+uniform vec2 uPress;        // well limit in bar, strength of the lines
+uniform float uPx;          // device pixels per km
+uniform float uDpr;
+uniform float uDot;         // pattern spacing in km
+uniform float uAbove;
+uniform float uMirror;
+uniform int uFaults;
+uniform vec4 uFaultLine[3]; // km from the south-west corner
+uniform vec3 uRatio;        // pressure ratio of each fault
+uniform vec3 uDown;         // side of each fault that drops
+uniform vec3 uWarn;         // fault: ochre from, vermilion from. Well: full vermilion at.
+uniform int uWellCount;
+uniform vec4 uWell[8];      // x, y, chosen, unused
+uniform int uLabelCount;
+uniform vec4 uLabel[3];     // centre in px, cos and sin of the text line
+uniform vec3 uLabelZ;       // depth of the floor at each label
+uniform vec2 uGap;          // half size of the gap in the line, px
+
+const vec3 INK = vec3(0.165, 0.161, 0.278);
+const vec3 AMBER = vec3(0.753, 0.478, 0.110), RED = vec3(0.749, 0.227, 0.169);
+const vec3 L = vec3(-0.56, 0.56, 0.61);
+
+vec3 P = vec3(0.0);         // the marks, premultiplied
+float A = 0.0;
+void over(vec3 colour, float a) { P = colour * a + P * (1.0 - a); A = a + A * (1.0 - a); }
+
+vec4 spline(float f) {
+  float f2 = f * f, f3 = f2 * f;
+  return vec4(1.0 - 3.0 * f + 3.0 * f2 - f3, 4.0 - 6.0 * f2 + 3.0 * f3, 1.0 + 3.0 * f + 3.0 * f2 - 3.0 * f3, f3) / 6.0;
+}
+
+// The state at a point. A fault parts the rock, so near it only the cells of this side count.
+vec4 stateAt(vec2 q) {
+  ivec2 size = textureSize(uState, 0);
+  vec2 cell = uSize / vec2(size);
+  int fault = -1;
+  for (int i = 0; i < 3; i++) {
+    if (i >= uFaults) break;
+    vec2 a = uFaultLine[i].xy, ab = uFaultLine[i].zw - a;
+    float len = length(ab);
+    float s = dot(q - a, ab / len);
+    vec2 n = vec2(-ab.y, ab.x) / len;
+    // Further than this, all 16 cells of the blend are on one side.
+    if (s > -0.3 && s < len + 0.3 && abs(dot(q - a, n)) < 2.05 * dot(abs(n), cell)) fault = i;
+  }
+  if (fault < 0) return cubic(uState, q / uSize);
+  vec2 g = q / cell - 0.5, base = floor(g);
+  vec4 wx = spline(g.x - base.x), wy = spline(g.y - base.y);
+  vec2 a = uFaultLine[fault].xy, ab = uFaultLine[fault].zw - a;
+  vec2 normal = vec2(-ab.y, ab.x);
+  float here = sign(dot(q - a, normal));
+  vec4 sum = vec4(0.0);
+  float total = 0.0;
+  for (int j = 0; j < 4; j++) {
+    for (int i = 0; i < 4; i++) {
+      ivec2 c = clamp(ivec2(base) + ivec2(i - 1, j - 1), ivec2(0), size - 1);
+      if (sign(dot((vec2(c) + 0.5) * cell - a, normal)) * here < 0.0) continue;
+      float w = wx[i] * wy[j];
+      sum += w * texelFetch(uState, c, 0);
+      total += w;
+    }
+  }
+  return total > 1e-4 ? sum / total : vec4(0.0);
+}
+
+float line(float distancePx, float width) { return clamp(width * uDpr * 0.5 + 0.5 - distancePx, 0.0, 1.0); }
+
+void main() {
+  float z = gl_FragCoord.z, slack = 4e-5 + 2.0 * fwidth(z);
+  vec2 q = vPos + 0.5 * uSize;
+  vec4 state = stateAt(q);
+  float h = state.r, trail = state.g, press = state.b;
+  float w = max(fwidth(h), 0.015);
+  float fp = press / 5.0, wf = max(fwidth(fp), 1e-5);
+
+  // First: does anything show here?
+  float held = smoothstep(0.2, 3.0, trail);
+  bool gas = h > 0.02 || held > 0.0;
+  float apart = abs(fract(fp - 0.5) - 0.5) / wf;     // px to the next line of equal pressure
+  bool lines = uPress.y > 0.0 && fp > 0.6 && apart < 1.6 * uDpr + 0.5;
+  bool near = false;
+  for (int i = 0; i < 8; i++) {
+    if (i >= uWellCount) break;
+    vec2 rel = q - uWell[i].xy;
+    if (dot(rel, rel) < 4.4) near = true;
+  }
+  for (int i = 0; i < 3; i++) {
+    if (i >= uFaults) break;
+    vec2 a = uFaultLine[i].xy, ab = uFaultLine[i].zw - a;
+    float len = length(ab);
+    vec2 dir = ab / len;
+    float s = dot(q - a, dir);
+    if (s >= 0.0 && s <= len && abs(dot(q - a, vec2(-dir.y, dir.x))) < max(9.0 * uDpr / uPx, 0.24)) near = true;
+  }
+  if (!gas && !lines && !near) discard;
+  // The squares behind the visible surface do not count.
+  if (abs(staticDepth() - z) > slack) discard;
+  float keep = texelFetch(uKeep, ivec2(gl_FragCoord.xy), 0).r;
+  if (keep <= 0.0) discard;
+
+  // CO2: petrol glass under the roof, deeper for a thicker column.
+  float edge = 0.3;
+  float inside = smoothstep(edge - w, edge + w, h);
+  float px = (h - edge) / w;
+
+  // Trapped trail: a pale wash and a stipple.
+  held *= 1.0 - inside;
+  if (held > 0.0) {
+    float S = uDot * 0.78;
+    vec2 c2 = floor(q / S);
+    float d2 = length(fract(q / S + vec2(0.5 * mod(c2.y, 2.0), 0.0)) - 0.5) * S * uPx / uDpr;
+    over(vec3(0.62, 0.78, 0.83), held * 0.68);
+    over(vec3(0.19, 0.45, 0.57), (1.0 - smoothstep(0.8, 1.6, d2)) * held * 0.9);
+  }
+
+  if (h > 0.02) {
+    // The light and the gloss of the floor under the CO2, as the static pass has them.
+    vec3 normal = vTop.z > 0.5 ? vec3(textureLod(uTopMap, vTop.xy, 0.0).gb, 1.0) : vNormal;
+    float lit = dot(normalize(vec3(normal.xy * uBold, normal.z)), L) - L.z;
+    float gloss = pow(max(dot(normalize(vec3(normal.xy * 2.2, normal.z)), normalize(L + uView)), 0.0), 30.0);
+    float thick = 1.0 - exp(-h / 15.0);
+    vec3 glass = mix(vec3(0.20, 0.51, 0.63), vec3(0.060, 0.375, 0.49), smoothstep(0.03, 0.45, thick));
+    glass = mix(glass, vec3(0.040, 0.235, 0.335), smoothstep(0.42, 0.95, thick));
+    glass *= 1.0 + lit * 0.55;
+    float alpha = mix(0.68, 0.94, smoothstep(0.0, 0.7, thick));
+    over(glass, inside * alpha);
+    P += vec3(0.75, 0.9, 0.95) * inside * gloss * 0.14;
+    P += vec3(0.085, 0.12, 0.13) * inside * smoothstep(1.0, 1.8 * uDpr, px) * (1.0 - smoothstep(2.0 * uDpr, 4.5 * uDpr, px));
+    over(vec3(0.025, 0.205, 0.285), line(abs(px), 1.25) * 0.9 * smoothstep(0.04, 0.2, h));
+  }
+
+  // Lines of equal pressure, each 5 bar, from ochre to vermilion.
+  if (lines) {
+    float level = floor(fp + 0.5) * 5.0;
+    vec3 tone = mix(AMBER, RED, smoothstep(0.35, uWarn.z, level / uPress.x));
+    // A flat place must not fill with line colour.
+    float sloped = smoothstep(0.0, 6e-4, wf);
+    // The line stops where its number stands.
+    float open_ = uPress.y * sloped;
+    for (int i = 0; i < 3; i++) {
+      if (i >= uLabelCount) break;
+      if (abs(z - uLabelZ[i]) > 0.004) continue;
+      vec2 d = gl_FragCoord.xy - uLabel[i].xy;
+      vec2 r = abs(vec2(dot(d, uLabel[i].zw), dot(d, vec2(-uLabel[i].w, uLabel[i].z)))) - uGap;
+      open_ *= clamp(max(r.x, r.y) + 0.5, 0.0, 1.0);
+    }
+    float a = line(apart, 1.25) * (1.0 - smoothstep(0.2, 0.4, wf * uDpr)) * open_;
+    over(vec3(0.99, 0.95, 0.9), line(apart, 3.2) * open_ * 0.3 * (1.0 - inside));
+    over(mix(tone, tone + 0.16, inside), a * mix(0.95, 0.5, inside));
+  }
+
+  // Wells: a soft shadow toward the south-east, a foot, and a ring for the chosen one.
+  for (int i = 0; i < 8; i++) {
+    if (i >= uWellCount) break;
+    vec2 foot = uWell[i].xy;
+    vec2 rel = q - foot;
+    if (dot(rel, rel) > 4.4) continue;
+    vec2 away = vec2(0.707, -0.707);
+    float along = clamp(dot(rel, away) / 1.7, 0.0, 1.0);
+    float off2 = length(rel - away * along * 1.7);
+    float shade = 1.0 - 0.2 * (1.0 - along) * (1.0 - smoothstep(0.02 + along * 0.07, 0.09 + along * 0.16, off2));
+    P *= shade;
+    A = 1.0 - (1.0 - A) * shade;
+    float r = length(rel);
+    over(INK, (1.0 - smoothstep(0.10, 0.17, r)) * 0.55);
+    if (uWell[i].z > 0.5) {
+      float ring = abs(r - 0.48) * uPx;
+      over(vec3(1.0), line(ring, 4.2) * 0.85);
+      over(vec3(0.06, 0.353, 0.44), line(ring, 1.8));
+    }
+  }
+
+  // Fault traces, with a tick on the side that dropped.
+  for (int i = 0; i < 3; i++) {
+    if (i >= uFaults) break;
+    vec2 a = uFaultLine[i].xy, ab = uFaultLine[i].zw - a;
+    float len = length(ab);
+    vec2 dir = ab / len;
+    float s = dot(q - a, dir);
+    if (s < 0.0 || s > len) continue;
+    float sd = dot(q - a, vec2(-dir.y, dir.x));
+    float warn = smoothstep(uWarn.x, 1.0, uRatio[i]);
+    vec3 tone = mix(INK, mix(AMBER, RED, smoothstep(uWarn.y, 1.0, uRatio[i])), warn);
+    float dist = abs(sd) * uPx;
+    float reach = sd * uDown[i];
+    over(tone, warn * 0.3 * (1.0 - smoothstep(2.0, 9.0 * uDpr, dist)));
+    over(tone, line(dist, 1.7));
+    float tick = abs(mod(s + 0.6, 1.2) - 0.6) * uPx;
+    over(tone, line(tick, 1.3) * step(0.0, reach) * (1.0 - smoothstep(0.2, 0.23, reach)) * 0.85);
+  }
+
+  // The light of the inner corner, as the static pass has it.
+  float qx = mix(q.x, uSize.x - q.x, uMirror);
+  float ao = 0.2 * exp(-(uSize.x - qx) / 0.55) + 0.17 * exp(-(uSize.y - q.y) / 0.55);
+  P = P * (1.0 - ao * (1.0 - uAbove)) + A * 0.05 * (exp(-q.y / 0.14) + exp(-qx / 0.14)) * (1.0 - uAbove);
+
+  outColor = vec4(P, A) * keep;
+}`;
+
+  // CO2 and its trail in the cut faces of the reservoir. Only the band of the reservoir is
+  // drawn again.
+  const BAND_VS = HEAD + SLIP_GLSL + `
+layout(location=0) in vec3 aPos;
+layout(location=1) in vec3 aBand;   // km along the face, height of the floor there, light
+layout(location=2) in vec3 aSide;
+uniform mat4 uMat;
+out vec3 vPos;
+out vec3 vBand;
+void main() {
+  vPos = aPos; vBand = aBand;
+  gl_Position = uMat * vec4(slip(aPos, aSide), 1.0);
+}`;
+
+  const BAND_FS = HEAD + '// PROG band\n' + BICUBIC_GLSL + `
+in vec3 vPos;
+in vec3 vBand;
+out vec4 outColor;
+uniform sampler2D uState;
+uniform vec2 uSize;
+uniform vec4 uBox;      // base, height of 1 m, unused, alpha
+uniform float uPx;
+uniform float uDpr;
+uniform int uCutCount;
+uniform vec3 uCuts[8];  // upright lines over the band: along, strength, width
+
+vec3 P = vec3(0.0);
+float A = 0.0;
+void over(vec3 colour, float a) { P = colour * a + P * (1.0 - a); A = a + A * (1.0 - a); }
+
+void main() {
+  float z = vPos.z, s = vBand.x;
+  float fz = max(fwidth(z), 1e-5), fs = max(fwidth(s), 1e-6);
+  vec4 state = cubic(uState, (vPos.xy + 0.5 * uSize) / uSize);
+  float under = vBand.y - z;
+  float hz = state.r * uBox.y, tz = (state.r + state.g) * uBox.y;
+  float wet = smoothstep(-fz, fz, hz - under) * smoothstep(0.15, 0.5, state.r);
+  float kept = smoothstep(-fz, fz, tz - under) * smoothstep(0.2, 1.5, state.g) * (1.0 - wet);
+  float edge = (1.0 - smoothstep(0.7 * uDpr - 0.45, 0.7 * uDpr + 0.55, abs(under - hz) / fz)) * smoothstep(0.3, 0.8, state.r);
+  if (wet <= 0.0 && kept <= 0.0 && edge <= 0.0) discard;
+  vec2 dots = fract(vec2(s, z) * uPx / uDpr / 4.6) - 0.5;
+  over(vec3(0.62, 0.76, 0.81), kept * 0.6);
+  over(vec3(0.24, 0.49, 0.60), kept * (1.0 - smoothstep(0.16, 0.34, length(dots))) * 0.85);
+  over(mix(vec3(0.12, 0.45, 0.55), vec3(0.05, 0.27, 0.37), smoothstep(0.0, 30.0, state.r)), wet * 0.93);
+  over(vec3(0.025, 0.2, 0.28), edge);
+  // The lines of the block that cross the band stay on top.
+  float free = 1.0 - clamp(0.7 * uDpr + 0.5 - under / fz, 0.0, 1.0) * 0.87;
+  free *= 1.0 - clamp(0.4 * uDpr + 0.5 - (under + 0.012) / fz, 0.0, 1.0) * 0.45;
+  for (int i = 0; i < 8; i++) {
+    if (i >= uCutCount) break;
+    free *= 1.0 - clamp(uCuts[i].z * uDpr * 0.5 + 0.5 - abs(s - uCuts[i].x) / fs, 0.0, 1.0) * uCuts[i].y;
+  }
+  float light = vBand.z * (1.0 - 0.17 * exp(-(z - uBox.x) / 0.5));
+  outColor = vec4(P * light + A * 0.055 * exp(-max(under, 0.0) / 0.07), A) * free * uBox.w;
+}`;
+
   const GLASS_VS = HEAD + `
 layout(location=0) in vec3 aPos;
 layout(location=1) in vec3 aData;
 uniform mat4 uMat;
 out vec3 vData;
-out float vZ;
-void main() { vData = aData; vZ = aPos.z; gl_Position = uMat * vec4(aPos, 1.0); }`;
+void main() { vData = aData; gl_Position = uMat * vec4(aPos, 1.0); }`;
 
-  const GLASS_FS = HEAD + NOISE_GLSL + `
+  const GLASS_FS = HEAD + '// PROG glass\n' + NOISE_GLSL + DEPTH_GLSL + `
 in vec3 vData;        // km along the fault, height 0 to 1, fault
-in float vZ;
 out vec4 outColor;
 uniform vec2 uEnds[3];
 uniform vec3 uRatio;
@@ -1137,6 +1774,8 @@ uniform float uDpr;
 uniform float uFade;
 void main() {
   float s = vData.x, v = vData.y;
+  float fv = max(fwidth(v), 1e-5), fs = max(fwidth(s), 1e-5);
+  if (gl_FragCoord.z > staticDepth() + 4e-5 + 2.0 * fwidth(gl_FragCoord.z)) discard;
   int k = int(vData.z + 0.5);
   float ratio = k == 0 ? uRatio.x : k == 1 ? uRatio.y : uRatio.z;
   vec3 tone = vec3(0.36, 0.52, 0.66);
@@ -1144,8 +1783,8 @@ void main() {
   tone = mix(tone, mix(vec3(0.753, 0.478, 0.110), vec3(0.749, 0.227, 0.169), smoothstep(uWarn.y, 1.0, ratio)), near * 0.55);
   float a = 0.075 + 0.11 * v + 0.02 * near;
   a += 0.05 * smoothstep(0.55, 0.9, noise(vec2((s + v * 1.3) * 0.9, 3.0)));
-  float top = abs(1.0 - v) / max(fwidth(v), 1e-5);
-  float side = min(s - uEnds[k].x, uEnds[k].y - s) / max(fwidth(s), 1e-5);
+  float top = abs(1.0 - v) / fv;
+  float side = min(s - uEnds[k].x, uEnds[k].y - s) / fs;
   float rim = max(clamp(1.3 * uDpr - top, 0.0, 1.0), clamp(1.2 * uDpr - side, 0.0, 1.0));
   vec3 col = mix(tone, vec3(0.97, 0.99, 1.0), clamp(2.8 * uDpr - top, 0.0, 1.0) * (1.0 - rim) * 0.8);
   a = mix(a, 0.6, rim);
@@ -1162,7 +1801,7 @@ void main() {
     float reach = uLeak.y * high * spread;
     float there = step(0.02, spread);
     float fill = smoothstep(-0.02, 0.02, reach - v) * there;
-    float depth = (reach - v) / max(fwidth(v), 1e-5);   // pixels below the front
+    float depth = (reach - v) / fv;   // pixels below the front
     float streak = noise(vec2(s * 7.0 + 0.7 * sin(v * 4.0), v * 1.4 - uLeak.y * 2.5));
     float rise = clamp(v / max(reach, 0.05), 0.0, 1.0);
     vec3 gas = mix(vec3(0.075, 0.41, 0.50), vec3(0.62, 0.84, 0.88), rise * rise);
@@ -1175,68 +1814,8 @@ void main() {
     float lip = (1.0 - smoothstep(0.5 * uDpr, 1.6 * uDpr, abs(depth - 3.0 * uDpr))) * fill;
     col = mix(col, vec3(0.86, 0.96, 0.98), lip * 0.6);
   }
-  a *= uFade;
-  outColor = vec4(col * a, a);
-}`;
-
-  const LINE_VS = HEAD + SLIP_GLSL + `
-layout(location=0) in vec3 aA;
-layout(location=1) in vec3 aB;
-layout(location=2) in vec2 aCorner;
-layout(location=3) in vec4 aColor;
-layout(location=4) in vec3 aStyle;  // width (CSS px), style, flow
-layout(location=5) in vec3 aSide;
-uniform mat4 uMat;
-uniform vec2 uView;
-uniform float uDpr;
-out vec4 vColor;
-out vec3 vStyle;
-out vec3 vLine;                     // across (px), half width (px), km from the start
-void main() {
-  vec3 A = slip(aA, aSide), B = slip(aB, aSide);
-  vec4 a = uMat * vec4(A, 1.0), b = uMat * vec4(B, 1.0);
-  vec2 dir = (b.xy - a.xy) * uView * 0.5;
-  float len = length(dir);
-  dir = len > 0.01 ? dir / len : vec2(0.0, -1.0);
-  vec2 normal = vec2(-dir.y, dir.x);
-  float half_ = aStyle.x * uDpr * 0.5;
-  float wide = half_ + 1.0;
-  vec4 p = mix(a, b, aCorner.x);
-  vec2 off = normal * aCorner.y * wide + dir * (aCorner.x * 2.0 - 1.0) * min(half_, 1.0) * 0.5;
-  p.xy += off / (uView * 0.5);
-  p.z -= 0.0012;
-  vColor = aColor; vStyle = aStyle;
-  vLine = vec3(aCorner.y * wide, half_, distance(aA, aB) * aCorner.x);
-  gl_Position = p;
-}`;
-
-  const LINE_FS = HEAD + `
-in vec4 vColor;
-in vec3 vStyle;
-in vec3 vLine;
-out vec4 outColor;
-uniform float uTime;
-uniform float uFade;
-void main() {
-  float across = vLine.x, half_ = vLine.y;
-  float a = clamp(half_ + 0.5 - abs(across), 0.0, 1.0);
-  vec3 col = vColor.rgb;
-  if (vStyle.y > 0.5) {
-    // A round steel rod with light from the left.
-    float u = clamp(across / half_, -1.0, 1.0);
-    float nz = sqrt(1.0 - u * u);
-    float diffuse = max(-0.66 * u + 0.75 * nz, 0.0);
-    col = vColor.rgb * (0.42 + 0.78 * diffuse) + vec3(0.5) * pow(diffuse, 9.0);
-    // The pulse of the flow: down for CO2, up for salt water.
-    if (abs(vStyle.z) > 0.5) {
-      float phase = fract(vLine.z / 0.95 - sign(vStyle.z) * uTime * 1.5);
-      float band = smoothstep(0.0, 0.3, phase) * (1.0 - smoothstep(0.34, 0.5, phase));
-      vec3 flow = vStyle.z > 0.0 ? vec3(0.20, 0.78, 0.90) : vec3(0.72, 0.86, 0.95);
-      col = mix(col, flow * (0.75 + 0.35 * diffuse), band * 0.92);
-    }
-    a = clamp(half_ + 0.5 - abs(across), 0.0, 1.0);
-  }
-  a *= vColor.a * uFade;
+  // The two ends of the plane get soft edges.
+  a *= uFade * clamp(side + 0.5, 0.0, 1.0);
   outColor = vec4(col * a, a);
 }`;
 
@@ -1259,7 +1838,7 @@ void main() {
   gl_Position = p;
 }`;
 
-  const HEAD_FS = HEAD + `
+  const HEAD_FS = HEAD + '// PROG head\n' + DEPTH_GLSL + `
 in vec2 vP;
 in vec3 vKind;
 out vec4 outColor;
@@ -1269,6 +1848,7 @@ uniform float uAbove;
 float ell(vec2 p, vec2 r) { return (length(p / r) - 1.0) * min(r.x, r.y); }
 float cover(float d) { return clamp(0.5 - d * uDpr, 0.0, 1.0); }
 void main() {
+  if (gl_FragCoord.z > staticDepth() + 2e-5) discard;
   float grow = vKind.z > 0.5 ? 1.45 : 1.18;
   vec2 p = vP / grow;
   vec3 col = vec3(0.0);
@@ -1307,97 +1887,41 @@ void main() {
   outColor = vec4(col * a, a);
 }`;
 
-  const SHEET_VS = HEAD + `
-void main() {
-  vec2 p = vec2(gl_VertexID == 1 ? 3.0 : -1.0, gl_VertexID == 2 ? 3.0 : -1.0);
-  gl_Position = vec4(p, 0.0, 1.0);
-}`;
-
-  const SHEET_FS = HEAD + NOISE_GLSL + `
-out vec4 outColor;
-uniform sampler2D uAround;   // depth minus the mean, coarse and wide
-uniform vec4 uRect;          // its corners in km
-uniform vec2 uO;
-uniform vec2 uDX;
-uniform vec2 uDY;
-uniform vec4 uBlock;         // the footprint of the block in km
+  // The numbers on the lines of equal pressure. The text comes from a small atlas.
+  const LABEL_VS = HEAD + STORED_GLSL + `
+uniform vec4 uLabel[3];   // centre in px, cos and sin of the text line
+uniform vec3 uLabelZ;     // depth of the floor at each label
+uniform vec3 uLabelRow;   // row of the atlas for each label
+uniform vec2 uHalf;       // half size of one cell, px
 uniform vec2 uView;
-uniform float uStep;
-uniform float uDpr;
-uniform float uPx;
-uniform float uAbove;
-uniform int uFaults;
-uniform vec4 uFaultLine[3];
-const vec3 INK = vec3(0.165, 0.161, 0.278);
-float line(float d, float w) { return clamp(w * uDpr * 0.5 + 0.5 - d, 0.0, 1.0); }
-float iso(float f) { return abs(fract(f - 0.5) - 0.5) / max(fwidth(f), 1e-5); }
-float box(vec2 p, vec4 b) {
-  vec2 d = max(b.xy - p, p - b.zw);
-  return length(max(d, 0.0)) + min(max(d.x, d.y), 0.0);
-}
-// The blend of four nodes, done here with full precision. A 16-bit texture rounds the depth,
-// and a flat place at a contour level then fills with ink.
-float around(vec2 uv) {
-  ivec2 last = textureSize(uAround, 0) - 1;
-  vec2 t = clamp(uv, 0.0, 1.0) * vec2(last);
-  ivec2 i = min(ivec2(t), last - 1);
-  vec2 f = t - vec2(i);
-  float a = texelFetch(uAround, i, 0).r, b = texelFetch(uAround, i + ivec2(1, 0), 0).r;
-  float c = texelFetch(uAround, i + ivec2(0, 1), 0).r, d = texelFetch(uAround, i + ivec2(1, 1), 0).r;
-  return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
-}
-vec4 over(vec4 top, vec4 under) { return top + under * (1.0 - top.a); }
+uniform float uRows;
+out vec2 vUv;
+flat out int vWhich;
 void main() {
-  vec2 p = uO + gl_FragCoord.x * uDX + gl_FragCoord.y * uDY;
-  vec2 uv = (p - uRect.xy) / (uRect.zw - uRect.xy);
-  float depth = around(uv);
-  // The lines end softly before the edge of the depth grid.
-  vec2 spare = min(p - uRect.xy, uRect.zw - p);
-  float known = smoothstep(0.0, 3.5, min(spare.x, spare.y));
-
-  float out_ = box(p, uBlock);
-  float edge = min(min(gl_FragCoord.x, uView.x - gl_FragCoord.x), min(gl_FragCoord.y, uView.y - gl_FragCoord.y));
-  float vignette = smoothstep(0.0, 0.17 * min(uView.x, uView.y), edge);
-  float reach = 1.0 - smoothstep(1.5, 8.5, out_);
-  float show = vignette * mix(0.35, 1.0, reach) * known;
-
-  // Printed contour lines of the same rock surface.
-  float f = depth / uStep;
-  float fade = 1.0 - smoothstep(0.14, 0.3, fwidth(f) * uDpr);
-  float a = max(line(iso(f), 0.8) * 0.2 * fade, line(iso(f / 5.0), 1.1) * 0.36);
-  a *= show;
-  vec3 ink = vec3(0.33, 0.29, 0.47);
-  vec4 col = vec4(ink * a, a);
-
-  // A light map grid with small crosses.
-  vec2 g = abs(fract(p / 4.0 + 0.5) - 0.5) * 4.0 * uPx;
-  float grid = max(line(g.x, 0.8), line(g.y, 0.8)) * 0.055;
-  float cross_ = max(line(g.x, 1.0) * step(g.y, 4.0 * uDpr), line(g.y, 1.0) * step(g.x, 4.0 * uDpr)) * 0.34;
-  float ga = max(grid, cross_) * vignette;
-  col = over(vec4(INK * ga, ga), col);
-
-  // Faults go on across the paper as dashed lines.
-  for (int i = 0; i < 3; i++) {
-    if (i >= uFaults) break;
-    vec2 a0 = uFaultLine[i].xy, ab = uFaultLine[i].zw - a0;
-    float len = length(ab);
-    vec2 dir = ab / len;
-    float s = dot(p - a0, dir);
-    if (s < 0.0 || s > len) continue;
-    float d = abs(dot(p - a0, vec2(-dir.y, dir.x))) * uPx;
-    float fa = line(d, 1.1) * (1.0 - smoothstep(0.55, 0.6, fract(s / 0.7))) * 0.45 * vignette * smoothstep(0.0, 2.0, min(s, len - s));
-    col = over(vec4(INK * fa, fa), col);
-  }
-
-  // The block rests on the paper: a soft shadow to the south-east and a close dark line.
-  float soft = box(p - vec2(0.85, -0.85), uBlock);
-  float sh = 0.24 * (1.0 - smoothstep(-0.5, 1.7, soft)) + 0.22 * (1.0 - smoothstep(0.0, 0.34, out_));
-  sh *= smoothstep(0.0, 0.05 * min(uView.x, uView.y), edge) * (1.0 - 0.6 * uAbove);
-  col = over(col * (1.0 - 0.4 * sh), vec4(vec3(0.20, 0.19, 0.34) * sh, sh));
-  float frame = max(line(abs(out_ * uPx - 1.0), 1.0) * 0.8, line(abs(out_ * uPx - 6.0 * uDpr), 1.6) * 0.55) * uAbove;
-  col = over(vec4(INK * frame, frame), col);
-  col += (hash1(gl_FragCoord.xy) - 0.5) * 0.012 * col.a;
-  outColor = col;
+  int k = gl_VertexID / 6, c = gl_VertexID % 6;
+  vec2 corner = vec2(c == 1 || c == 2 || c == 4 ? 1.0 : -1.0, c == 2 || c == 4 || c == 5 ? 1.0 : -1.0);
+  vec4 at = uLabel[k];
+  vec2 o = corner * uHalf;
+  vec2 p = at.xy + vec2(o.x * at.z - o.y * at.w, o.x * at.w + o.y * at.z);
+  vUv = vec2(0.5 + 0.5 * corner.x, (uLabelRow[k] + 0.5 - 0.5 * corner.y) / uRows);
+  vWhich = k;
+  // A number behind the dome does not show.
+  ivec2 here = clamp(ivec2(at.xy), ivec2(0), ivec2(uView) - 1);
+  float front = texelFetch(uDepthMap, here, 0).r;
+  gl_Position = vec4(front < uLabelZ[k] - 4e-4 ? vec2(3.0) : p / uView * 2.0 - 1.0, 0.0, 1.0);
+}`;
+  const LABEL_FS = HEAD + `// PROG label
+in vec2 vUv;
+flat in int vWhich;
+out vec4 outColor;
+uniform sampler2D uAtlas;   // red: the digits, green: the digits and their halo
+uniform vec3 uTone[3];
+uniform float uFade;
+void main() {
+  vec2 ink = texture(uAtlas, vUv).rg;
+  float a = max(ink.r, ink.g * 0.9) * uFade;
+  vec3 col = mix(vec3(0.99, 0.96, 0.92), uTone[vWhich], ink.r);
+  outColor = vec4(col * a, a);
 }`;
 
   // Where the marks change colour, from the warning limits of the page: the fault ratio at
@@ -1407,7 +1931,15 @@ void main() {
     return [clamp(fault - 0.08, 0, 0.97), clamp(fault + 0.12, 0.01, 0.99), clamp(well + 0.05, 0.4, 1.5)];
   };
 
+  // The colour of a line of equal pressure, and of its number.
+  const AMBER = [0.753, 0.478, 0.110], RED = [0.749, 0.227, 0.169];
+
   // ------------------------------------------------------------------ WebGL renderer
+
+  const ROWS = 16;          // numbers in the atlas: 10, 20 … 160 bar
+  const MAX_WELLS = 8;
+
+  const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
 
   const makeGL = gl => {
     const shader = (type, source) => {
@@ -1421,10 +1953,15 @@ void main() {
     const SOURCES = {
       sheet: [SHEET_VS, SHEET_FS],
       floor: [FLOOR_VS, FLOOR_FS],
+      keep: [FLOOR_VS, KEEP_FS],
       face: [FACE_VS, FACE_FS],
-      glass: [GLASS_VS, GLASS_FS],
       line: [LINE_VS, LINE_FS],
-      head: [HEAD_VS, HEAD_FS]
+      mix: [MIX_VS, MIX_FS],
+      fill: [FILL_VS, FILL_FS],
+      band: [BAND_VS, BAND_FS],
+      glass: [GLASS_VS, GLASS_FS],
+      head: [HEAD_VS, HEAD_FS],
+      label: [LABEL_VS, LABEL_FS]
     };
     const start = name => {
       const p = gl.createProgram();
@@ -1435,6 +1972,8 @@ void main() {
       return { name, p, a, b };
     };
     const programs = {};
+    // The texture unit of each sampler. It stays the same for the life of the program.
+    const UNITS = { uAround: 0, uState: 0, uTopMap: 1, uDepthMap: 2, uCavity: 3, uKeep: 4, uAtlas: 5, uH0: 6, uT0: 7, uP0: 8, uH1: 9, uT1: 10, uP1: 11 };
     const check = ({ name, p, a, b }) => {
       if (!gl.getProgramParameter(p, gl.LINK_STATUS) && !gl.isContextLost()) {
         throw new Error(gl.getShaderInfoLog(a) || gl.getShaderInfoLog(b) || gl.getProgramInfoLog(p));
@@ -1443,9 +1982,11 @@ void main() {
       gl.deleteShader(b);
       const u = {};
       const count = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS) || 0;
+      gl.useProgram(p);
       for (let i = 0; i < count; i++) {
         const uniform = gl.getActiveUniform(p, i).name.replace(/\[0\]$/, '');
         u[uniform] = gl.getUniformLocation(p, uniform);
+        if (uniform in UNITS) gl.uniform1i(u[uniform], UNITS[uniform]);
       }
       programs[name] = { p, u };
     };
@@ -1457,21 +1998,31 @@ void main() {
     };
     const parallel = gl.getExtension('KHR_parallel_shader_compile');
     const names = Object.keys(SOURCES);
-    // With the extension, all programs start now and the driver compiles them together.
-    const jobs = parallel ? names.splice(0).map(start) : [];
-    let pause = 40;
+    // With the extension, all programs start now and the driver tells when each one is
+    // ready. Without it, one program starts in each frame: a driver that compiles at once
+    // then stops the screen for one program only, not for all of them. After the last one,
+    // a fence tells when the card process took all the commands before it. A fence alone
+    // can pass before the driver ends a link, and then the status read blocks.
+    // detachShader needs the end of the link, but does not make the page wait for it. So
+    // the card process ends each link before the fence.
+    const jobs = names.splice(0, parallel ? names.length : 0).map(start);
+    let fence = null, sent = false;
+
+    // ---------------------------------------------------------- small helpers
 
     const mesh = (sizes, data, indices, usage) => {
       const vao = gl.createVertexArray();
       gl.bindVertexArray(vao);
       const buffer = gl.createBuffer();
       gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
-      if (data) gl.bufferData(gl.ARRAY_BUFFER, data, usage || gl.STATIC_DRAW);
+      gl.bufferData(gl.ARRAY_BUFFER, data, usage || gl.STATIC_DRAW);
       const stride = sizes.reduce((a, b) => a + b, 0) * 4;
       let offset = 0;
       sizes.forEach((size, i) => {
-        gl.enableVertexAttribArray(i);
-        gl.vertexAttribPointer(i, size, gl.FLOAT, false, stride, offset);
+        if (size) {
+          gl.enableVertexAttribArray(i);
+          gl.vertexAttribPointer(i, size, gl.FLOAT, false, stride, offset);
+        }
         offset += size * 4;
       });
       let element = null;
@@ -1481,7 +2032,7 @@ void main() {
         gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, indices, gl.STATIC_DRAW);
       }
       gl.bindVertexArray(null);
-      return { vao, buffer, element, count: indices ? indices.length : data ? data.length * 4 / stride : 0, stride };
+      return { vao, buffer, element, count: indices ? indices.length : data.length !== undefined ? data.length * 4 / stride : 0, stride };
     };
     const drop = m => {
       if (!m) return;
@@ -1489,28 +2040,589 @@ void main() {
       gl.deleteBuffer(m.buffer);
       if (m.element) gl.deleteBuffer(m.element);
     };
-    const texture = (internal, format, w, h, data, filter = gl.LINEAR) => {
+    const settings = (target, filter) => {
+      gl.texParameteri(target, gl.TEXTURE_MIN_FILTER, filter);
+      gl.texParameteri(target, gl.TEXTURE_MAG_FILTER, filter);
+      gl.texParameteri(target, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(target, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    };
+    // A 2D texture on a texture unit. data may be null.
+    const texture = (unit, internal, w, h, format, type, data, filter) => {
       const t = gl.createTexture();
+      gl.activeTexture(gl.TEXTURE0 + unit);
       gl.bindTexture(gl.TEXTURE_2D, t);
-      gl.texImage2D(gl.TEXTURE_2D, 0, internal, w, h, 0, format, gl.FLOAT, data);
-      for (const [key, value] of [[gl.TEXTURE_MIN_FILTER, filter], [gl.TEXTURE_MAG_FILTER, filter], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, key, value);
+      gl.texImage2D(gl.TEXTURE_2D, 0, internal, w, h, 0, format, type, data);
+      settings(gl.TEXTURE_2D, filter);
       return t;
+    };
+    const bind = (unit, target, t) => {
+      gl.activeTexture(gl.TEXTURE0 + unit);
+      gl.bindTexture(target, t);
     };
 
     const empty = gl.createVertexArray();
+    // Stands on the depth unit while the static pass draws into the depth texture.
+    const blank = texture(2, gl.RGBA8, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, null, gl.NEAREST);
+
+    // Wells change often, so their buffers have a fixed size and take new numbers.
+    const rodData = new Float32Array(MAX_WELLS * 2 * 6 * LINE_STRIDE);
+    const capData = new Float32Array((MAX_WELLS * 2) * 6 * 11);
+    const rods = mesh([3, 3, 2, 4, 3, 3], rodData.byteLength, null, gl.DYNAMIC_DRAW);
+    const heads = mesh([3, 2, 3, 3], capData.byteLength, null, gl.DYNAMIC_DRAW);
+
+    // ---------------------------------------------------------- the scene of one site
+
     let parts = null;
     let stateSize = [0, 0];
     let stateTex = null;
-    let aroundTex = null;
-    const rods = mesh([3, 3, 2, 4, 3, 3], null);
-    const heads = mesh([3, 2, 3, 3], null);
+    let mixBuffer = null;        // null when the card cannot draw into a 16-bit float texture
+    let cpuState = null;
+    const slots = [{ frame: null, t: null }, { frame: null, t: null }];
+    const last = { a: null, b: null, mix: -1 };
+    const floats = !!(gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float'));
 
     const freeScene = () => {
       if (!parts) return;
-      for (const m of [parts.floor, parts.face, parts.glass, parts.edges]) drop(m);
-      gl.deleteTexture(stateTex);
-      gl.deleteTexture(aroundTex);
+      for (const m of [parts.floor, parts.face, parts.band, parts.glass, parts.edges]) drop(m);
+      for (const t of [stateTex, parts.aroundTex, parts.topTex, parts.cavityTex]) gl.deleteTexture(t);
+      for (const slot of slots) {
+        if (slot.t) for (const t of slot.t) gl.deleteTexture(t);
+        slot.t = null;
+        slot.frame = null;
+      }
+      if (mixBuffer) gl.deleteFramebuffer(mixBuffer);
+      mixBuffer = stateTex = cpuState = null;
       parts = null;
+    };
+
+    // ---------------------------------------------------------- the stored static picture
+
+    // Colour, "keep" (one byte) and depth of the static pass, one texel for each pixel.
+    // No multisample: each edge of the block and of a fault step has a line with its own
+    // coverage, so the samples add memory and time and no visible difference.
+    let targets = null;          // { w, h, color, keep, depth, fbo, keepFbo }
+    const freeTargets = () => {
+      if (!targets) return;
+      gl.deleteFramebuffer(targets.fbo);
+      gl.deleteFramebuffer(targets.keepFbo);
+      for (const t of [targets.color, targets.keep, targets.depth]) gl.deleteTexture(t);
+      targets = null;
+    };
+    const stored = (unit, internal, w, h) => {
+      const t = gl.createTexture();
+      gl.activeTexture(gl.TEXTURE0 + unit);
+      gl.bindTexture(gl.TEXTURE_2D, t);
+      gl.texStorage2D(gl.TEXTURE_2D, 1, internal, w, h);
+      settings(gl.TEXTURE_2D, gl.NEAREST);
+      return t;
+    };
+    const makeTargets = (w, h) => {
+      if (targets && targets.w === w && targets.h === h) return;
+      freeTargets();
+      const color = stored(12, gl.RGBA8, w, h);
+      const keep = stored(4, gl.R8, w, h);
+      const depth = stored(2, gl.DEPTH_COMPONENT16, w, h);
+      // Two targets that share the depth: the colour, then "keep".
+      const [fbo, keepFbo] = [color, keep].map(target => {
+        const f = gl.createFramebuffer();
+        gl.bindFramebuffer(gl.FRAMEBUFFER, f);
+        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, target, 0);
+        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, depth, 0);
+        return f;
+      });
+      targets = { w, h, color, keep, depth, fbo, keepFbo };
+    };
+
+    // ---------------------------------------------------------- numbers on the lines
+
+    let atlas = null;            // { texture, w, h, scale }
+    const freeAtlas = () => {
+      if (atlas) gl.deleteTexture(atlas.texture);
+      atlas = null;
+    };
+    const makeAtlas = (doc, scale) => {
+      if (atlas && atlas.scale === scale) return atlas;
+      freeAtlas();
+      const w = Math.ceil(30 * scale), h = Math.ceil(17 * scale);
+      const page = doc?.createElement?.('canvas');
+      const c = page?.getContext?.('2d');
+      if (!c) return null;
+      page.width = w;
+      page.height = h * ROWS;
+      c.fillStyle = '#000000';
+      c.fillRect(0, 0, w, h * ROWS);
+      c.globalCompositeOperation = 'lighter';
+      c.font = '700 ' + (11.5 * scale).toFixed(1) + 'px system-ui, "Segoe UI", Roboto, sans-serif';
+      c.textAlign = 'center';
+      c.textBaseline = 'middle';
+      c.lineJoin = 'round';
+      c.lineWidth = 3.4 * scale;
+      for (let k = 0; k < ROWS; k++) {
+        const text = String(10 * (k + 1)), y = h * k + h / 2 + 0.5 * scale;
+        c.strokeStyle = '#00ff00';
+        c.strokeText(text, w / 2, y);
+        c.fillStyle = '#ff0000';
+        c.fillText(text, w / 2, y);
+      }
+      gl.activeTexture(gl.TEXTURE5);
+      const t = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, t);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG8, gl.RG, gl.UNSIGNED_BYTE, page);
+      settings(gl.TEXTURE_2D, gl.LINEAR);
+      atlas = { texture: t, w, h, scale };
+      page.width = page.height = 0;
+      return atlas;
+    };
+
+    // ---------------------------------------------------------- state of this moment
+
+    const slotOf = frame => (slots[0].frame === frame ? 0 : slots[1].frame === frame ? 1 : -1);
+    const load = (slot, frame) => {
+      const [w, h] = stateSize;
+      gl.activeTexture(gl.TEXTURE13);
+      const fields = [frame.h, frame.trail, frame.p];
+      for (let k = 0; k < 3; k++) {
+        gl.bindTexture(gl.TEXTURE_2D, slots[slot].t[k]);
+        gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, w, h, gl.RED, gl.FLOAT, fields[k]);
+      }
+      slots[slot].frame = frame;
+    };
+    // The state texture holds a blend of the frames a and b. It is made only on a change.
+    const mixState = (a, b, mix) => {
+      if (a === last.a && b === last.b && mix === last.mix) return;
+      last.a = a; last.b = b; last.mix = mix;
+      const [w, h] = stateSize;
+      if (!mixBuffer) {
+        // The card cannot draw into the state texture, so the processor makes the blend.
+        const n = w * h;
+        for (let c = 0; c < n; c++) {
+          cpuState[4 * c] = a ? a.h[c] + (b.h[c] - a.h[c]) * mix : 0;
+          cpuState[4 * c + 1] = a ? a.trail[c] + (b.trail[c] - a.trail[c]) * mix : 0;
+          cpuState[4 * c + 2] = a ? a.p[c] + (b.p[c] - a.p[c]) * mix : 0;
+        }
+        bind(0, gl.TEXTURE_2D, stateTex);
+        gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, w, h, gl.RGBA, gl.FLOAT, cpuState);
+        return;
+      }
+      gl.bindFramebuffer(gl.FRAMEBUFFER, mixBuffer);
+      if (!a) {
+        gl.clearColor(0, 0, 0, 0);
+        gl.clear(gl.COLOR_BUFFER_BIT);
+        return;
+      }
+      // Two months next to each other share one frame, so one of them is there already.
+      let ia = slotOf(a), ib = slotOf(b);
+      if (ia < 0) { ia = ib === 0 ? 1 : 0; load(ia, a); }
+      if (ib < 0) { ib = b === a ? ia : 1 - ia; if (ib !== ia) load(ib, b); }
+      for (let k = 0; k < 3; k++) {
+        bind(6 + k, gl.TEXTURE_2D, slots[ia].t[k]);
+        bind(9 + k, gl.TEXTURE_2D, slots[ib].t[k]);
+      }
+      gl.viewport(0, 0, w, h);
+      gl.disable(gl.BLEND);
+      gl.useProgram(programs.mix.p);
+      gl.uniform1f(programs.mix.u.uMix, mix);
+      gl.bindVertexArray(empty);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    };
+
+    // ---------------------------------------------------------- uniforms
+
+    // Scratch arrays, so that a picture makes no garbage.
+    const vec12 = new Float32Array(12), sheet12 = new Float32Array(12), down3 = new Float32Array(3);
+    const old16 = new Float32Array(16), cuts24 = new Float32Array(24), ends6 = new Float32Array(6);
+    const layerColours = new Float32Array(LAYERS.flatMap(l => hex(l[0])));
+    const layerPatterns = new Int32Array(LAYERS.map(l => l[1]));
+    const wellData = new Float32Array(MAX_WELLS * 4);
+    const labelData = new Float32Array(12), labelZ = new Float32Array(3), labelRow = new Float32Array(3), tones = new Float32Array(9);
+    const corner = new Float32Array(6);   // the map point of three canvas pixels
+
+    // The point of the base plane under a screen point, for the sheet.
+    const plane = (camera, z, left, top, at) => {
+      const { r, u, f } = camera;
+      const sx = camera.mx + (left - camera.cx) / camera.scale, sy = camera.my - (top - camera.cy) / camera.scale;
+      const t = (z - (r[2] * sx + u[2] * sy)) / f[2];
+      corner[at] = r[0] * sx + u[0] * sy + f[0] * t;
+      corner[at + 1] = r[1] * sx + u[1] * sy + f[1] * t;
+    };
+
+    const setSlip = (u, slip, fault, surface) => {
+      if (!u.uSlip) return;
+      if (fault) {
+        gl.uniform4f(u.uSlip, slip.fault, SLIP * slip.progress, fault.down, 0);
+        gl.uniform4f(u.uSlipLine, surface.X(fault.x0), surface.Y(fault.y0), surface.X(fault.x1), surface.Y(fault.y1));
+      } else gl.uniform4f(u.uSlip, 0, 0, 0, 0);
+    };
+
+    // All that changes only with the camera, the size, the site or the slip of a fault.
+    const setView = m => {
+      const { surface, geometry } = parts;
+      const { camera, ratio } = m;
+      const fine = ratio * clamp(camera.width / 900, 0.62, 1);
+      const bold = ratio * clamp(camera.width / 900, 0.82, 1);
+      const pxPerKm = camera.scale * ratio;
+      const width = targets.w, height = targets.h;
+      const sx = surface.lx / 1000, sy = surface.ly / 1000;
+      const range = surface.maxDepth - surface.minDepth;
+      const contour = range > 220 ? 20 : 10;
+      const warn = warnSteps(geometry);
+      const slip = m.loss && m.loss.kind === 'slip' ? m.loss : null;
+      const slipFault = slip ? surface.faults[slip.fault] : null;
+      const nf = surface.faults.length;
+      for (let i = 0; i < nf; i++) {
+        const f = surface.faults[i];
+        vec12[4 * i] = f.x0 / 1000; vec12[4 * i + 1] = f.y0 / 1000; vec12[4 * i + 2] = f.x1 / 1000; vec12[4 * i + 3] = f.y1 / 1000;
+        sheet12[4 * i] = surface.X(f.x0); sheet12[4 * i + 1] = surface.Y(f.y0); sheet12[4 * i + 2] = surface.X(f.x1); sheet12[4 * i + 3] = surface.Y(f.y1);
+        down3[i] = f.down;
+      }
+      // The marks that the floor program and the "keep" program share.
+      const marks = u => {
+        const licence = geometry.licence;
+        gl.uniform1f(u.uHasLicence, licence ? 1 : 0);
+        if (licence) gl.uniform4f(u.uLicence, licence[0] / 1000, licence[1] / 1000, licence[2] / 1000, licence[3] / 1000);
+        const oldWells = geometry.oldWells || [], oldCount = Math.min(8, oldWells.length);
+        for (let i = 0; i < oldCount; i++) { old16[2 * i] = oldWells[i].x / 1000; old16[2 * i + 1] = oldWells[i].y / 1000; }
+        gl.uniform1i(u.uOldCount, oldCount);
+        gl.uniform2fv(u.uOld, old16);
+        gl.uniform3f(u.uTarget, m.target.x / 1000, m.target.y / 1000, m.target.on ? 1 : 0);
+      };
+      const use = (name, point) => {
+        const prog = programs[name], u = prog.u;
+        gl.useProgram(prog.p);
+        if (u.uMat) gl.uniformMatrix4fv(u.uMat, false, camera.matrix);
+        if (u.uDpr) gl.uniform1f(u.uDpr, point);
+        if (u.uWarn) gl.uniform3f(u.uWarn, warn[0], warn[1], warn[2]);
+        if (u.uAbove) gl.uniform1f(u.uAbove, camera.above);
+        if (u.uPx) gl.uniform1f(u.uPx, pxPerKm);
+        if (u.uSize) gl.uniform2f(u.uSize, sx, sy);
+        setSlip(u, slip, slipFault, surface);
+        return u;
+      };
+      const fade = 1 - smooth((camera.above - 0.35) / 0.5);
+
+      let u = use('sheet', fine);
+      plane(camera, surface.zBase, 0, height / ratio, 0);
+      plane(camera, surface.zBase, 1 / ratio, height / ratio, 2);
+      plane(camera, surface.zBase, 0, (height - 1) / ratio, 4);
+      gl.uniform2f(u.uO, corner[0], corner[1]);
+      gl.uniform2f(u.uDX, corner[2] - corner[0], corner[3] - corner[1]);
+      gl.uniform2f(u.uDY, corner[4] - corner[0], corner[5] - corner[1]);
+      gl.uniform2f(u.uView, width, height);
+      const around = geometry.around;
+      gl.uniform4f(u.uRect, surface.X(around.x0), surface.Y(around.y0), surface.X(around.x1), surface.Y(around.y1));
+      const slab = SLAB * (1 - camera.above);
+      gl.uniform4f(u.uBlock, -sx / 2 - (surface.mirror ? slab : 0), -sy / 2, sx / 2 + (surface.mirror ? 0 : slab), sy / 2 + slab);
+      gl.uniform1f(u.uStep, contour);
+      gl.uniform1i(u.uFaults, nf);
+      if (u.uFaultLine) gl.uniform4fv(u.uFaultLine, sheet12);
+
+      u = use('floor', fine);
+      gl.uniform1f(u.uBold, surface.domed ? 1.45 : 0.85);
+      gl.uniform4f(u.uDepth, surface.minDepth, Math.max(range, 90), contour, 0);
+      gl.uniform1f(u.uMean, surface.mean);
+      gl.uniform2f(u.uTopSize, geometry.top.nx, geometry.top.ny);
+      gl.uniform3f(u.uView, camera.view[0], camera.view[1], camera.view[2]);
+      gl.uniform1f(u.uDot, 6.4 * fine / pxPerKm);
+      gl.uniform1f(u.uMirror, surface.mirror ? 1 : 0);
+      gl.uniform1i(u.uFaults, nf);
+      if (u.uFaultLine) gl.uniform4fv(u.uFaultLine, vec12);
+      if (u.uDown) gl.uniform3fv(u.uDown, down3);
+      marks(u);
+      marks(use('keep', fine));
+
+      u = use('face', fine);
+      gl.uniform3fv(u.uLayer, layerColours);
+      gl.uniform1iv(u.uPattern, layerPatterns);
+      gl.uniform4f(u.uBox, surface.zBase, surface.zTop, 0, fade);
+      gl.uniform2f(u.uCorner, (surface.mirror ? -0.5 : 0.5) * sx, 0.5 * sy);
+      gl.uniform1f(u.uRise, Math.max(Math.cos(camera.el * DEG), 0.35));
+
+      u = use('line', fine);
+      gl.uniform2f(u.uView, width, height);
+      gl.uniform1f(u.uFade, fade);
+      gl.uniform1f(u.uTest, 0);
+      gl.uniform1f(u.uTime, 0);
+
+      u = use('fill', fine);
+      gl.uniform1f(u.uBold, surface.domed ? 1.45 : 0.85);
+      gl.uniform2f(u.uTopSize, geometry.top.nx, geometry.top.ny);
+      gl.uniform3f(u.uView, camera.view[0], camera.view[1], camera.view[2]);
+      gl.uniform1f(u.uDot, 6.4 * fine / pxPerKm);
+      gl.uniform1f(u.uMirror, surface.mirror ? 1 : 0);
+      gl.uniform1i(u.uFaults, nf);
+      if (u.uFaultLine) gl.uniform4fv(u.uFaultLine, vec12);
+      if (u.uDown) gl.uniform3fv(u.uDown, down3);
+      gl.uniform2f(u.uGap, 11 * bold, 7 * bold);
+
+      u = use('band', fine);
+      gl.uniform4f(u.uBox, surface.zBase, surface.stretch / 1000, 0, fade);
+      const cuts = parts.cuts, n = Math.min(8, cuts.length / 3);
+      cuts24.set(cuts.length > 24 ? cuts.subarray(0, 24) : cuts);
+      gl.uniform1i(u.uCutCount, n);
+      if (u.uCuts) gl.uniform3fv(u.uCuts, cuts24);
+
+      u = use('glass', fine);
+      ends6.set(parts.ends);
+      if (u.uEnds) gl.uniform2fv(u.uEnds, ends6);
+      gl.uniform1f(u.uFade, fade);
+
+      u = use('head', bold);
+      gl.uniform2f(u.uView, width, height);
+      gl.uniform1f(u.uFade, 1);
+
+      u = use('label', bold);
+      gl.uniform2f(u.uView, width, height);
+      gl.uniform1f(u.uRows, ROWS);
+      parts.fine = fine;
+      parts.bold = bold;
+      parts.fade = fade;
+    };
+
+    // ---------------------------------------------------------- static pass
+
+    const scene = () => {
+      const { fade } = parts;
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+      gl.depthMask(true);
+      gl.clearColor(0, 0, 0, 0);
+      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      const sheet = () => {
+        gl.useProgram(programs.sheet.p);
+        gl.bindVertexArray(empty);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+      };
+      // The block covers much of the sheet. While its walls are solid, the sheet comes after
+      // them and runs only where they are not.
+      const late = fade > 0.999;
+      gl.disable(gl.DEPTH_TEST);
+      if (!late) sheet();
+      gl.enable(gl.DEPTH_TEST);
+      gl.depthFunc(gl.LEQUAL);
+      gl.useProgram(programs.floor.p);
+      gl.bindVertexArray(parts.floor.vao);
+      gl.drawElements(gl.TRIANGLES, parts.floor.count, gl.UNSIGNED_INT, 0);
+      if (fade > 0.01) {
+        gl.useProgram(programs.face.p);
+        gl.bindVertexArray(parts.face.vao);
+        gl.drawArrays(gl.TRIANGLES, 0, parts.face.count);
+      }
+      gl.depthMask(false);
+      if (late) sheet();
+      // Edges of the block.
+      gl.useProgram(programs.line.p);
+      gl.bindVertexArray(parts.edges.vao);
+      gl.drawArrays(gl.TRIANGLES, 0, parts.edges.count);
+      gl.depthMask(true);
+    };
+
+    const staticPass = () => {
+      bind(2, gl.TEXTURE_2D, blank);
+      bind(4, gl.TEXTURE_2D, blank);
+      bind(0, gl.TEXTURE_2D, parts.aroundTex);
+      bind(1, gl.TEXTURE_2D, parts.topTex);
+      bind(3, gl.TEXTURE_2D, parts.cavityTex);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, targets.fbo);
+      gl.viewport(0, 0, targets.w, targets.h);
+      scene();
+      keepPass();
+    };
+
+    // "Keep": 1 on the floor that the picture shows, less under the marks and the edge
+    // lines, 0 in all other places. The depth of the colour pass hides the rest.
+    const keepPass = () => {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, targets.keepFbo);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+      gl.depthMask(false);
+      // The same squares as in the colour pass. The offset covers the rounding of the depth.
+      gl.enable(gl.POLYGON_OFFSET_FILL);
+      gl.polygonOffset(-1, -2);
+      gl.disable(gl.BLEND);
+      gl.useProgram(programs.keep.p);
+      gl.bindVertexArray(parts.floor.vao);
+      gl.drawElements(gl.TRIANGLES, parts.floor.count, gl.UNSIGNED_INT, 0);
+      gl.disable(gl.POLYGON_OFFSET_FILL);
+      // The edge lines take their coverage away, as they cover the floor.
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.ZERO, gl.ONE_MINUS_SRC_ALPHA);
+      gl.useProgram(programs.line.p);
+      gl.bindVertexArray(parts.edges.vao);
+      gl.drawArrays(gl.TRIANGLES, 0, parts.edges.count);
+      gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+      gl.depthMask(true);
+    };
+
+    // ---------------------------------------------------------- frame pass
+
+    const WHITE = hex('#f4f6f9'), STEEL = hex('#6d7391'), WATER = hex('#728aa6');
+    const CORNERS = Object.freeze([-1, -1, 1, -1, 1, 1, -1, -1, 1, 1, -1, 1]);
+    let rodsBehind = 0, rodsFront = 0, capCount = 0;
+
+    // One line segment of a well rod, written into rodData.
+    const rod = (at, x, y, top, foot, colour, alpha, width, style, flow) => {
+      for (let k = 0; k < 12; k += 2) {
+        rodData[at] = x; rodData[at + 1] = y; rodData[at + 2] = top;
+        rodData[at + 3] = x; rodData[at + 4] = y; rodData[at + 5] = foot;
+        rodData[at + 6] = LINE_CORNERS[k]; rodData[at + 7] = LINE_CORNERS[k + 1];
+        rodData[at + 8] = colour[0]; rodData[at + 9] = colour[1]; rodData[at + 10] = colour[2]; rodData[at + 11] = alpha;
+        rodData[at + 12] = width; rodData[at + 13] = style; rodData[at + 14] = flow;
+        rodData[at + 15] = 0; rodData[at + 16] = 0; rodData[at + 17] = 0;
+        at += LINE_STRIDE;
+      }
+      return at;
+    };
+    const cap = (at, x, y, z, size, kind, chosen) => {
+      for (let k = 0; k < 12; k += 2) {
+        capData[at] = x; capData[at + 1] = y; capData[at + 2] = z;
+        capData[at + 3] = CORNERS[k]; capData[at + 4] = CORNERS[k + 1];
+        capData[at + 5] = size; capData[at + 6] = kind; capData[at + 7] = chosen;
+        capData[at + 8] = 0; capData[at + 9] = 0; capData[at + 10] = 0;
+        at += 11;
+      }
+      return at;
+    };
+    // A rod on the far side of a fault plane comes before the glass, the others after it.
+    const behindGlass = (surface, camera, w) => {
+      for (let i = 0; i < surface.faults.length; i++) {
+        const f = surface.faults[i];
+        const toward = f.nx * camera.view[0] + f.ny * camera.view[1];
+        if (toward * surface.sideOf(f, w.x, w.y) < 0 && Math.abs(surface.alongOf(f, w.x, w.y)) <= 1.3) return true;
+      }
+      return false;
+    };
+    const setWells = m => {
+      const { surface, oldHeads } = parts;
+      const { camera, wells } = m;
+      const count = Math.min(MAX_WELLS, m.wellCount);
+      let at = 0, head = 0;
+      rodsBehind = 0;
+      for (let pass = 0; pass < 2; pass++) {
+        for (let i = 0; i < count; i++) {
+          const w = wells[i];
+          if (behindGlass(surface, camera, w) !== (pass === 0)) continue;
+          const x = surface.X(w.x), y = surface.Y(w.y), z = surface.zAt(w.x, w.y);
+          const water = w.kind === 'water';
+          at = rod(at, x, y, surface.zTop, z, WHITE, 0.62, w.chosen ? 5.6 : 4.6, 0, 0);
+          at = rod(at, x, y, surface.zTop, z, water ? WATER : STEEL, 1, w.chosen ? 3.6 : 2.8, 1, w.rate > 0 ? (water ? -1 : 1) : 0);
+        }
+        if (pass === 0) rodsBehind = at / LINE_STRIDE;
+      }
+      rodsFront = at / LINE_STRIDE - rodsBehind;
+      for (let i = 0; i < count; i++) {
+        const w = wells[i];
+        head = cap(head, surface.X(w.x), surface.Y(w.y), surface.zTop, 12, w.kind === 'water' ? 1 : 0, w.chosen ? 1 : 0);
+      }
+      for (let i = 0; i < oldHeads.length; i += 3) head = cap(head, oldHeads[i], oldHeads[i + 1], oldHeads[i + 2], 6, 2, 0);
+      capCount = head / 11;
+      for (let i = 0; i < count; i++) {
+        wellData[4 * i] = wells[i].x / 1000; wellData[4 * i + 1] = wells[i].y / 1000; wellData[4 * i + 2] = wells[i].chosen ? 1 : 0;
+      }
+      gl.bindBuffer(gl.ARRAY_BUFFER, rods.buffer);
+      if (at) gl.bufferSubData(gl.ARRAY_BUFFER, 0, rodData, 0, at);
+      gl.bindBuffer(gl.ARRAY_BUFFER, heads.buffer);
+      if (head) gl.bufferSubData(gl.ARRAY_BUFFER, 0, capData, 0, head);
+      gl.useProgram(programs.fill.p);
+      gl.uniform1i(programs.fill.u.uWellCount, count);
+      gl.uniform4fv(programs.fill.u.uWell, wellData);
+    };
+
+    const setLabels = (m, doc) => {
+      const count = m.labelCount && makeAtlas(doc, parts.bold) ? m.labelCount : 0;
+      for (let i = 0; i < count; i++) {
+        const l = m.labels[i];
+        labelData[4 * i] = l.x; labelData[4 * i + 1] = l.y; labelData[4 * i + 2] = l.cos; labelData[4 * i + 3] = l.sin;
+        labelZ[i] = l.z;
+        labelRow[i] = clamp(Math.round(l.level / 10) - 1, 0, ROWS - 1);
+        const k = smooth((l.level / (parts.geometry.wellLimitBar || 60) - 0.35) / (warnSteps(parts.geometry)[2] - 0.35));
+        for (let c = 0; c < 3; c++) tones[3 * i + c] = (AMBER[c] + (RED[c] - AMBER[c]) * k) * 0.82;
+      }
+      gl.useProgram(programs.fill.p);
+      gl.uniform1i(programs.fill.u.uLabelCount, count);
+      if (!count) return 0;
+      gl.uniform4fv(programs.fill.u.uLabel, labelData);
+      gl.uniform3fv(programs.fill.u.uLabelZ, labelZ);
+      const u = programs.label.u;
+      gl.useProgram(programs.label.p);
+      gl.uniform4fv(u.uLabel, labelData);
+      gl.uniform3fv(u.uLabelZ, labelZ);
+      gl.uniform3fv(u.uLabelRow, labelRow);
+      gl.uniform3fv(u.uTone, tones);
+      gl.uniform2f(u.uHalf, atlas.w / 2, atlas.h / 2);
+      gl.uniform1f(u.uFade, m.pressure);
+      return count;
+    };
+
+    const framePass = (m, doc) => {
+      const { w, h, fbo, keep, depth } = targets;
+      // The static picture, copied as it is. Only the draws below run shaders.
+      gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, null);
+      gl.bindFramebuffer(gl.READ_FRAMEBUFFER, fbo);
+      gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.viewport(0, 0, w, h);
+      gl.disable(gl.DEPTH_TEST);
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+      bind(0, gl.TEXTURE_2D, stateTex);
+      bind(1, gl.TEXTURE_2D, parts.topTex);
+      bind(2, gl.TEXTURE_2D, depth);
+      bind(4, gl.TEXTURE_2D, keep);
+
+      const labels = setLabels(m, doc);
+      let prog = programs.fill;
+      gl.useProgram(prog.p);
+      gl.uniform2f(prog.u.uPress, parts.geometry.wellLimitBar || 60, m.pressure);
+      gl.uniform3f(prog.u.uRatio, m.ratios[0], m.ratios[1], m.ratios[2]);
+      gl.bindVertexArray(parts.floor.vao);
+      gl.drawElements(gl.TRIANGLES, parts.floor.count, gl.UNSIGNED_INT, 0);
+
+      // The cut faces of the reservoir.
+      if (parts.fade > 0.01) {
+        gl.useProgram(programs.band.p);
+        gl.bindVertexArray(parts.band.vao);
+        gl.drawArrays(gl.TRIANGLES, 0, parts.band.count);
+      }
+
+      // Well rods, then the glass planes of the faults, then the rods in front of the glass.
+      const rodsOf = (first, number) => {
+        if (!number) return;
+        const u = programs.line.u;
+        gl.useProgram(programs.line.p);
+        gl.uniform1f(u.uTest, 1);
+        gl.uniform1f(u.uFade, 1);
+        gl.uniform1f(u.uTime, m.time);
+        gl.uniform1f(u.uDpr, parts.bold);
+        gl.bindVertexArray(rods.vao);
+        gl.drawArrays(gl.TRIANGLES, first, number);
+      };
+      rodsOf(0, rodsBehind);
+      if (parts.surface.faults.length && parts.fade > 0.01) {
+        const u = programs.glass.u;
+        gl.useProgram(programs.glass.p);
+        gl.uniform3f(u.uRatio, m.ratios[0], m.ratios[1], m.ratios[2]);
+        const leak = m.loss && m.loss.kind === 'leak' ? m.loss : null;
+        if (leak) {
+          let lo = Infinity, hi = -Infinity;
+          for (let i = 0; i < leak.at.length; i++) { lo = Math.min(lo, leak.at[i]); hi = Math.max(hi, leak.at[i]); }
+          gl.uniform4f(u.uLeak, leak.fault, leak.progress, 0, 1);
+          gl.uniform4f(u.uLeakAt, lo, hi, leak.at[0], 0);
+        } else gl.uniform4f(u.uLeak, 0, 0, 0, 0);
+        gl.bindVertexArray(parts.glass.vao);
+        gl.drawArrays(gl.TRIANGLES, 0, parts.glass.count);
+      }
+      rodsOf(rodsBehind, rodsFront);
+
+      if (capCount) {
+        gl.useProgram(programs.head.p);
+        gl.bindVertexArray(heads.vao);
+        gl.drawArrays(gl.TRIANGLES, 0, capCount);
+      }
+      if (labels) {
+        gl.useProgram(programs.label.p);
+        gl.bindVertexArray(empty);
+        gl.drawArrays(gl.TRIANGLES, 0, 6 * labels);
+      }
+      gl.bindVertexArray(null);
     };
 
     return {
@@ -1520,265 +2632,137 @@ void main() {
       poll() {
         if (gl.isContextLost()) return null;
         if (parallel) {
-          if (!jobs.every(job => gl.getProgramParameter(job.p, parallel.COMPLETION_STATUS_KHR))) return false;
+          for (let i = 0; i < jobs.length; i++) if (!gl.getProgramParameter(jobs[i].p, parallel.COMPLETION_STATUS_KHR)) return false;
           checkAll();
           return true;
         }
-        // Without the extension: start one program in each frame. Then make a pause, because
-        // the driver can compile behind the page. Then read one status in each frame.
-        if (names.length) jobs.push(start(names.shift()));
-        else if (pause) pause--;
-        else {
+        if (names.length) {
+          jobs.push(start(names.shift()));
+          return false;
+        }
+        if (!sent) {
+          sent = true;
+          for (const job of jobs) {
+            gl.detachShader(job.p, job.a);
+            gl.detachShader(job.p, job.b);
+          }
+          fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+          gl.flush();
+          return false;
+        }
+        if (fence) {
+          if (gl.getSyncParameter(fence, gl.SYNC_STATUS) !== gl.SIGNALED) return false;
+          gl.deleteSync(fence);
+          fence = null;
+        }
+        // The links are ready now. If a driver still works on one, the time limit keeps
+        // the task short, and the rest waits for the next frame.
+        const from = now();
+        while (jobs.length && now() - from < 4) {
           check(jobs[0]);
           jobs.shift();
         }
-        return !jobs.length && !names.length;
+        return !jobs.length;
       },
       // All programs at once, for a place that has no animation frames.
       finish() {
         jobs.push(...names.splice(0).map(start));
         checkAll();
       },
-      setGeometry(surface, geometry) {
+      setGeometry(surface, geometry, prepared) {
         freeScene();
-        const floor = floorMesh(surface, geometry);
-        const faces = faceMeshes(surface, floor.walls);
-        const glass = glassMesh(surface);
-        const oldLines = [];
-        const oldHeads = [];
-        for (const w of (geometry.oldWells || []).slice(0, 8)) {
-          const z = surface.zAt(w.x, w.y);
-          const a = [surface.X(w.x), surface.Y(w.y), z + 0.75];
-          oldLines.push({ a, b: [a[0], a[1], z], colour: hex('#8a8a9c'), alpha: 1, width: 2.4, style: 2, side: [] });
-          oldHeads.push(a);
-        }
+        const p = prepared && prepared.version === PREPARED && prepared.mark === markOf(geometry) ? prepared : prepare(geometry);
+        gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
         parts = {
-          surface, geometry, oldHeads,
-          floor: mesh([3, 3, 3, 3], floor.vertices, floor.indices),
-          face: mesh([3, 4, 4, 1, 3, 3], faces.vertices),
-          glass: mesh([3, 3], glass.vertices),
-          edges: mesh([3, 3, 2, 4, 3, 3], lineData(faces.lines.concat(oldLines)))
+          surface, geometry,
+          floor: mesh([3, 3, 3, 4], p.floor.vertices, p.floor.indices),
+          face: mesh([3, 4, 4, 1, 3, 3], p.face),
+          band: mesh([3, 3, 3], p.band),
+          glass: mesh([3, 3], p.glass),
+          edges: mesh([3, 3, 2, 4, 3, 3], p.edges),
+          cuts: p.cuts, ends: p.ends, oldHeads: p.oldHeads,
+          topTex: texture(1, gl.RGBA16F, p.top.nx, p.top.ny, gl.RGBA, gl.FLOAT, p.top.data, gl.LINEAR),
+          cavityTex: texture(3, gl.R16F, p.top.nx, p.top.ny, gl.RED, gl.FLOAT, p.top.cavity, gl.LINEAR),
+          aroundTex: texture(0, gl.R32F, p.around.nx, p.around.ny, gl.RED, gl.FLOAT, p.around.values, gl.NEAREST),
+          fine: 1, bold: 1, fade: 1
         };
         stateSize = [geometry.nx, geometry.ny];
-        stateTex = texture(gl.RGBA16F, gl.RGBA, geometry.nx, geometry.ny, null);
-        const around = geometry.around;
-        const reach = Math.max(1, Math.round(450 / ((around.x1 - around.x0) / (around.nx - 1))));
-        const values = boxBlur(Float32Array.from(around.values, d => d - surface.mean), around.nx, around.ny, reach);
-        gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
-        aroundTex = texture(gl.R32F, gl.RED, around.nx, around.ny, values, gl.NEAREST);
+        const [w, h] = stateSize;
+        stateTex = texture(0, gl.RGBA16F, w, h, gl.RGBA, gl.FLOAT, null, gl.LINEAR);
+        // Each of the two float extensions makes a 16-bit float target complete. So no
+        // status question, which would wait for all earlier work of the card.
+        if (floats) {
+          mixBuffer = gl.createFramebuffer();
+          gl.bindFramebuffer(gl.FRAMEBUFFER, mixBuffer);
+          gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, stateTex, 0);
+        }
+        if (mixBuffer) {
+          for (const slot of slots) slot.t = [0, 1, 2].map(() => texture(13, gl.R32F, w, h, gl.RED, gl.FLOAT, null, gl.NEAREST));
+        } else cpuState = new Float32Array(w * h * 4);
+        last.a = last.b = null;
+        last.mix = -1;
       },
-      resize() {},
-      // state: Float32Array of nx*ny*4, or null when it did not change.
-      upload(state) {
-        if (!parts) return;
-        gl.bindTexture(gl.TEXTURE_2D, stateTex);
-        gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, stateSize[0], stateSize[1], gl.RGBA, gl.FLOAT, state);
-      },
-      draw(m) {
+      // One picture. m.redo asks for a new static picture, m.wellsNew for new well buffers.
+      draw(m, canvas) {
         if (!parts || gl.isContextLost()) return;
-        const { surface, geometry } = parts;
-        const { camera, ratio } = m;
-        const fine = ratio * clamp(camera.width / 900, 0.62, 1);
-        const bold = ratio * clamp(camera.width / 900, 0.82, 1);
-        const width = gl.drawingBufferWidth, height = gl.drawingBufferHeight;
-        const pxPerKm = camera.scale * ratio;
-        const size = [surface.lx / 1000, surface.ly / 1000];
-        const range = surface.maxDepth - surface.minDepth;
-        const contour = range > 220 ? 20 : 10;
-        const warn = warnSteps(geometry);
-        const fade = 1 - smooth((camera.above - 0.35) / 0.5);
-        const slip = m.loss && m.loss.kind === 'slip' ? m.loss : null;
-        const slipFault = slip ? surface.faults[slip.fault] : null;
-        const use = (prog, point = fine) => {
-          gl.useProgram(prog.p);
-          if (prog.u.uMat) gl.uniformMatrix4fv(prog.u.uMat, false, camera.matrix);
-          if (prog.u.uDpr) gl.uniform1f(prog.u.uDpr, point);
-          if (prog.u.uWarn) gl.uniform3fv(prog.u.uWarn, warn);
-          if (prog.u.uAbove) gl.uniform1f(prog.u.uAbove, camera.above);
-          if (prog.u.uPx) gl.uniform1f(prog.u.uPx, pxPerKm);
-          if (prog.u.uView && prog !== programs.floor) gl.uniform2f(prog.u.uView, width, height);
-          if (prog.u.uSize) gl.uniform2f(prog.u.uSize, size[0], size[1]);
-          if (prog.u.uFade) gl.uniform1f(prog.u.uFade, 1);
-          if (prog.u.uSlip) {
-            if (slipFault) {
-              gl.uniform4f(prog.u.uSlip, slip.fault, SLIP * slip.progress, slipFault.down, 0);
-              gl.uniform4f(prog.u.uSlipLine, surface.X(slipFault.x0), surface.Y(slipFault.y0), surface.X(slipFault.x1), surface.Y(slipFault.y1));
-            } else gl.uniform4f(prog.u.uSlip, 0, 0, 0, 0);
-          }
-          return prog.u;
-        };
-        const lines = new Float32Array(12);
-        surface.faults.forEach((f, i) => lines.set([f.x0 / 1000, f.y0 / 1000, f.x1 / 1000, f.y1 / 1000], i * 4));
-
-        gl.viewport(0, 0, width, height);
-        gl.clearColor(0, 0, 0, 0);
-        gl.depthMask(true);
-        gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-        gl.enable(gl.BLEND);
-        gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-        gl.disable(gl.DEPTH_TEST);
-
-        // The map sheet.
-        let u = use(programs.sheet);
-        const plane = (left, top) => {
-          const { o, d } = camera.ray(left, top);
-          const t = (surface.zBase - o[2]) / d[2];
-          return [o[0] + d[0] * t, o[1] + d[1] * t];
-        };
-        const p0 = plane(0, height / ratio), px = plane(1 / ratio, height / ratio), py = plane(0, (height - 1) / ratio);
-        gl.uniform2f(u.uO, p0[0], p0[1]);
-        gl.uniform2f(u.uDX, px[0] - p0[0], px[1] - p0[1]);
-        gl.uniform2f(u.uDY, py[0] - p0[0], py[1] - p0[1]);
-        const around = geometry.around;
-        gl.uniform4f(u.uRect, surface.X(around.x0), surface.Y(around.y0), surface.X(around.x1), surface.Y(around.y1));
-        const slab = SLAB * (1 - camera.above);
-        gl.uniform4f(u.uBlock, -size[0] / 2 - (surface.mirror ? slab : 0), -size[1] / 2, size[0] / 2 + (surface.mirror ? 0 : slab), size[1] / 2 + slab);
-        gl.uniform1f(u.uStep, contour);
-        gl.uniform1i(u.uFaults, surface.faults.length);
-        const sheetLines = new Float32Array(12);
-        surface.faults.forEach((f, i) => sheetLines.set([surface.X(f.x0), surface.Y(f.y0), surface.X(f.x1), surface.Y(f.y1)], i * 4));
-        gl.uniform4fv(u.uFaultLine, sheetLines);
-        gl.activeTexture(gl.TEXTURE0);
-        gl.bindTexture(gl.TEXTURE_2D, aroundTex);
-        gl.uniform1i(u.uAround, 0);
-        gl.bindVertexArray(empty);
-        gl.drawArrays(gl.TRIANGLES, 0, 3);
-
-        // The reservoir top.
-        gl.enable(gl.DEPTH_TEST);
-        gl.depthFunc(gl.LEQUAL);
-        gl.bindTexture(gl.TEXTURE_2D, stateTex);
-        u = use(programs.floor);
-        gl.uniform1f(u.uBold, surface.domed ? 1.45 : 0.85);
-        gl.uniform1i(u.uState, 0);
-        gl.uniform4f(u.uDepth, surface.minDepth, Math.max(range, 90), contour, 0);
-        gl.uniform2f(u.uPress, geometry.wellLimitBar || 60, m.pressure);
-        gl.uniform3fv(u.uView, camera.view);
-        gl.uniform1f(u.uDot, 6.4 * fine / pxPerKm);
-        gl.uniform1f(u.uMirror, surface.mirror ? 1 : 0);
-        gl.uniform1i(u.uFaults, surface.faults.length);
-        gl.uniform4fv(u.uFaultLine, lines);
-        const marks = new Float32Array(6);
-        surface.faults.forEach((f, i) => marks.set([m.ratios[i] || 0, f.down], i * 2));
-        gl.uniform2fv(u.uFaultMark, marks);
-        const licence = geometry.licence;
-        gl.uniform1f(u.uHasLicence, licence ? 1 : 0);
-        if (licence) gl.uniform4f(u.uLicence, licence[0] / 1000, licence[1] / 1000, licence[2] / 1000, licence[3] / 1000);
-        const old = new Float32Array(16);
-        const oldWells = (geometry.oldWells || []).slice(0, 8);
-        oldWells.forEach((w, i) => old.set([w.x / 1000, w.y / 1000], i * 2));
-        gl.uniform1i(u.uOldCount, oldWells.length);
-        gl.uniform2fv(u.uOld, old);
-        const wells = m.wells.slice(0, 8);
-        const spots = new Float32Array(32);
-        wells.forEach((w, i) => spots.set([w.x / 1000, w.y / 1000, w.chosen ? 1 : 0, 0], i * 4));
-        gl.uniform1i(u.uWellCount, wells.length);
-        gl.uniform4fv(u.uWell, spots);
-        gl.bindVertexArray(parts.floor.vao);
-        gl.drawElements(gl.TRIANGLES, parts.floor.count, gl.UNSIGNED_INT, 0);
-
-        // Walls, cut faces and fault steps.
-        u = use(programs.face);
-        gl.uniform1i(u.uState, 0);
-        gl.uniform3fv(u.uLayer, new Float32Array(LAYERS.flatMap(l => hex(l[0]))));
-        gl.uniform1iv(u.uPattern, new Int32Array(LAYERS.map(l => l[1])));
-        gl.uniform4f(u.uBox, surface.zBase, surface.zTop, surface.stretch / 1000, fade);
-        gl.uniform2f(u.uCorner, (surface.mirror ? -0.5 : 0.5) * size[0], 0.5 * size[1]);
-        gl.uniform1f(u.uRise, Math.max(Math.cos(camera.el * DEG), 0.35));
-        gl.bindVertexArray(parts.face.vao);
-        if (fade > 0.01) gl.drawArrays(gl.TRIANGLES, 0, parts.face.count);
-
-        // Edges of the block.
-        u = use(programs.line);
-        gl.uniform1f(u.uTime, m.time);
-        gl.uniform1f(u.uFade, fade);
-        gl.depthMask(false);
-        gl.bindVertexArray(parts.edges.vao);
-        gl.drawArrays(gl.TRIANGLES, 0, parts.edges.count);
-        gl.depthMask(true);
-
-        // Well rods and heads.
-        const rodLines = [];
-        const caps = [];
-        const cap = (at, size_, kind, chosen) => {
-          for (const [cx, cy] of [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]]) caps.push(...at, cx, cy, size_, kind, chosen, 0, 0, 0);
-        };
-        for (const w of wells) {
-          const x = surface.X(w.x), y = surface.Y(w.y), z = surface.zAt(w.x, w.y);
-          const top = [x, y, surface.zTop], foot = [x, y, z];
-          const water = w.kind === 'water';
-          const flow = w.rate > 0 ? (water ? -1 : 1) : 0;
-          rodLines.push({ a: top, b: foot, colour: hex('#f4f6f9'), alpha: 0.62, width: w.chosen ? 5.6 : 4.6, side: [] });
-          rodLines.push({ a: top, b: foot, colour: hex(water ? '#728aa6' : '#6d7391'), alpha: 1, width: w.chosen ? 3.6 : 2.8, style: 1, flow, side: [] });
-          cap(top, 12, water ? 1 : 0, w.chosen ? 1 : 0);
+        makeTargets(gl.drawingBufferWidth, gl.drawingBufferHeight);
+        mixState(m.a, m.b, m.mix);
+        if (m.redo || targets !== parts.drawn) {
+          setView(m);
+          staticPass();
+          parts.drawn = targets;
+          m.wellsNew = true;
         }
-        for (const at of parts.oldHeads) cap(at, 6, 2, 0);
-        if (rodLines.length) {
-          u = use(programs.line, bold);
-          gl.uniform1f(u.uTime, m.time);
-          gl.bindVertexArray(rods.vao);
-          gl.bindBuffer(gl.ARRAY_BUFFER, rods.buffer);
-          const data = lineData(rodLines);
-          gl.bufferData(gl.ARRAY_BUFFER, data, gl.DYNAMIC_DRAW);
-          gl.drawArrays(gl.TRIANGLES, 0, rodLines.length * 6);
-        }
-
-        // Glass planes of the faults.
-        if (surface.faults.length && fade > 0.01) {
-          u = use(programs.glass);
-          const ends = new Float32Array(6);
-          surface.faults.forEach((f, i) => ends.set(f.glass || [0, 0], i * 2));
-          gl.uniform2fv(u.uEnds, ends);
-          gl.uniform3f(u.uRatio, m.ratios[0] || 0, m.ratios[1] || 0, m.ratios[2] || 0);
-          const leak = m.loss && m.loss.kind === 'leak' ? m.loss : null;
-          if (leak) {
-            gl.uniform4f(u.uLeak, leak.fault, leak.progress, 0, 1);
-            gl.uniform4f(u.uLeakAt, Math.min(...leak.at), Math.max(...leak.at), leak.at[0], 0);
-          } else gl.uniform4f(u.uLeak, 0, 0, 0, 0);
-          gl.uniform1f(u.uFade, fade);
-          gl.depthMask(false);
-          // The plane lies on the wall of the step. The offset puts it in front of the wall.
-          gl.enable(gl.POLYGON_OFFSET_FILL);
-          gl.polygonOffset(-2, -8);
-          gl.bindVertexArray(parts.glass.vao);
-          gl.drawArrays(gl.TRIANGLES, 0, parts.glass.count);
-          gl.disable(gl.POLYGON_OFFSET_FILL);
-          gl.depthMask(true);
-        }
-
-        if (caps.length) {
-          u = use(programs.head, bold);
-          gl.bindVertexArray(heads.vao);
-          gl.bindBuffer(gl.ARRAY_BUFFER, heads.buffer);
-          gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(caps), gl.DYNAMIC_DRAW);
-          gl.drawArrays(gl.TRIANGLES, 0, caps.length / 11);
-        }
-        gl.bindVertexArray(null);
+        if (m.wellsNew) setWells(m);
+        framePass(m, canvas.ownerDocument);
       },
       destroy() {
         freeScene();
+        freeTargets();
+        freeAtlas();
         drop(rods);
         drop(heads);
+        gl.deleteTexture(blank);
         gl.deleteVertexArray(empty);
+        if (fence) gl.deleteSync(fence);
         for (const job of jobs) {
           gl.deleteShader(job.a);
           gl.deleteShader(job.b);
         }
-        for (const { p } of jobs.concat(Object.values(programs))) gl.deleteProgram(p);
+        for (const job of jobs) gl.deleteProgram(job.p);
+        for (const name in programs) gl.deleteProgram(programs[name].p);
       }
     };
   };
 
-  // ------------------------------------------------------------------ the view
+  // ------------------------------------------------------------------ wells, leak, numbers
 
-  // The wells to draw: positions from the newest call, rates from the frame on screen.
-  const mergeWells = (list, frame, next, t, chosen) => {
+  // The wells to draw: positions from the newest call, rates from the frame on screen. It
+  // writes into pool, whose objects stay, and it says how many there are. changed(i) is true
+  // when a well differs from the last call in a way that changes the picture.
+  const NONE = Object.freeze([]);
+  let wellsChanged = false;
+  const mergeInto = (pool, list, frame, next, t, chosen) => {
     const now = (t > 0 && next) || frame;
-    const source = list || frame?.wells || [];
-    return source.map(w => {
-      const live = now?.wells?.find(v => v.id === w.id);
-      return { id: w.id, x: w.x, y: w.y, kind: w.kind || live?.kind || 'co2', rate: live ? live.rate : w.rate || 0, chosen: w.id === chosen };
-    });
+    const source = list || frame?.wells || NONE;
+    const live = now?.wells;
+    wellsChanged = false;
+    for (let i = 0; i < source.length; i++) {
+      const w = source[i];
+      let v = null;
+      if (live) for (let k = 0; k < live.length; k++) if (live[k].id === w.id) { v = live[k]; break; }
+      const kind = w.kind || (v && v.kind) || 'co2', rate = v ? v.rate : w.rate || 0, isChosen = w.id === chosen;
+      let o = pool[i];
+      if (!o) { o = pool[i] = { id: 0, x: 0, y: 0, kind: '', rate: 0, chosen: false }; wellsChanged = true; }
+      if (o.id !== w.id || o.x !== w.x || o.y !== w.y || o.kind !== kind || (o.rate > 0) !== (rate > 0) || o.chosen !== isChosen) wellsChanged = true;
+      o.id = w.id; o.x = w.x; o.y = w.y; o.kind = kind; o.rate = rate; o.chosen = isChosen;
+    }
+    return source.length;
+  };
+  const mergeWells = (list, frame, next, t, chosen) => {
+    const pool = [];
+    mergeInto(pool, list, frame, next, t, chosen);
+    return pool;
   };
 
   // Where the CO2 meets each fault: the places along the trace, in km.
@@ -1806,6 +2790,123 @@ void main() {
     return best;
   };
 
+  // The numbers on the lines of equal pressure, as on a weather map: 10, 20, 30 bar, at most
+  // three. Each stands on its line, on a ray from the strongest injector, where there is room:
+  // away from the wells, the faults, the other numbers and the next line.
+  const DIRECTIONS = [90, 135, 45, 180, 0, 225, 315, 270];   // degrees on the screen
+  const makeLabels = () => {
+    const list = [0, 1, 2].map(() => ({ x: 0, y: 0, left: 0, top: 0, cos: 1, sin: 0, z: 0, level: 0 }));
+    const prefer = new Int8Array(17);
+    const spot = [0, 0, 0];
+    let a = null, b = null, mix = 0, geometry = null;
+    // The pressure rise at a place, between the cell centres.
+    const at = (x, y) => {
+      const { nx, ny, dx, dy } = geometry;
+      const u = clamp(x / dx - 0.5, 0, nx - 1), v = clamp(y / dy - 0.5, 0, ny - 1);
+      const i = Math.min(nx - 2, u | 0), j = Math.min(ny - 2, v | 0);
+      const s = u - i, t = v - j, c = j * nx + i, p = a.p, q = b.p;
+      const p00 = p[c] + (q[c] - p[c]) * mix, p10 = p[c + 1] + (q[c + 1] - p[c + 1]) * mix;
+      const p01 = p[c + nx] + (q[c + nx] - p[c + nx]) * mix, p11 = p[c + nx + 1] + (q[c + nx + 1] - p[c + nx + 1]) * mix;
+      return (p00 * (1 - s) + p10 * s) * (1 - t) + (p01 * (1 - s) + p11 * s) * t;
+    };
+    // The screen distance from the last spot to a point of the block, in CSS px.
+    const other = [0, 0, 0];
+    const gapTo = (surface, camera, x, y, z) => {
+      screenInto(camera, surface.X(x), surface.Y(y), z, other);
+      return Math.hypot(other[0] - spot[0], other[1] - spot[1]);
+    };
+    const room = (surface, camera, x, y, wells, wellCount, target, count) => {
+      if (x < 450 || y < 450 || x > surface.lx - 450 || y > surface.ly - 450) return false;
+      for (let i = 0; i < surface.faults.length; i++) {
+        const f = surface.faults[i];
+        if (Math.abs(surface.alongOf(f, x, y)) <= 1.05 && Math.abs(surface.sideOf(f, x, y)) < 350) return false;
+      }
+      screenInto(camera, surface.X(x), surface.Y(y), surface.zAt(x, y), spot);
+      if (spot[0] < 22 || spot[1] < 16 || spot[0] > camera.width - 22 || spot[1] > camera.height - 16) return false;
+      for (let i = 0; i < wellCount; i++) {
+        const w = wells[i];
+        if (gapTo(surface, camera, w.x, w.y, surface.zTop) < 28) return false;
+        if (gapTo(surface, camera, w.x, w.y, surface.zAt(w.x, w.y)) < 22) return false;
+      }
+      const old = geometry.oldWells;
+      if (old) for (let i = 0; i < old.length; i++) if (gapTo(surface, camera, old[i].x, old[i].y, surface.zAt(old[i].x, old[i].y)) < 20) return false;
+      if (target.on && gapTo(surface, camera, target.x, target.y, surface.zAt(target.x, target.y)) < 32) return false;
+      for (let i = 0; i < count; i++) if (Math.hypot(list[i].left - spot[0], list[i].top - spot[1]) < 40) return false;
+      return true;
+    };
+
+    const layout = (surface, view, camera, ratio, height, frameA, frameB, t, wells, wellCount, target) => {
+      geometry = view; a = frameA; b = frameB; mix = t;
+      if (!a) return 0;
+      let source = null, strongest = -1;
+      for (let i = 0; i < wellCount; i++) {
+        const w = wells[i];
+        if (w.kind !== 'water' && w.rate > strongest) { source = w; strongest = w.rate; }
+      }
+      if (!source) return 0;
+      const top = at(source.x, source.y);
+      const { r, u } = camera;
+      const flat = Math.hypot(u[0], u[1]) || 1;
+      const reach = 14 / camera.scale * 1000;     // 14 CSS px on the ground, in m
+      const step = Math.max(view.dx, view.dy, 100);
+      const end = Math.hypot(surface.lx, surface.ly);
+      let count = 0;
+      for (let k = 1; k <= 16 && count < 3; k++) {
+        const level = 10 * k;
+        if (level > top - 1) break;
+        for (let n = -1; n < DIRECTIONS.length; n++) {
+          const d = n < 0 ? prefer[k] : n;
+          const angle = DIRECTIONS[d] * DEG, ca = Math.cos(angle), sa = Math.sin(angle);
+          const dx = r[0] * ca + u[0] / flat * sa, dy = r[1] * ca + u[1] / flat * sa;
+          // The first place on the ray where the pressure falls below the level.
+          let from = top, s = step, found = -1;
+          for (; s < end; s += step) {
+            const x = source.x + dx * s, y = source.y + dy * s;
+            if (x < 0 || y < 0 || x > surface.lx || y > surface.ly) break;
+            const here = at(x, y);
+            if (here < level) { found = s - step * (level - here) / Math.max(1e-6, from - here); break; }
+            from = here;
+          }
+          if (found < 0) continue;
+          const x = source.x + dx * found, y = source.y + dy * found;
+          // The next lines must not crowd this one: at least 11 CSS px between lines 5 bar apart.
+          if (Math.abs(at(x - dx * reach, y - dy * reach) - at(x + dx * reach, y + dy * reach)) > 13) continue;
+          if (!room(surface, camera, x, y, wells, wellCount, target, count)) continue;
+          // The text runs along the line and stays upright.
+          const gx = at(x + reach, y) - at(x - reach, y), gy = at(x, y + reach) - at(x, y - reach);
+          let sx = r[0] * -gy + r[1] * gx, sy = u[0] * -gy + u[1] * gx;
+          const length = Math.hypot(sx, sy) || 1;
+          if (sx < 0) { sx = -sx; sy = -sy; }
+          const label = list[count++];
+          label.level = level;
+          label.left = spot[0];
+          label.top = spot[1];
+          label.x = spot[0] * ratio;
+          label.y = height - spot[1] * ratio;
+          label.z = spot[2] / HALF_DEPTH * 0.5 + 0.5;
+          label.cos = sx / length;
+          label.sin = sy / length;
+          prefer[k] = d;
+          break;
+        }
+      }
+      return count;
+    };
+    return { list, layout };
+  };
+
+  // ------------------------------------------------------------------ the view
+
+  const sameWells = (a, b) => {
+    if (!a || !b) return a === b || (!a && !b);
+    if (a.length !== b.length) return false;
+    for (let i = 0; i < a.length; i++) {
+      const p = a[i], q = b[i];
+      if (p.id !== q.id || p.x !== q.x || p.y !== q.y || p.kind !== q.kind || p.rate !== q.rate) return false;
+    }
+    return true;
+  };
+
   const create = (canvas, options = {}) => {
     const lite = options.lite | 0;
     const reduced = !!options.reduced;
@@ -1823,17 +2924,20 @@ void main() {
     const onContextLost = event => { event.preventDefault(); reportLost(); };
     let ready = true;     // false while the shader programs compile
     let waiting = 0;
+    let largest = Infinity;      // the longest side that the graphics card can draw
     if (!options.force2d && lite < 2) {
-      const gl = canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: lite === 0, depth: true, stencil: false });
+      // Depth is in the buffers of the static pass, not in the canvas.
+      const gl = canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false });
       if (gl) {
         canvas.addEventListener('webglcontextlost', onContextLost);
         try {
+          largest = gl.getParameter(gl.MAX_TEXTURE_SIZE) || Infinity;
           renderer = makeGL(gl);
           if (scope.requestAnimationFrame) ready = false;
           else renderer.finish();
         } catch (error) {
           // This canvas has a WebGL context, so the page must make a new one for 2D.
-          renderer = { kind: 'webgl', setGeometry() {}, resize() {}, upload() {}, draw() {}, destroy() {} };
+          renderer = { kind: 'webgl', setGeometry() {}, draw() {}, destroy() {} };
           Promise.resolve().then(reportLost);
           if (scope.console) scope.console.warn(error.message);
         }
@@ -1858,13 +2962,25 @@ void main() {
     let size = null;
     let ratio = 1;
     let camera = null;
+    const lens = newCamera();
     let dirty = false;
-    let stale = false;
+    let stale = false;       // the 2D picture needs its state again
+    let slipped = 0;         // the drop of the fault in the static picture
     let state = null;
     let handle = 0;
+    const labels = makeLabels();
+
+    // The one object that goes to the renderer. It stays, so a picture makes no garbage.
+    const shown = {
+      camera: null, ratio: 1, a: null, b: null, mix: 0, time: 0, pressure: 0, ratios: [0, 0, 0],
+      loss: null, state: null, wells: [], wellCount: 0, wellsNew: true, redo: true,
+      target: { x: 0, y: 0, on: false }, labels: labels.list, labelCount: 0
+    };
+    const lossView = { kind: 'none', fault: 0, at: NONE, progress: 0, done: true };
 
     const aim = () => {
-      camera = surface && size ? makeCamera(surface, view.az, view.el, size.width, size.height) : null;
+      camera = surface && size ? makeCamera(surface, view.az, view.el, size.width, size.height, lens) : null;
+      shown.redo = true;
     };
 
     const fillState = () => {
@@ -1878,13 +2994,21 @@ void main() {
       }
     };
 
-    const running = f => (f?.wells?.some(w => w.rate > 0) ? 1 : 0);
+    const running = f => {
+      const wells = f?.wells;
+      if (wells) for (let i = 0; i < wells.length; i++) if (wells[i].rate > 0) return 1;
+      return 0;
+    };
 
     const lossNow = () => {
       if (!loss) return null;
       const progress = reduced ? 1 : clamp((now() - loss.start) / LOSS_MS, 0, 1);
-      const eased = loss.kind === 'slip' ? 1 - (1 - clamp(progress * 2.4, 0, 1)) ** 3 : 1 - (1 - progress) ** 2;
-      return { ...loss, progress: eased, done: progress >= 1 };
+      lossView.kind = loss.kind;
+      lossView.fault = loss.fault;
+      lossView.at = loss.at;
+      lossView.progress = loss.kind === 'slip' ? 1 - (1 - clamp(progress * 2.4, 0, 1)) ** 3 : 1 - (1 - progress) ** 2;
+      lossView.done = progress >= 1;
+      return lossView;
     };
 
     const schedule = () => {
@@ -1897,14 +3021,14 @@ void main() {
       if (move) {
         const k = clamp((now() - move.start) / MOVE_MS, 0, 1);
         const e = k < 0.5 ? 4 * k * k * k : 1 - (-2 * k + 2) ** 3 / 2;
-        view = { az: lerp(move.from.az, move.to.az, e), el: lerp(move.from.el, move.to.el, e) };
+        view.az = lerp(move.from.az, move.to.az, e);
+        view.el = lerp(move.from.el, move.to.el, e);
         aim();
         if (k >= 1) move = null; else again = true;
         dirty = true;
       }
       if (loss && !loss.settled) {
-        const l = lossNow();
-        if (l.done) loss.settled = true; else again = true;
+        if (lossNow().done) loss.settled = true; else again = true;
         dirty = true;
       }
       api.draw();
@@ -1913,37 +3037,42 @@ void main() {
 
     // The loss shows once, from the first frame that says the game failed.
     const watchLoss = () => {
-      const shown = next && mix >= 1 ? next : frame;
-      if (!shown || shown.phase !== 'failed') { loss = null; return; }
+      const seen = next && mix >= 1 ? next : frame;
+      if (!seen || seen.phase !== 'failed') { loss = null; return; }
       if (loss) return;
-      const event = shown.events?.find(e => e.type === 'lost') || next?.events?.find(e => e.type === 'lost');
-      const ratios = (shown.faults || []).map(f => f.ratio || 0);
+      const event = seen.events?.find(e => e.type === 'lost') || next?.events?.find(e => e.type === 'lost');
+      const ratios = (seen.faults || []).map(f => f.ratio || 0);
       let cause = event?.cause;
       // Without the event, show a loss at a fault only when the frame shows it.
-      if (!cause) cause = ratios.some(r => r >= 0.999) ? 'fault-pressure' : shown.faults?.some(f => f.distance === 0) ? 'fault-co2' : null;
+      if (!cause) cause = ratios.some(r => r >= 0.999) ? 'fault-pressure' : seen.faults?.some(f => f.distance === 0) ? 'fault-co2' : null;
       let found = null;
       if (cause === 'fault-pressure' && surface.faults.length) {
-        found = { kind: 'slip', fault: Math.max(0, ratios.indexOf(Math.max(...ratios))), at: [] };
+        found = { kind: 'slip', fault: Math.max(0, ratios.indexOf(Math.max(...ratios))), at: NONE };
       } else if (cause === 'fault-co2') {
-        const places = leakPlaces(surface, geometry, shown.h);
+        const places = leakPlaces(surface, geometry, seen.h);
         if (places) found = { kind: 'leak', fault: places.fault, at: places.at };
       }
-      loss = found ? { ...found, start: now(), settled: reduced } : { kind: 'none', fault: 0, at: [], start: 0, settled: true };
+      loss = found ? { ...found, start: now(), settled: reduced } : { kind: 'none', fault: 0, at: NONE, start: 0, settled: true };
       if (!loss.settled) schedule();
     };
 
     const api = {
       kind: renderer.kind,
-      setGeometry(value) {
+      // prepared is the result of prepare(value), made in a worker. Without it the view
+      // makes the meshes here.
+      setGeometry(value, prepared) {
         geometry = value;
         surface = makeSurface(value);
         if (!flat) { view = { ...goal(mode) }; move = null; }
         frame = next = list = null;
         mix = 0;
         loss = null;
-        renderer.setGeometry(surface, value);
+        slipped = 0;
+        shown.target.on = false;
+        renderer.setGeometry(surface, value, prepared);
         stale = true;
         aim();
+        shown.wellsNew = true;
         dirty = true;
         api.draw();
       },
@@ -1962,8 +3091,21 @@ void main() {
         api.draw();
       },
       setWells(wells, selectedId) {
+        const id = selectedId ?? null;
+        if (id === chosen && sameWells(list, wells || null)) return;
         list = wells ? wells.map(w => ({ ...w })) : null;
-        chosen = selectedId ?? null;
+        chosen = id;
+        dirty = true;
+        api.draw();
+      },
+      // The ring of a surveyor on the floor, at (x, y) in m. setTarget(null) takes it away.
+      setTarget(x, y) {
+        const on = x !== null && x !== undefined && Number.isFinite(+x) && Number.isFinite(+y);
+        const target = shown.target;
+        if (on === target.on && (!on || (+x === target.x && +y === target.y))) return;
+        target.on = on;
+        if (on) { target.x = +x; target.y = +y; }
+        shown.redo = true;
         dirty = true;
         api.draw();
       },
@@ -1990,15 +3132,22 @@ void main() {
       },
       resize(cssWidth, cssHeight, devicePixelRatio) {
         if (!(cssWidth > 0 && cssHeight > 0)) return;
-        const scale = renderScale(cssWidth, cssHeight, devicePixelRatio, lite);
-        const w = Math.max(1, Math.floor(cssWidth * scale)), h = Math.max(1, Math.floor(cssHeight * scale));
+        const scale = Math.min(renderScale(cssWidth, cssHeight, devicePixelRatio), largest / Math.max(cssWidth, cssHeight));
+        const w = Math.max(1, Math.round(cssWidth * scale)), h = Math.max(1, Math.round(cssHeight * scale));
         if (size && size.width === cssWidth && size.height === cssHeight && canvas.width === w && canvas.height === h) return;
         size = { width: cssWidth, height: cssHeight };
         ratio = w / cssWidth;
         canvas.width = w;
         canvas.height = h;
-        renderer.resize(w, h);
+        renderer.resize?.(w, h);
         aim();
+        dirty = true;
+        api.draw();
+      },
+      // Draws the whole picture again, the static part too.
+      redraw() {
+        shown.redo = true;
+        stale = true;
         dirty = true;
         api.draw();
       },
@@ -2011,21 +3160,36 @@ void main() {
       draw() {
         if (!dirty || gone || lost || !ready || !camera) return;
         dirty = false;
-        if (stale) {
+        if (flat && stale) {
           fillState();
-          renderer.upload(state);
           stale = false;
         }
-        const ratios = (frame?.faults || []).map((f, i) => {
-          const b = next?.faults?.[i];
-          return b ? lerp(f.ratio || 0, b.ratio || 0, mix) : f.ratio || 0;
-        });
-        const time = frame ? frame.time + (next ? (next.time - frame.time) * mix : 0) : 0;
-        const pressure = layers.pressure ? lerp(running(frame), next ? running(next) : running(frame), mix) : 0;
-        renderer.draw({
-          camera, ratio, time, pressure, ratios, loss: lossNow(), state,
-          wells: mergeWells(list, frame, next, mix, chosen)
-        });
+        const fall = lossNow();
+        const drop = fall && fall.kind === 'slip' ? fall.progress : 0;
+        if (drop !== slipped) { slipped = drop; shown.redo = true; }
+        const blend = next && mix > 0;
+        shown.camera = camera;
+        shown.ratio = ratio;
+        shown.a = frame;
+        shown.b = blend ? next : frame;
+        shown.mix = blend ? mix : 0;
+        shown.state = state;
+        shown.loss = fall;
+        shown.time = frame ? frame.time + (next ? (next.time - frame.time) * mix : 0) : 0;
+        shown.pressure = layers.pressure ? lerp(running(frame), next ? running(next) : running(frame), mix) : 0;
+        for (let i = 0; i < 3; i++) {
+          const f = frame?.faults?.[i], g = next?.faults?.[i];
+          const value = f ? f.ratio || 0 : 0;
+          shown.ratios[i] = g ? lerp(value, g.ratio || 0, mix) : value;
+        }
+        const count = mergeInto(shown.wells, list, frame, next, mix, chosen);
+        if (wellsChanged || count !== shown.wellCount) shown.wellsNew = true;
+        shown.wellCount = count;
+        shown.labelCount = shown.pressure > 0 && surface
+          ? labels.layout(surface, geometry, camera, ratio, canvas.height, shown.a, shown.b, shown.mix, shown.wells, shown.wellCount, shown.target) : 0;
+        renderer.draw(shown, canvas);
+        shown.redo = false;
+        shown.wellsNew = false;
       },
       destroy() {
         if (gone) return;
@@ -2394,7 +3558,26 @@ void main() {
           ctx.stroke();
         }
 
-        for (const w of m.wells) {
+        // The ring of a surveyor: the place where the player must tap.
+        if (m.target.on) {
+          const [x, y] = screen(m.target.x, m.target.y);
+          ctx.beginPath();
+          ctx.arc(x, y, 13, 0, 2 * Math.PI);
+          for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+            ctx.moveTo(x + 13 * dx, y + 13 * dy);
+            ctx.lineTo(x + 20 * dx, y + 20 * dy);
+          }
+          ctx.moveTo(x + 2, y);
+          ctx.arc(x, y, 2, 0, 2 * Math.PI);
+          for (const [colour, width] of [['rgba(255,252,245,0.9)', 5.6], [INK, 2.2]]) {
+            ctx.strokeStyle = colour;
+            ctx.lineWidth = width;
+            ctx.stroke();
+          }
+        }
+
+        for (let i = 0; i < m.wellCount; i++) {
+          const w = m.wells[i];
           const [x, y] = screen(w.x, w.y);
           if (w.chosen) {
             ctx.beginPath();
@@ -2417,6 +3600,23 @@ void main() {
           ctx.fillStyle = w.rate > 0 ? '#0f5a70' : INK;
           ctx.fill();
         }
+
+        // The numbers on the lines of equal pressure.
+        ctx.font = '700 11.5px system-ui, "Segoe UI", Roboto, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        for (let i = 0; i < m.labelCount; i++) {
+          const l = m.labels[i];
+          ctx.save();
+          ctx.translate(l.left, l.top);
+          ctx.rotate(-Math.atan2(l.sin, l.cos));
+          ctx.strokeStyle = 'rgba(252,245,235,0.95)';
+          ctx.lineWidth = 3.4;
+          ctx.strokeText(String(l.level), 0, 0.5);
+          ctx.fillStyle = '#8a5512';
+          ctx.fillText(String(l.level), 0, 0.5);
+          ctx.restore();
+        }
       },
       destroy() { tint = base = gas = fine = smoothed = null; }
     };
@@ -2424,6 +3624,8 @@ void main() {
 
   return {
     create,
-    internals: Object.freeze({ CAMERAS, LAYERS, makeSurface, makeCamera, projectPoint, pickPoint, renderScale, floorMesh, faceMeshes, mergeWells, leakPlaces })
+    prepare,
+    buffersOf,
+    internals: Object.freeze({ CAMERAS, LAYERS, makeSurface, makeCamera, projectPoint, pickPoint, renderScale, floorMesh, faceMeshes, mergeWells, leakPlaces, makeLabels })
   };
 });

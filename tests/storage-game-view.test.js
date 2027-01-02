@@ -145,16 +145,26 @@ test('the whole block is on the canvas, and pick gives null outside the reservoi
   }
 });
 
-test('the pixel limits keep the canvas small', () => {
-  for (const [width, height] of [[1920, 1080], [1000, 640], [390, 300], [2560, 1440]]) {
-    for (const dpr of [1, 1.5, 2, 3]) {
-      for (const lite of [0, 1]) {
-        const k = V.renderScale(width, height, dpr, lite);
-        assert.ok(width * height * k * k <= (lite ? 0.9e6 : 1.6e6) + 1, `${width} x ${height}, dpr ${dpr}, lite ${lite}`);
-        assert.ok(k <= Math.min(dpr, 2) + 1e-9);
-      }
-    }
+test('the canvas has one pixel for each pixel of the screen', () => {
+  for (const [width, height] of [[1920, 1080], [390, 300], [2560, 1440]]) {
+    for (const dpr of [1, 1.5, 2, 3]) assert.equal(V.renderScale(width, height, dpr), dpr);
   }
+  const { canvas } = stubCanvas(true);
+  const view = View.create(canvas, { lite: 1 });
+  view.setGeometry(makeGeometry());
+  view.resize(1400, 900, 2);
+  assert.deepEqual([canvas.width, canvas.height], [2800, 1800]);
+  view.destroy();
+});
+
+test('a picture that is larger than the graphics card can draw gets smaller and keeps its shape', () => {
+  const { canvas } = stubCanvas(true, { getParameter: () => 2048 });
+  const view = View.create(canvas, {});
+  view.setGeometry(makeGeometry());
+  view.resize(1400, 900, 2);
+  assert.equal(canvas.width, 2048);
+  assert.ok(Math.abs(canvas.width / canvas.height - 1400 / 900) < 0.01);
+  view.destroy();
 });
 
 test('wells take the position from the newest list and the rate from the frame', () => {
@@ -198,8 +208,11 @@ const stubCanvas = (gl, own = {}) => {
     get: (_, name) => {
       if (/^[A-Z_0-9]+$/.test(name)) return name;
       if (own[name]) return own[name];
+      if (name === 'drawingBufferWidth') return canvas.width;
+      if (name === 'drawingBufferHeight') return canvas.height;
       return (...args) => {
-        if (name === 'clear') calls.draws++;
+        // Each picture starts with one copy of the static picture to the canvas.
+        if (name === 'blitFramebuffer') calls.draws++;
         if (name.startsWith('delete')) calls.deleted++;
         if (name === 'getProgramParameter') return args[1] === 'LINK_STATUS' ? true : 0;
         if (name === 'isContextLost') return false;
@@ -263,16 +276,6 @@ test('it draws only when something changed', () => {
     assert.equal(calls.draws, before + 2, 'nothing after destroy');
     if (gl) assert.ok(calls.deleted > 10, 'destroy frees the GPU objects');
   }
-});
-
-test('the canvas size follows the pixel limit', () => {
-  const { canvas } = stubCanvas(true);
-  const view = View.create(canvas, { lite: 1 });
-  view.setGeometry(makeGeometry());
-  view.resize(1400, 900, 2);
-  assert.ok(canvas.width * canvas.height <= 0.9e6);
-  assert.ok(Math.abs(canvas.width / canvas.height - 1400 / 900) < 0.01);
-  view.destroy();
 });
 
 test('a lost context reports one time and stops the drawing', () => {
@@ -357,7 +360,7 @@ test('the picture waits for the shader programs, and no status is read before th
     const driver = slowDriver();
     const { canvas, calls } = stubCanvas(true, driver.own);
     const view = View.create(canvas, {});
-    assert.equal(driver.linked, 6, 'all links start at once');
+    assert.equal(driver.linked, 11, 'all links start at once');
     assert.equal(view.kind, 'webgl');
     fill(view);
     const at = view.project(4000, 9000, 'top');
@@ -431,6 +434,7 @@ test('without the extension, the programs start in different frames', () => {
   withFrames(run => {
     const driver = slowDriver();
     driver.own.getExtension = () => null;
+    driver.own.getSyncParameter = () => 'SIGNALED';
     const { canvas, calls } = stubCanvas(true, driver.own);
     const view = View.create(canvas, {});
     fill(view);
@@ -442,9 +446,181 @@ test('without the extension, the programs start in different frames', () => {
     assert.deepEqual(counts, [1, 2, 3, 4, 5, 6]);
     assert.ok(!driver.asked.includes('LINK_STATUS'), 'no status in the frames of the links');
     run(60);
-    assert.equal(driver.asked.filter(what => what === 'LINK_STATUS').length, 6);
+    assert.equal(driver.asked.filter(what => what === 'LINK_STATUS').length, 11);
     assert.equal(calls.draws, 1);
     view.destroy();
   });
 });
 
+
+// ------------------------------------------------------------------ the parts for speed
+
+test('without the compile extension, no status is read before the card process ends the links', () => {
+  withFrames(run => {
+    const order = [];
+    const driver = { done: false };
+    const { canvas, calls } = stubCanvas(true, {
+      linkProgram: () => order.push('link'),
+      detachShader: () => order.push('detach'),
+      fenceSync: () => { order.push('fence'); return {}; },
+      getSyncParameter: () => (driver.done ? 'SIGNALED' : 'UNSIGNALED'),
+      getProgramParameter: (program, what) => { order.push(what); return what === 'LINK_STATUS'; }
+    });
+    const view = View.create(canvas, {});
+    fill(view);
+    run(30);
+    assert.equal(calls.draws, 0);
+    assert.equal(order.filter(x => x === 'link').length, 11);
+    assert.equal(order.filter(x => x === 'detach').length, 22, 'two shaders of each program');
+    assert.ok(order.lastIndexOf('link') < order.indexOf('detach'));
+    assert.ok(order.lastIndexOf('detach') < order.indexOf('fence'), 'the links end before the fence');
+    assert.equal(order.filter(x => x === 'fence').length, 1);
+    assert.ok(!order.includes('LINK_STATUS'), 'the fence has not passed yet');
+    driver.done = true;
+    run(3);
+    assert.equal(calls.draws, 1);
+    view.destroy();
+  });
+});
+
+test('no program has two outputs: the browser would build it a second time at the first draw', () => {
+  const sources = [];
+  const { canvas } = stubCanvas(true, { shaderSource: (shader, source) => sources.push(source) });
+  View.create(canvas, {}).destroy();
+  const fragments = sources.filter(source => !source.includes('gl_Position'));
+  assert.equal(fragments.length, 11);
+  for (const source of fragments) assert.equal(source.match(/^(layout\([^)]*\) )?out /gm).length, 1);
+});
+
+test('the static pass runs only when the camera, the size, the site or the ring changes', () => {
+  let meshes = 0;
+  const { canvas } = stubCanvas(true, { drawElements: () => meshes++ });
+  const view = View.create(canvas, {});
+  view.setGeometry(makeGeometry());
+  view.resize(1000, 640, 1);
+  const frame = makeFrame();
+  view.setFrame(frame, null, 0);
+  view.setWells(frame.wells, 1);
+  // The static pass draws the floor mesh two times (colour and "keep"), the frame pass once.
+  const count = action => { const before = meshes; action(); return meshes - before; };
+  assert.equal(count(() => view.setFrame(makeFrame({ time: 6 }), null, 0)), 1);
+  assert.equal(count(() => view.setLayers({ pressure: false })), 1);
+  assert.equal(count(() => view.setWells(frame.wells, 1)), 1, 'a new frame brought its own wells');
+  assert.equal(count(() => view.setWells(frame.wells, 1)), 0, 'the same list again');
+  assert.equal(count(() => view.setCamera('above', false)), 3);
+  assert.equal(count(() => view.resize(900, 600, 1)), 3);
+  assert.equal(count(() => view.setTarget(4000, 5000)), 3);
+  assert.equal(count(() => view.setTarget(4000, 5000)), 0);
+  assert.equal(count(() => view.setTarget(null)), 3);
+  assert.equal(count(() => view.setTarget(null)), 0);
+  assert.equal(count(() => view.redraw()), 3);
+  view.destroy();
+});
+
+test('the ring of the surveyor also shows in the 2D picture', () => {
+  const { canvas, calls } = stubCanvas(false);
+  const view = View.create(canvas, {});
+  view.setGeometry(makeGeometry());
+  view.resize(600, 400, 1);
+  const before = calls.draws;
+  view.setTarget(4000, 5000);
+  view.setTarget(4000, 5000);
+  assert.equal(calls.draws, before + 1);
+  view.setTarget(null);
+  assert.equal(calls.draws, before + 2);
+  view.destroy();
+});
+
+test('prepare() makes all meshes with no DOM, and the arrays can move to another thread', () => {
+  assert.equal(typeof document, 'undefined');
+  const prepared = View.prepare(makeGeometry({ faultDown: 'east', oldWells: [{ x: 5000, y: 5000 }] }));
+  const buffers = View.buffersOf(prepared);
+  assert.equal(new Set(buffers).size, buffers.length, 'no buffer two times');
+  const arrays = [];
+  const walk = value => {
+    if (ArrayBuffer.isView(value)) arrays.push(value);
+    else if (value && typeof value === 'object') Object.values(value).forEach(walk);
+  };
+  walk(prepared);
+  assert.ok(arrays.length >= 12);
+  assert.ok(arrays.every(a => buffers.includes(a.buffer)), 'each array is in the transfer list');
+  const length = prepared.floor.vertices.length;
+  const moved = structuredClone(prepared, { transfer: buffers });
+  assert.equal(moved.floor.vertices.length, length);
+  assert.equal(prepared.floor.vertices.length, 0);
+});
+
+test('setGeometry uploads the prepared arrays, and makes its own when they do not fit', () => {
+  const uploads = [];
+  const { canvas } = stubCanvas(true, { bufferData: (target, data) => uploads.push(data) });
+  const view = View.create(canvas, {});
+  const geometry = makeGeometry({ faultDown: 'east' });
+  const prepared = View.prepare(geometry);
+  view.setGeometry(geometry, prepared);
+  assert.ok(uploads.includes(prepared.floor.vertices));
+  assert.ok(uploads.includes(prepared.face));
+  for (const [site, given] of [[geometry, undefined], [geometry, null], [makeGeometry(), prepared], [geometry, { ...prepared, version: 0 }]]) {
+    uploads.length = 0;
+    view.setGeometry(site, given);
+    assert.ok(uploads.length > 4);
+    assert.ok(!uploads.includes(prepared.floor.vertices));
+  }
+  view.destroy();
+});
+
+test('the numbers on the pressure lines: at most three, away from the wells, and only for CO2', () => {
+  const geometry = makeGeometry();
+  const surface = V.makeSurface(geometry);
+  const camera = V.makeCamera(surface, 24, 48, 1000, 640);
+  const frame = makeFrame();
+  for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) frame.p[j * NX + i] = Math.max(0, 48 - 1.6 * Math.hypot(i - 32, j - 24));
+  const well = { x: 8125, y: 6125, rate: 1, kind: 'co2' };
+  const labels = V.makeLabels();
+  const layout = (a, wells) => labels.layout(surface, geometry, camera, 1, 640, a, a, 0, wells, wells.length, { on: false });
+  const count = layout(frame, [well]);
+  assert.ok(count >= 1 && count <= 3, `${count} numbers`);
+  const head = camera.toScreen([surface.X(well.x), surface.Y(well.y), surface.zTop]);
+  const foot = camera.toScreen([surface.X(well.x), surface.Y(well.y), surface.zAt(well.x, well.y)]);
+  const levels = new Set();
+  for (const label of labels.list.slice(0, count)) {
+    assert.equal(label.level % 10, 0);
+    levels.add(label.level);
+    assert.ok(Math.hypot(label.left - head[0], label.top - head[1]) >= 28);
+    assert.ok(Math.hypot(label.left - foot[0], label.top - foot[1]) >= 22);
+  }
+  assert.equal(levels.size, count);
+  assert.equal(layout(frame, [{ ...well, kind: 'water' }]), 0);
+  assert.equal(layout({ ...frame, p: frame.p.map(v => v * 0.1) }, [well]), 0, 'below 10 bar there is no number');
+});
+
+// The worker, with stand-ins for the model and the rules.
+const runWorker = pictureLoads => {
+  const vm = require('node:vm');
+  const sent = [];
+  const scope = {
+    postMessage: (message, transfer) => sent.push(structuredClone(message, { transfer })),
+    importScripts: (...files) => {
+      for (const file of files) {
+        if (file.includes('storage-game-view')) {
+          if (!pictureLoads) throw new Error('not found');
+          scope.StorageGameView = View;
+        }
+        if (file.includes('storage-game-engine')) scope.StorageGame = { create: () => ({ geometry: makeGeometry(), frame: () => makeFrame() }) };
+      }
+    }
+  };
+  scope.self = scope;
+  vm.runInNewContext(require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'storage-game-worker.js'), 'utf8'), scope);
+  scope.onmessage({ data: { type: 'open', id: 1, site: 'dome' } });
+  return sent;
+};
+
+test('the worker sends the meshes with the site, and goes on without them if the picture does not load', () => {
+  const [opened] = runWorker(true);
+  assert.equal(opened.type, 'opened');
+  assert.equal(opened.prepared.version, View.prepare(makeGeometry()).version);
+  assert.ok(opened.prepared.floor.vertices.length > 1000);
+  const [plain] = runWorker(false);
+  assert.equal(plain.type, 'opened');
+  assert.equal(plain.prepared, null);
+});
