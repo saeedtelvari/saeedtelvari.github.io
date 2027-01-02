@@ -21,19 +21,21 @@
 
   const YEARS_MIN = 3;
   const YEARS_MAX = 30;
-  const STAKES = [0.1, 0.25, 0.5];
+  const STAKES = [0.2, 0.5, 0.8];
   const START_CHIPS = 100;
+  const KEPT_CHIPS = 5;            // the player always keeps these, so one bad field does not end the game
+  const PAYOUT = 2.5;              // the best bet gives back this many times the stake
   const CROWD = 100;               // the possible fields that the result shows
   const POSSIBLE = 4000;           // the possible fields for the careful bet
 
   const KEYS = ['area', 'net', 'porosity', 'perm', 'limit'];
   // price: per cent of the chips at the start of the field.
   const LABELS = {
-    area: { name: 'Area', unit: 'km²', test: 'Seismic survey', price: 4 },
-    net: { name: 'Thickness', unit: 'm', test: 'Second well', price: 4 },
-    porosity: { name: 'Porosity', unit: '%', test: 'Core sample', price: 3 },
-    perm: { name: 'Permeability', unit: 'mD', test: 'Well test', price: 3 },
-    limit: { name: 'Pressure limit', unit: 'bar', test: 'Leak-off test', price: 3 },
+    area: { name: 'Area', unit: 'km²', test: 'Seismic survey', price: 10 },
+    net: { name: 'Thickness', unit: 'm', test: 'Second well', price: 10 },
+    porosity: { name: 'Porosity', unit: '%', test: 'Core sample', price: 5 },
+    perm: { name: 'Permeability', unit: 'mD', test: 'Well test', price: 8 },
+    limit: { name: 'Pressure limit', unit: 'bar', test: 'Leak-off test', price: 8 },
   };
 
   // ---- the five fields. Each unknown is log-normal: ln x = ln(median) + sigma z.
@@ -69,41 +71,48 @@
     limit: values.limit * BAR,
   });
 
-  // S: room for each unit of pressure (m3/Pa). R: resistance near the well (Pa s/m3).
-  const limits = values => {
+  // The pressure rise at the well is rate × g × f(t). g is the resistance of the rock around the well.
+  // f has two parts. At first the pressure does not feel the edges: f = ln(t / t0) + 0.80907.
+  // After the time tb it feels all edges, and the block fills like one tank: f = t / (S g) + ln(c × area).
+  const SHAPE = 4 / (1.781 * 31.62 * WELL_RADIUS * WELL_RADIUS);
+  const EARLY = 0.80907;
+  const parts = values => {
     const v = si(values);
     const pore = v.area * v.net * v.porosity;
     const S = pore * CT;
-    const R = VISCOSITY * Math.log(4 * v.area / (1.781 * 31.62 * WELL_RADIUS * WELL_RADIUS)) / (4 * Math.PI * v.perm * v.net);
-    return { S, R, room: S * v.limit, pore };
+    const g = VISCOSITY / (4 * Math.PI * v.perm * v.net);
+    const t0 = v.porosity * VISCOSITY * CT * WELL_RADIUS * WELL_RADIUS / v.perm;
+    const tb = PSS_START * v.area * t0 / (WELL_RADIUS * WELL_RADIUS);
+    return { S, g, t0, tb, tank: S * g, offset: Math.log(SHAPE * v.area), pore, limit: v.limit };
+  };
+  const shapeOf = (p, t) => (t < p.tb ? Math.max(0, Math.log(t / p.t0) + EARLY) : t / p.tank + p.offset);
+
+  // S: room for each unit of pressure (m3/Pa). R: resistance near the well (Pa s/m3).
+  const limits = values => {
+    const p = parts(values);
+    return { S: p.S, R: p.g * p.offset, room: p.S * p.limit, pore: p.pore };
   };
 
   // The highest safe rate (m3 per day) for a number of years. This is the limit curve.
   const safeRate = (values, years) => {
-    const { S, R } = limits(values);
-    return values.limit * BAR / (years * YEAR / S + R) * DAY;
+    const p = parts(values);
+    return p.limit / (p.g * shapeOf(p, years * YEAR)) * DAY;
   };
 
-  // The longest safe time (years) at a rate (m3 per day). 0 when the rate is too high from the start.
+  // The longest safe time (years) at a rate (m3 per day): the inverse of safeRate.
   const safeYears = (values, rate) => {
     if (!(rate > 0)) return Infinity;
-    const { S, R } = limits(values);
-    return Math.max(0, S * (values.limit * BAR * DAY / rate - R) / YEAR);
+    const p = parts(values);
+    const f = p.limit * DAY / (rate * p.g);
+    const late = (f - p.offset) * p.tank;
+    return (late >= p.tb ? late : Math.min(p.tb, p.t0 * Math.exp(f - EARLY))) / YEAR;
   };
 
-  // The pressure rise at the well (bar), for the pictures. Before PSS_START the block acts as if it has no edge.
+  // The pressure rise at the well (bar).
   const rise = (values, rate, years) => {
     if (!(rate > 0) || !(years > 0)) return 0;
-    const v = si(values);
-    const q = rate / DAY;
-    const t = years * YEAR;
-    const storage = v.porosity * VISCOSITY * CT;
-    if (v.perm * t / (storage * v.area) < PSS_START) {
-      const tD = v.perm * t / (storage * WELL_RADIUS * WELL_RADIUS);
-      return Math.max(0, q * VISCOSITY / (4 * Math.PI * v.perm * v.net) * (Math.log(tD) + 0.80907)) / BAR;
-    }
-    const { S, R } = limits(values);
-    return q * (t / S + R) / BAR;
+    const p = parts(values);
+    return rate / DAY * p.g * shapeOf(p, years * YEAR) / BAR;
   };
 
   const netVolume = (rate, rent, years) => (rate - rent) * years * YEAR_DAYS;
@@ -119,38 +128,103 @@
     return top;
   };
 
-  // The bet with the best expected share over a set of possible fields.
-  // For each number of years, the best rate is the safe rate of one of the fields.
-  const careful = (fields, rent) => {
-    const count = fields.length;
-    const known = fields.map(values => {
-      const { S, R } = limits(values);
-      const top = values.limit * BAR * DAY;
-      const rates = [];
-      let most = 0;
-      for (let years = YEARS_MIN; years <= YEARS_MAX; years++) {
-        const rate = top / (years * YEAR / S + R);
-        rates.push(rate);
-        most = Math.max(most, netVolume(rate, rent, years));
+  // The bet with the best expected share over a set of possible fields. The result is exact for the set.
+  // The safe rate of field i for T years is 1 / (T a[i] + b[i]), and for each T the best rate is the safe rate of one field.
+  // A sort of all rates for each T finds it, but most fields cannot win. So the rates go into bins. The sum of the weights
+  // gives an upper limit for each bin, and only the bins that can beat the best known bet get a sort.
+  const BINS = 256;
+  const careful = ({ count, a, b, weight, slow, list }, rent) => {
+    const spans = YEARS_MAX - YEARS_MIN + 1;
+    const rates = new Float64Array(count);
+    const sums = new Float64Array(spans * (BINS + 1));
+    const lows = new Float64Array(spans);
+    const widths = new Float64Array(spans);
+    const fill = years => {
+      for (let i = 0; i < count; i++) rates[i] = 1 / (years * a[i] + b[i]);
+      for (const i of slow) rates[i] = safeRate(list[i], years);
+    };
+    let floor = 0;
+    for (let n = 0; n < spans; n++) {
+      const years = YEARS_MIN + n;
+      fill(years);
+      let low = Infinity;
+      let high = 0;
+      for (let i = 0; i < count; i++) {
+        const rate = rates[i];
+        if (rate < low) low = rate;
+        if (rate > high) high = rate;
       }
-      return { rates, weight: most > 0 ? 1 / most : 0 };
-    });
-    const order = known.map((_, i) => i);
-    const column = new Float64Array(count);
-    let pick = { rate: 0, years: YEARS_MIN, share: 0, chance: 1 };
-    for (let years = YEARS_MIN; years <= YEARS_MAX; years++) {
-      const at = years - YEARS_MIN;
-      for (let i = 0; i < count; i++) column[i] = known[i].rates[at];
-      order.sort((a, b) => column[b] - column[a]);
+      const width = (high - low) * (1 + 1e-9) / BINS || 1;
+      const scale = 1 / width;
+      const row = n * (BINS + 1);
+      for (let i = 0; i < count; i++) sums[row + ((rates[i] - low) * scale | 0)] += weight[i];
+      for (let k = BINS - 1; k >= 0; k--) {
+        sums[row + k] += sums[row + k + 1];
+        // A bet at the lower edge of a bin is a real bet, so it gives a start value.
+        floor = Math.max(floor, (low + k * width - rent) * years * sums[row + k]);
+      }
+      lows[n] = low;
+      widths[n] = width;
+    }
+    floor *= 1 - 1e-9;
+    const pick = { rate: 0, years: YEARS_MIN, share: 0, chance: 1 };
+    if (!(floor > 0)) return pick;
+    for (let n = 0; n < spans; n++) {
+      const years = YEARS_MIN + n;
+      const row = n * (BINS + 1);
+      const open = [];
+      for (let k = 0; k < BINS; k++) open.push((lows[n] + (k + 1) * widths[n] - rent) * years * sums[row + k] >= floor);
+      if (!open.includes(true)) continue;
+      fill(years);
+      const scale = 1 / widths[n];
+      const inside = [];
+      for (let i = 0; i < count; i++) if (open[(rates[i] - lows[n]) * scale | 0]) inside.push(i);
+      inside.sort((i, j) => rates[j] - rates[i]);
+      let bin = -1;
       let sum = 0;
-      for (let n = 0; n < count; n++) {
-        const i = order[n];
-        sum += known[i].weight;
-        const share = netVolume(column[i], rent, years) * sum / count;
-        if (share > pick.share) pick = { rate: column[i], years, share, chance: (n + 1) / count };
+      for (const i of inside) {
+        const k = (rates[i] - lows[n]) * scale | 0;
+        if (k !== bin) { bin = k; sum = sums[row + k + 1]; }
+        sum += weight[i];
+        const share = (rates[i] - rent) * years * sum;
+        if (share > pick.share) { pick.share = share; pick.rate = rates[i]; pick.years = years; }
       }
     }
+    fill(pick.years);
+    let held = 0;
+    for (let i = 0; i < count; i++) if (rates[i] >= pick.rate) held++;
+    pick.chance = held / count;
+    pick.share *= YEAR_DAYS / count;
     return pick;
+  };
+
+  // The best net volume of a field over all whole years, from its curve 1 / (T a + b). The net volume T / (T a + b) - rent T
+  // has one top, at T = (sqrt(b / rent) - b) / a. The best whole year is next to it.
+  const bestNet = (a, b, rent) => {
+    const top = (Math.sqrt(b / rent) - b) / a;
+    const before = Math.min(YEARS_MAX, Math.max(YEARS_MIN, Math.floor(top)));
+    const after = Math.min(YEARS_MAX, before + 1);
+    return Math.max((1 / (before * a + b) - rent) * before, (1 / (after * a + b) - rent) * after) * YEAR_DAYS;
+  };
+
+  // The numbers that careful() needs, from a list of fields. In a few fields of hard rock the pressure does not feel
+  // the edges in the first 3 years. They are in the list slow, because their curve has another form there.
+  const carefulOf = (list, rent) => {
+    const count = list.length;
+    const a = new Float64Array(count);
+    const b = new Float64Array(count);
+    const weight = new Float64Array(count);
+    const slow = [];
+    for (let i = 0; i < count; i++) {
+      const p = parts(list[i]);
+      const unit = 1 / (p.limit * DAY);
+      a[i] = YEAR / p.S * unit;
+      b[i] = p.g * p.offset * unit;
+      if (p.tb > YEARS_MIN * YEAR) slow.push(i);
+      const net = p.tb > YEARS_MIN * YEAR ? best(list[i], rent).net : bestNet(a[i], b[i], rent);
+      weight[i] = net > 0 ? 1 / net : 0;
+    }
+    return careful({ count, a, b, weight, slow, list }, rent);
   };
 
   // ---- random numbers
@@ -163,9 +237,22 @@
       return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
     };
   };
+  // The normal value below which a part p of all values lies (Acklam, relative error about 1e-9).
+  const normalOf = p => {
+    if (p > 0.5) return -normalOf(1 - p);
+    if (p < 0.02425) {
+      const q = Math.sqrt(-2 * Math.log(p));
+      return (((((-7.784894002430293e-3 * q - 0.3223964580411365) * q - 2.400758277161838) * q - 2.549732539343734) * q + 4.374664141464968) * q + 2.938163982698783)
+        / ((((7.784695709041462e-3 * q + 0.3224671290700398) * q + 2.445134137142996) * q + 3.754408661907416) * q + 1);
+    }
+    const q = p - 0.5;
+    const t = q * q;
+    return (((((-39.69683028665376 * t + 220.9460984245205) * t - 275.9285104469687) * t + 138.3577518672690) * t - 30.66479806614716) * t + 2.506628277459239) * q
+      / (((((-54.47609879822406 * t + 161.5858368580409) * t - 155.6989798598866) * t + 66.80131188771972) * t - 13.28068155288572) * t + 1);
+  };
   const normals = seed => {
     const random = mulberry32(seed);
-    return () => Math.sqrt(-2 * Math.log(1 - random())) * Math.cos(2 * Math.PI * random());
+    return () => normalOf((random() * 4294967296 + 0.5) / 4294967296);
   };
 
   // The seed of the fields of the day: the UTC date as one number, for example 20261231.
@@ -192,17 +279,19 @@
   };
 
   const priceOf = (key, chips) => Math.max(1, Math.round(LABELS[key].price * chips / 100));
+  // All chips are whole, so the numbers on the page always add up.
+  const stakeOf = (part, chips) => Math.max(1, Math.round(part * chips));
+  const changeOf = (held, share, stake, chips) => Math.max(KEPT_CHIPS - chips, held ? Math.round(stake * (PAYOUT * share - 1)) : -stake);
 
-  // ---- one game. The field list and the options are arguments only for the tests and the balance tool.
-  // careful: false leaves out the careful bet in the result, which is the slow part.
-  const create = (seed, fields = FIELDS, options = {}) => {
+  // ---- one game. The field list is an argument only for the tests and the balance tool.
+  const create = (seed, fields = FIELDS) => {
     const draw = normals(seed);
     // All numbers that decide the game come from the seed now. The order of the clues does not change them.
     const rounds = fields.map(spec => {
       const z = zip(() => draw());
       const truth = zip(key => spec.medians[key] * Math.exp(spec.sigma[key] * z[key]));
       const reading = zip(key => Math.log(truth[key]) + spec.noise[key] * draw());
-      return { spec, truth, reading, tested: zip(() => false), normals: null };
+      return { spec, truth, reading, tested: zip(() => false) };
     });
     let index = 0;
     let chips = START_CHIPS;
@@ -212,16 +301,17 @@
 
     const now = (round, key) => posterior(round.spec, key, round.tested[key] ? round.reading[key] : null);
 
-    // Possible fields that fit the clues. The normals are fixed for each field, so a clue moves the same fields.
+    // Possible fields that fit the clues. The seed fixes their places in the data, so a clue moves the same fields.
     const lines = count => {
       const round = rounds[index];
-      if (!round.normals || round.normals.length < count) {
-        const next = normals((seed ^ Math.imul(index + 1, 0x9E3779B1)) >>> 0);
-        round.normals = [];
-        for (let i = 0; i < count; i++) round.normals.push(KEYS.map(() => next()));
-      }
-      const data = zip(key => now(round, key));
-      return round.normals.slice(0, count).map(w => zip((key, i) => Math.exp(data[key].mu + data[key].sigma * w[i])));
+      const draw = normals((seed ^ Math.imul(index + 1, 0x9E3779B1)) >>> 0);
+      const [area, net, porosity, perm, limit] = KEYS.map(key => {
+        const { mu, sigma } = now(round, key);
+        return () => Math.exp(mu + sigma * draw());
+      });
+      const list = new Array(count);
+      for (let i = 0; i < count; i++) list[i] = { area: area(), net: net(), porosity: porosity(), perm: perm(), limit: limit() };
+      return list;
     };
 
     const view = () => {
@@ -238,16 +328,18 @@
           return { low: Math.exp(mu - Z80 * sigma), mid: Math.exp(mu), high: Math.exp(mu + Z80 * sigma), tested: round.tested[key] };
         }),
         prices: zip(key => priceOf(key, atStart)),
+        canBuy: zip(key => phase === 'bet' && !round.tested[key] && chips - priceOf(key, atStart) >= KEPT_CHIPS),
+        stakes: STAKES.map(part => stakeOf(part, chips)),
         history: history.slice(),
       };
     };
 
-    // Buy one clue. The price goes at once. A clue can never take the last chip.
+    // Buy one clue. The price goes at once. The player always keeps a few chips.
     const test = key => {
       const round = rounds[index];
       if (phase !== 'bet' || !KEYS.includes(key) || round.tested[key]) return false;
       const price = priceOf(key, atStart);
-      if (!(price < chips)) return false;
+      if (chips - price < KEPT_CHIPS) return false;
       round.tested[key] = true;
       chips -= price;
       return true;
@@ -259,9 +351,7 @@
         throw new RangeError('The bet is not correct.');
       }
       const { spec, truth } = rounds[index];
-      const possible = lines(options.careful === false ? CROWD : POSSIBLE);
-      const crowd = possible.slice(0, CROWD).map(values => ({ held: safeYears(values, rate) >= years }));
-      const wise = options.careful === false ? null : careful(possible, spec.rent);
+      const crowd = lines(CROWD).map(values => ({ held: safeYears(values, rate) >= years }));
       const top = best(truth, spec.rent);
       const { room, pore } = limits(truth);
       const safe = safeYears(truth, rate);
@@ -269,12 +359,13 @@
       const net = netVolume(rate, spec.rent, years);
       const shareOf = volume => (top.net > 0 ? Math.max(0, volume) / top.net : 0);
       const share = held ? shareOf(net) : 0;
-      const change = chips * stake * (held ? 3 * share - 1 : -1);
+      const staked = stakeOf(stake, chips);
+      const change = changeOf(held, share, staked, chips);
       chips += change;
       phase = 'result';
       const result = {
         truth: Object.assign({}, truth),
-        rate, years, stake, held,
+        rate, years, stake, staked, held,
         endYear: held ? years : safe,
         total: rate * (held ? years : safe) * YEAR_DAYS,
         net, share,
@@ -282,15 +373,19 @@
         room, pore, change, chips,
         fields: crowd,
         chance: crowd.filter(item => item.held).length / crowd.length,
-        wise: wise && {
-          rate: wise.rate,
-          years: wise.years,
-          chance: wise.chance,
-          share: safeYears(truth, wise.rate) >= wise.years * (1 - 1e-9) ? shareOf(netVolume(wise.rate, spec.rent, wise.years)) : 0,
-        },
       };
       history.push(Object.assign({ id: spec.id, name: spec.name, rent: spec.rent, rateMax: rateTop(spec) }, result));
       return result;
+    };
+
+    // The careful bet with the clues of the player. It is the only long calculation, and the page needs it only after
+    // the years have passed. So it is not a part of bet().
+    const wise = () => {
+      if (phase !== 'result') return null;
+      const { spec, truth } = rounds[index];
+      const { rate, years, chance } = carefulOf(lines(POSSIBLE), spec.rent);
+      const held = safeYears(truth, rate) >= years * (1 - 1e-9);
+      return { rate, years, chance, share: held ? Math.max(0, netVolume(rate, spec.rent, years)) / best(truth, spec.rent).net : 0 };
     };
 
     const next = () => {
@@ -300,11 +395,11 @@
       return true;
     };
 
-    return { view, lines, test, bet, next };
+    return { view, lines, test, bet, wise, next };
   };
 
   return {
-    FIELDS, KEYS, LABELS, STAKES, START_CHIPS, YEARS_MIN, YEARS_MAX, YEAR_DAYS, Z80, CROWD,
-    limits, safeRate, safeYears, rise, best, careful, posterior, priceOf, dailySeed, create,
+    FIELDS, KEYS, LABELS, STAKES, START_CHIPS, KEPT_CHIPS, PAYOUT, YEARS_MIN, YEARS_MAX, YEAR_DAYS, Z80, CROWD,
+    limits, safeRate, safeYears, rise, best, careful: carefulOf, posterior, priceOf, stakeOf, changeOf, dailySeed, create,
   };
 }));

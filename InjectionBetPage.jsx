@@ -4,8 +4,10 @@
 
 const { useState, useEffect, useMemo, useRef, useCallback } = React;
 
-const IB_STORE = 'injection-bet-v1';
-const IB_STAKE = 0.25;
+
+const IB_STORE = 'injection-bet-v2';
+const IB_RULES = 2;                  // a stored game from older rules does not open
+const IB_STAKE = 0.5;
 const IB_RUN_MS = 4000;
 const IB_LINES = 24;
 // The log scale of the data rows: each row covers the same ratio, so the widths of the bands compare.
@@ -14,27 +16,46 @@ const IB_BAND_SPAN = 1.25;
 const ibReduced = () => typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const ibClamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const ibNum = v => (Math.abs(v) >= 10 ? Math.round(v).toLocaleString('en-US') : String(Math.round(v * 10) / 10));
-const ibVolume = v => (v >= 1e9 ? `${ibNum(v / 1e9)} billion m³` : v >= 1e6 ? `${ibNum(v / 1e6)} million m³` : `${ibNum(Math.round(v / 1000) * 1000)} m³`);
-// The page shows whole chips. Chips never reach 0, so a very small number does not show as 0.
-const ibChips = v => (v > 0 && v < 0.5 ? 'under 1' : String(Math.round(v)));
-const ibSigned = v => `${v >= 0 ? '+' : '−'}${ibChips(Math.abs(v))}`;
+// Three digits, so a product of shown numbers agrees with the shown result.
+const ibSig = v => Number(v.toPrecision(3)).toLocaleString('en-US');
+const ibVolume = v => (v >= 999500 ? `${ibSig(v / 1e6)} million m³` : `${ibNum(Math.round(v / 1000) * 1000)} m³`);
+const ibSigned = v => `${v >= 0 ? '+' : '−'}${Math.abs(v)}`;
+// How strong the water colour is at a part of the pressure limit.
+const ibWet = press => 0.34 + 0.56 * ibClamp(press, 0, 1);
 const ibYearOf = t => Math.max(1, Math.ceil(t - 1e-6));
 const ibSeedFromAddress = () => {
   const text = new URLSearchParams(window.location.search).get('game');
   return text && /^\d{1,10}$/.test(text) ? Number(text) : null;
 };
-const ibDateText = seed => {
+const ibDateText = (seed, year) => {
   const text = String(seed);
   const date = new Date(Date.UTC(+text.slice(0, 4), +text.slice(4, 6) - 1, +text.slice(6, 8)));
-  return date.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+  return date.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC', ...(year ? { year: 'numeric' } : {}) });
 };
 const ibLink = seed => `${window.location.origin}${window.location.pathname}?game=${seed}`;
-// The first result of the day stays on this device. The page works without storage.
+// This device keeps the actions of the open game and the first result of the day. The engine gives the same game for
+// the same actions, so a refresh of the page goes on with the same game. The page works without storage.
 const ibRead = () => {
-  try { return JSON.parse(window.localStorage.getItem(IB_STORE)) || null; } catch (error) { return null; }
+  try { return JSON.parse(window.localStorage.getItem(IB_STORE)) || {}; } catch (error) { return {}; }
 };
-const ibWrite = value => {
-  try { window.localStorage.setItem(IB_STORE, JSON.stringify(value)); } catch (error) { /* no storage */ }
+const ibWrite = change => {
+  try { window.localStorage.setItem(IB_STORE, JSON.stringify({ ...ibRead(), ...change })); } catch (error) { /* no storage */ }
+};
+// Plays the stored actions again. Returns the last result when the player did not leave it yet.
+const ibReplay = (game, seed) => {
+  const { rules, log, seed: stored } = ibRead();
+  const done = [];
+  let result = null;
+  if (rules !== IB_RULES || stored !== seed || !Array.isArray(log)) return { done, result };
+  try {
+    log.forEach(action => {
+      if (typeof action === 'string') { if (!game.test(action)) throw new Error('clue'); }
+      else if (Array.isArray(action)) { result = game.bet({ rate: action[0], years: action[1], stake: action[2] }); if (!result) throw new Error('bet'); }
+      else { if (!game.next()) throw new Error('next'); result = null; }
+      done.push(action);
+    });
+  } catch (error) { return { done: [], result: null, broken: true }; }
+  return { done, result };
 };
 const ibCopy = (text, done) => {
   const ask = () => window.prompt('Copy this text', text);
@@ -102,17 +123,16 @@ const ibThickShare = net => 0.085 + 0.21 * ibClamp(net / 130, 0, 1);
 
 // A bed boundary: a level with a small natural wave and a small dip.
 const ibWave = (x, k) => 2.2 * Math.sin(x / (97 + 13 * k) + 1.7 * k) + 1.1 * Math.sin(x / (31 + 5 * k) + 4.1 * k);
-const ibEdge = (width, level, k, drop = 0) => {
-  const points = [];
+const ibEdgeAt = (width, level, k, x) => [x, level + ibWave(x, k) + (x / width - 0.5) * 9];
+const ibEdge = (width, level, k, from = 0, to = width) => {
+  const points = [ibEdgeAt(width, level, k, from)];
   const step = Math.max(12, width / 90);
-  for (let x = 0; x < width + step; x += step) {
-    const at = Math.min(x, width);
-    points.push([at, level + drop + ibWave(at, k) + (at / width - 0.5) * 9]);
-  }
+  for (let x = (Math.floor(from / step) + 1) * step; x < to; x += step) points.push(ibEdgeAt(width, level, k, x));
+  points.push(ibEdgeAt(width, level, k, to));
   return points;
 };
-const ibBand = (top, bottom) => `M${top.concat(bottom.slice().reverse()).map(p => `${p[0].toFixed(1)} ${p[1].toFixed(1)}`).join('L')}Z`;
 const ibLinePath = points => `M${points.map(p => `${p[0].toFixed(1)} ${p[1].toFixed(1)}`).join('L')}`;
+const ibBand = (top, bottom) => `${ibLinePath(top.concat(bottom.slice().reverse()))}Z`;
 
 const IB_BEDS = [
   // name, lower edge as a part of the depth, colour, pattern
@@ -124,38 +144,54 @@ const IB_BEDS = [
   ['seal', 0.6, '#9aa7a6', 'dash'],
 ];
 
-// The beds of one block. drop moves the whole block down.
-const IbStack = ({ width, height, top, depth, sandTop, thick, drop }) => {
-  // The ground surface does not move with the faults, so the upper bed of a low block is thicker.
-  let above = ibEdge(width, top, 0);
+// The rock that never changes its form. The section shows it three times, for the block and for both sides, and a clue
+// only moves these parts. So the browser does not build the paths again while an edge moves.
+const IbBeds = React.memo(({ width, height, top, depth, sandTop }) => {
+  // The ground does not move with the faults. All beds end at the ground line, so the first bed goes on above it.
+  let above = ibEdge(width, top - depth * 0.4, 0);
   const beds = IB_BEDS.map(([name, level, colour, pattern], i) => {
-    const below = ibEdge(width, name === 'seal' ? sandTop : top + level * depth, i + 1, drop);
+    const below = ibEdge(width, name === 'seal' ? sandTop : top + level * depth, i + 1);
     const d = ibBand(above, below);
     above = below;
     return (
       <g key={name}>
         <path d={d} fill={colour} />
         <path d={d} fill={`url(#ibet-${pattern})`} />
-        <path d={ibLinePath(below)} className="ibet-bedline" />
+        <path d={ibLinePath(below)} className={name === 'seal' ? 'ibet-bedline ibet-bedline--strong' : 'ibet-bedline'} />
       </g>
     );
   });
-  const sandBase = ibEdge(width, sandTop + thick, 8, drop);
-  const under = ibEdge(width, sandTop + thick + 0.1 * depth, 9, drop);
-  const floor = ibEdge(width, height + 40, 10, drop);
+  const deep = [[0, height + depth], [width, height + depth]];
+  const sand = ibBand(above, deep);
+  const base = ibEdge(width, sandTop, 8);
+  const under = ibEdge(width, sandTop + 0.1 * depth, 9);
   return (
-    <g>
-      {beds}
-      <path d={ibBand(sandBase, under)} fill="#a9b3ae" />
-      <path d={ibBand(sandBase, under)} fill="url(#ibet-dash)" />
-      <path d={ibBand(under, floor)} fill="#d9d8c6" />
-      <path d={ibBand(under, floor)} fill="url(#ibet-brick)" />
-      <path d={ibLinePath(under)} className="ibet-bedline" />
-    </g>
+    <defs>
+      <pattern id="ibet-dash" width="22" height="10" patternUnits="userSpaceOnUse"><path d="M1 2.5h9M13 7.5h7" className="ibet-mark" /></pattern>
+      <pattern id="ibet-brick" width="30" height="18" patternUnits="userSpaceOnUse"><path d="M0 .5h30M0 9.5h30M8 .5v9M23 9.5v9" className="ibet-mark ibet-mark--pale" /></pattern>
+      <pattern id="ibet-marl" width="34" height="13" patternUnits="userSpaceOnUse"><path d="M2 3.5h13M19 9.5h11" className="ibet-mark ibet-mark--pale" /></pattern>
+      <pattern id="ibet-fine" width="18" height="5" patternUnits="userSpaceOnUse"><path d="M0 2.5h14" className="ibet-mark ibet-mark--pale" /></pattern>
+      <clipPath id="ibet-ground"><path d={ibBand(ibEdge(width, top, 0), [[0, height + 10], [width, height + 10]])} /></clipPath>
+      {/* the beds above the sand, and the sand itself without a base */}
+      <g id="ibet-upper">
+        <path d={sand} fill="#dfc08a" />
+        <path d={sand} fill="url(#ibet-dots)" />
+        {beds}
+      </g>
+      {/* the beds below the sand, drawn as if the sand had no thickness */}
+      <g id="ibet-lower">
+        <path d={ibBand(base, under)} fill="#a9b3ae" />
+        <path d={ibBand(base, under)} fill="url(#ibet-dash)" />
+        <path d={ibBand(under, deep)} fill="#d9d8c6" />
+        <path d={ibBand(under, deep)} fill="url(#ibet-brick)" />
+        <path d={ibLinePath(under)} className="ibet-bedline" />
+        <path d={ibLinePath(base)} className="ibet-bedline ibet-bedline--strong" />
+      </g>
+    </defs>
   );
-};
+});
 
-const IbCracks = ({ x, y, reach, shown }) => {
+const IbCracks = ({ x, y, reach }) => {
   const paths = useMemo(() => [-162, -112, -64, -18, 24, 158, 206].map((angle, i) => {
     let px = 0;
     let py = 0;
@@ -170,7 +206,6 @@ const IbCracks = ({ x, y, reach, shown }) => {
     }
     return d;
   }), []);
-  if (!shown) return null;
   return (
     <g className="ibet-cracks" transform={`translate(${x} ${y}) scale(${reach})`}>
       {paths.map((d, i) => <path key={i} d={d} pathLength="1" strokeWidth={1.1 / reach} />)}
@@ -178,13 +213,40 @@ const IbCracks = ({ x, y, reach, shown }) => {
   );
 };
 
+const IB_GAUGE = 0.84;              // the place of the limit on the gauge
+
 // state: { area, areaLow, areaHigh, net, netLow, netHigh, porosity, perm, limitWide }
-// flow: { fill (used part of the room), press (part of the limit), year, years, cracked, after }
-const IbSection = React.memo(({ state, flow, label }) => {
+// flow: null before the bet, then { fill (used part of the room), press (part of the limit), years, endYear, curve }
+// run: null, or { ms, cracked } while the years pass. The water and the gauge are boxes that only move, change their size
+// or their opacity, so the browser runs the whole animation without a new drawing and without this script.
+const IbSection = React.memo(({ state, flow, run, label }) => {
   const [ref, [width, height]] = ibUseSize();
   const s = ibUseTween(state, 700);
+  const waterRef = useRef(null);
+  const pressRef = useRef(null);
+  const yearRef = useRef(null);
+  const ms = run ? run.ms : 0;
+  const ready = width > 0 && height > 0;
+  React.useLayoutEffect(() => {
+    if (!ms || !ready || !flow) return undefined;
+    const all = { duration: ms, easing: 'linear', fill: 'both' };
+    const moves = [
+      waterRef.current.animate([{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], all),
+      waterRef.current.animate(flow.curve.map(([offset, press]) => ({ offset, opacity: ibWet(press) })), all),
+      pressRef.current.animate(flow.curve.map(([offset, press]) => ({ offset, transform: `translateY(${100 - 100 * press}%)` })), all),
+    ];
+    let shown = '';
+    const clock = window.setInterval(() => {
+      const part = Math.min(1, (moves[0].currentTime || 0) / ms);
+      const text = `year ${ibYearOf(part * flow.endYear)} of ${flow.years}`;
+      if (text !== shown && yearRef.current) { shown = text; yearRef.current.textContent = text; }
+      if (part === 1) window.clearInterval(clock);
+    }, 50);
+    return () => { window.clearInterval(clock); moves.forEach(move => move.cancel()); };
+  }, [ms, ready, flow]);
+
   let drawing = null;
-  if (width > 0 && height > 0) {
+  if (ready) {
     const narrow = width < 700;
     const top = narrow ? 30 : ibClamp(height * 0.2, 56, 84);
     const depth = height - top;
@@ -199,7 +261,7 @@ const IbSection = React.memo(({ state, flow, label }) => {
     const yMid = sandTop + thick / 2;
     const faultX = (side, y) => mid + side * (blockWidth / 2 + (y - yMid) * IB_DIP);
     const strip = (side, from, to) => {
-      const low = from === -soft && to === soft ? top - 1 : top - 30;
+      const low = top - 30;
       const high = height + 10;
       return `M${faultX(side, low) + side * from} ${low}L${faultX(side, low) + side * to} ${low}L${faultX(side, high) + side * to} ${high}L${faultX(side, high) + side * from} ${high}Z`;
     };
@@ -210,136 +272,137 @@ const IbSection = React.memo(({ state, flow, label }) => {
       const half = Math.max(soft, 0.5) / length;
       return { x1: faultX(side, yMid) - nx * half, y1: yMid - ny * half, x2: faultX(side, yMid) + nx * half, y2: yMid + ny * half };
     };
-    const inner = Math.max(2, soft);
-    const core = `M${faultX(-1, top - 30) + inner} ${top - 30}L${faultX(1, top - 30) - inner} ${top - 30}L${faultX(1, height + 10) - inner} ${height + 10}L${faultX(-1, height + 10) + inner} ${height + 10}Z`;
+    const core = inner => `M${faultX(-1, top - 30) + inner} ${top - 30}L${faultX(1, top - 30) - inner} ${top - 30}L${faultX(1, height + 10) - inner} ${height + 10}L${faultX(-1, height + 10) + inner} ${height + 10}Z`;
     const drop = [Math.max(thickHigh * 1.05, depth * 0.17), Math.max(thickHigh * 0.8, depth * 0.11)];
     const clipSide = side => `M${faultX(side, -20)} -20L${side < 0 ? -20 : width + 20} -20L${side < 0 ? -20 : width + 20} ${height + 20}L${faultX(side, height + 20)} ${height + 20}Z`;
-    const sandUpper = ibEdge(width, sandTop, 6);
-    const sandPath = (base) => ibBand(sandUpper, ibEdge(width, sandTop + base, 8));
-    const fade = thickHigh - thickLow < 2;
-    // Water: the used part of the room. The front is soft when the rock lets water through badly.
-    const half = blockWidth / 2 * ibClamp(flow.fill, 0, 1);
-    const front = ibClamp(70 / Math.sqrt(s.perm), 5, 34) * ibClamp(half / 40, 0.2, 1);
-    const wet = flow.fill > 0 ? 0.34 + 0.56 * ibClamp(flow.press, 0, 1) : 0;
+    const sharp = soft <= 2;
+    const wideBase = thickHigh - thickLow >= 2;
     const wellTop = top + ibWave(mid, 0);
     const gauge = { x: mid + (narrow ? 11 : 16), base: sandTop - 8, top: top + (narrow ? 8 : 20) };
     const gaugeHeight = gauge.base - gauge.top;
-    const limitY = gauge.base - gaugeHeight * 0.84;
-    const pressHeight = gaugeHeight * 0.84 * ibClamp(flow.press, 0, 1);
-    const unused = blockWidth / 2 - half - front;
-    const porosityDot = ibClamp(0.45 + s.porosity / 17, 0.8, 2.3);
+    const limitY = gauge.base - gaugeHeight * IB_GAUGE;
+    const cracked = flow && flow.press === 1 && (!run || run.cracked);
+
+    // Water: the used part of the room. The front is soft when the rock lets water through badly.
+    const half = flow ? blockWidth / 2 * ibClamp(flow.fill, 0, 1) : 0;
+    const front = ibClamp(70 / Math.sqrt(s.perm), 5, 34) * ibClamp(half / 40, 0.2, 1);
+    const reach = half + front;
+    const unused = blockWidth / 2 - reach;
+    const sandOutline = () => ibBand(
+      ibEdge(width, sandTop, 6, faultX(-1, sandTop), faultX(1, sandTop)),
+      ibEdge(width, sandTop + thick, 8, faultX(-1, sandTop + thick), faultX(1, sandTop + thick)),
+    );
     drawing = (
-      <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} role="img" aria-label={label}>
-        <defs>
-          <pattern id="ibet-dots" width="11" height="9" patternUnits="userSpaceOnUse">
-            <circle cx="2.6" cy="2.4" r={porosityDot} className="ibet-mark-sand" />
-            <circle cx="8.1" cy="6.9" r={porosityDot} className="ibet-mark-sand" />
-          </pattern>
-          <pattern id="ibet-dash" width="22" height="10" patternUnits="userSpaceOnUse"><path d="M1 2.5h9M13 7.5h7" className="ibet-mark" /></pattern>
-          <pattern id="ibet-brick" width="30" height="18" patternUnits="userSpaceOnUse"><path d="M0 .5h30M0 9.5h30M8 .5v9M23 9.5v9" className="ibet-mark ibet-mark--pale" /></pattern>
-          <pattern id="ibet-marl" width="34" height="13" patternUnits="userSpaceOnUse"><path d="M2 3.5h13M19 9.5h11" className="ibet-mark ibet-mark--pale" /></pattern>
-          <pattern id="ibet-fine" width="18" height="5" patternUnits="userSpaceOnUse"><path d="M0 2.5h14" className="ibet-mark ibet-mark--pale" /></pattern>
-          {[-1, 1].map(side => (
-            <linearGradient key={side} id={`ibet-edge${side}`} gradientUnits="userSpaceOnUse" {...across(side)}>
-              <stop offset="0" stopColor="#fff" />
-              <stop offset="1" stopColor="#000" />
+      <React.Fragment>
+        <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} role="img" aria-label={label}>
+          <IbBeds width={width} height={height} top={top} depth={depth} sandTop={sandTop} />
+          <defs>
+            <pattern id="ibet-dots" width="11" height="9" patternUnits="userSpaceOnUse">
+              <circle cx="2.6" cy="2.4" r={ibClamp(0.45 + s.porosity / 17, 0.8, 2.3)} className="ibet-mark-sand" />
+              <circle cx="8.1" cy="6.9" r={ibClamp(0.45 + s.porosity / 17, 0.8, 2.3)} className="ibet-mark-sand" />
+            </pattern>
+            {!sharp && [-1, 1].map(side => (
+              <React.Fragment key={side}>
+                <linearGradient id={`ibet-edge${side}`} gradientUnits="userSpaceOnUse" {...across(side)}>
+                  <stop offset="0" stopColor="#fff" />
+                  <stop offset="1" stopColor="#000" />
+                </linearGradient>
+                <linearGradient id={`ibet-smear${side}`} gradientUnits="userSpaceOnUse" {...across(side)}>
+                  <stop offset="0" stopColor="#22323a" stopOpacity="0" />
+                  <stop offset=".5" stopColor="#22323a" stopOpacity=".36" />
+                  <stop offset="1" stopColor="#22323a" stopOpacity="0" />
+                </linearGradient>
+              </React.Fragment>
+            ))}
+            {sharp ? <clipPath id="ibet-block"><path d={core(0)} /></clipPath> : (
+              <mask id="ibet-block" maskUnits="userSpaceOnUse" x="0" y="0" width={width} height={height + 20}>
+                <path d={core(soft)} fill="#fff" />
+                {[-1, 1].map(side => <path key={side} d={strip(side, -soft - 0.6, soft)} fill={`url(#ibet-edge${side})`} />)}
+              </mask>
+            )}
+            <linearGradient id="ibet-above" x1="0" x2="0" y1="0" y2="1">
+              <stop offset="0" stopColor="#a9b3ae" stopOpacity="0" />
+              <stop offset="1" stopColor="#a9b3ae" stopOpacity=".5" />
             </linearGradient>
-          ))}
-          {[-1, 1].map(side => (
-            <linearGradient key={side} id={`ibet-smear${side}`} gradientUnits="userSpaceOnUse" {...across(side)}>
-              <stop offset="0" stopColor="#22323a" stopOpacity="0" />
-              <stop offset=".5" stopColor="#22323a" stopOpacity=".36" />
-              <stop offset="1" stopColor="#22323a" stopOpacity="0" />
+            <linearGradient id="ibet-below" x1="0" x2="0" y1="0" y2="1">
+              <stop offset="0" stopColor="#dfc08a" stopOpacity=".5" />
+              <stop offset="1" stopColor="#dfc08a" stopOpacity="0" />
             </linearGradient>
-          ))}
-          <mask id="ibet-block" maskUnits="userSpaceOnUse" x="0" y="0" width={width} height={height + 20}>
-            <path d={core} fill="#fff" />
-            {soft > 2 && [-1, 1].map(side => <path key={side} d={strip(side, -soft - 0.6, soft)} fill={`url(#ibet-edge${side})`} />)}
-          </mask>
-          <linearGradient id="ibet-base" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1={sandTop + (fade ? thick - 1 : thickLow)} y2={sandTop + (fade ? thick : thickHigh)}>
-            <stop offset="0" stopColor="#dfc08a" />
-            <stop offset="1" stopColor="#dfc08a" stopOpacity="0" />
-          </linearGradient>
-          <linearGradient id="ibet-water" gradientUnits="userSpaceOnUse" x1={mid - half - front} x2={mid + half + front} y1="0" y2="0">
-            <stop offset="0" stopColor="#2c6a94" stopOpacity="0" />
-            <stop offset={front * 2 / (2 * (half + front) || 1)} stopColor="#2c6a94" />
-            <stop offset={1 - front * 2 / (2 * (half + front) || 1)} stopColor="#2c6a94" />
-            <stop offset="1" stopColor="#2c6a94" stopOpacity="0" />
-          </linearGradient>
-          <linearGradient id="ibet-floor" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1={height - 46} y2={height}>
-            <stop offset="0" stopColor="#e4e5d8" stopOpacity="0" />
-            <stop offset="1" stopColor="#e4e5d8" />
-          </linearGradient>
-          <clipPath id="ibet-sandclip"><path d={sandPath(fade ? thick : thickHigh)} /></clipPath>
-          {[-1, 1].map(side => <clipPath key={side} id={`ibet-side${side}`}><path d={clipSide(side)} /></clipPath>)}
-        </defs>
+            <linearGradient id="ibet-floor" x1="0" x2="0" y1="0" y2="1">
+              <stop offset="0" stopColor="#e4e5d8" stopOpacity="0" />
+              <stop offset="1" stopColor="#e4e5d8" />
+            </linearGradient>
+            {[-1, 1].map(side => <clipPath key={side} id={`ibet-side${side}`}><path d={clipSide(side)} /></clipPath>)}
+          </defs>
 
-        {[-1, 1].map((side, i) => (
-          <g key={side} clipPath={`url(#ibet-side${side})`}>
-            <IbStack width={width} height={height} top={top} depth={depth} sandTop={sandTop} thick={thick} drop={drop[i]} />
-            <path d={ibBand(ibEdge(width, sandTop, 6, drop[i]), ibEdge(width, sandTop + thick, 8, drop[i]))} fill="#dfc08a" />
-            <path d={ibBand(ibEdge(width, sandTop, 6, drop[i]), ibEdge(width, sandTop + thick, 8, drop[i]))} fill="url(#ibet-dots)" />
-          </g>
-        ))}
-
-        <g mask="url(#ibet-block)">
-          <IbStack width={width} height={height} top={top} depth={depth} sandTop={sandTop} thick={thick} drop={0} />
-          <path d={sandPath(fade ? thick : thickHigh)} fill="url(#ibet-base)" />
-          <path d={sandPath(thickLow)} fill="url(#ibet-dots)" />
-          {!fade && <path d={sandPath(thick)} fill="url(#ibet-dots)" opacity=".5" />}
-          {fade && <path d={ibLinePath(ibEdge(width, sandTop + thick, 8))} className="ibet-bedline ibet-bedline--strong" />}
-          <path d={ibLinePath(sandUpper)} className="ibet-bedline ibet-bedline--strong" />
-          {wet > 0 && (
-            <g clipPath="url(#ibet-sandclip)">
-              <rect x={mid - half - front} y={sandTop - 14} width={2 * (half + front)} height={thickHigh + 28} fill="url(#ibet-water)" opacity={wet} />
+          <g clipPath="url(#ibet-ground)">
+            {[-1, 1].map((side, i) => (
+              <g key={side} clipPath={`url(#ibet-side${side})`}>
+                <use href="#ibet-upper" y={drop[i]} />
+                <use href="#ibet-lower" y={drop[i] + thick} />
+              </g>
+            ))}
+            <g mask={sharp ? undefined : 'url(#ibet-block)'} clipPath={sharp ? 'url(#ibet-block)' : undefined}>
+              <use href="#ibet-upper" />
+              <use href="#ibet-lower" y={thick} />
+              {/* The base can be higher or lower: sand and the bed below it mix over the whole range. */}
+              {wideBase && <rect x="0" y={sandTop + thickLow} width={width} height={thick - thickLow} fill="url(#ibet-above)" />}
+              {wideBase && <rect x="0" y={sandTop + thick} width={width} height={thickHigh - thick} fill="url(#ibet-below)" />}
             </g>
-          )}
-        </g>
-
-        {[-1, 1].map(side => (
-          <g key={side}>
-            {soft > 1 && <path d={strip(side, -soft, soft)} fill={`url(#ibet-smear${side})`} />}
-            {/* Where the data is weak, the fault can be in more than one place. */}
-            {soft > 10 && [-0.8, -0.4, 0, 0.4, 0.8].map(k => (
-              <line key={k} x1={faultX(side, wellTop) + k * soft} y1={wellTop} x2={faultX(side, height - 30) + k * soft} y2={height - 30}
-                className="ibet-fault ibet-fault--maybe" opacity={(1 - Math.abs(k)) * 0.34 + 0.08} />
-            ))}
-            <line x1={faultX(side, wellTop - 3)} y1={wellTop - 3} x2={faultX(side, height - 30)} y2={height - 30} className="ibet-fault" opacity={1 - 0.85 * ibClamp(soft / 16, 0, 1)} />
           </g>
-        ))}
 
-        <rect x="0" y={height - 46} width={width} height="47" fill="url(#ibet-floor)" />
-        <path d={ibLinePath(ibEdge(width, top, 0))} className="ibet-surface" />
+          {[-1, 1].map(side => (
+            <g key={side}>
+              {!sharp && <path d={strip(side, -soft, soft)} fill={`url(#ibet-smear${side})`} clipPath="url(#ibet-ground)" />}
+              {/* Where the data is weak, the fault can be in more than one place. */}
+              {soft > 10 && [-0.8, -0.4, 0, 0.4, 0.8].map(k => (
+                <line key={k} x1={faultX(side, wellTop) + k * soft} y1={wellTop} x2={faultX(side, height - 30) + k * soft} y2={height - 30}
+                  className="ibet-fault ibet-fault--maybe" opacity={(1 - Math.abs(k)) * 0.34 + 0.08} />
+              ))}
+              <line x1={faultX(side, wellTop - 3)} y1={wellTop - 3} x2={faultX(side, height - 30)} y2={height - 30} className="ibet-fault" opacity={1 - 0.85 * ibClamp(soft / 16, 0, 1)} />
+            </g>
+          ))}
+          <rect x="0" y={height - 46} width={width} height="47" fill="url(#ibet-floor)" />
+          <path d={ibLinePath(ibEdge(width, top, 0))} className="ibet-surface" />
+        </svg>
 
-        {flow.after && unused > 46 && (
-          <g className="ibet-unused">
-            {[-1, 1].map(side => (
-              <rect key={side} x={side < 0 ? mid - blockWidth / 2 + 7 : mid + half + front + 3} y={sandTop + 6}
-                width={unused - 10} height={Math.max(6, thick - 12)} rx="2" />
-            ))}
-            {unused > 138 && <text x={mid + half + front + (unused - 7) / 2 + 3} y={sandTop + thick / 2 + 5} textAnchor="middle">room not used</text>}
-          </g>
+        {flow && (
+          <div className="ibet-water" style={{ clipPath: `path("${sandOutline()}")` }}>
+            <div ref={waterRef} style={{ left: mid - reach, width: 2 * reach, opacity: ibWet(flow.press),
+              background: `linear-gradient(90deg, rgba(44,106,148,0), #2c6a94 ${2 * front}px, #2c6a94 calc(100% - ${2 * front}px), rgba(44,106,148,0))` }} />
+          </div>
         )}
 
-        <g className="ibet-well">
-          <path d={`M${mid - 34} ${wellTop - 1}v-9h15v9M${mid - 19} ${wellTop - 5}h19`} />
-          <path d={`M${mid - 5} ${wellTop - 13}h10M${mid} ${wellTop - 17}V${wellTop}`} />
-          <line x1={mid} y1={wellTop} x2={mid} y2={sandTop + thick * 0.72} />
-          <path d={`M${mid - 4} ${sandTop + thick * 0.3}h8M${mid - 4} ${sandTop + thick * 0.5}h8M${mid - 4} ${sandTop + thick * 0.7}h8`} />
-        </g>
+        <div className="ibet-gauge__tube" style={{ left: gauge.x, top: gauge.top, height: gaugeHeight }}>
+          {flow && <div ref={pressRef} className={cracked ? 'is-over' : undefined} style={{ height: `${100 * IB_GAUGE}%`, transform: `translateY(${100 - 100 * ibClamp(flow.press, 0, 1)}%)` }} />}
+        </div>
 
-        <g className="ibet-gauge">
-          <rect x={gauge.x} y={gauge.top} width="9" height={gaugeHeight} rx="4.5" className="ibet-gauge__tube" />
-          {pressHeight > 0.5 && <rect x={gauge.x + 2} y={gauge.base - 2 - pressHeight} width="5" height={pressHeight} rx="2.5" className={flow.cracked ? 'ibet-gauge__fill is-over' : 'ibet-gauge__fill'} />}
-          {s.limitWide > 0.01 && <rect x={gauge.x - 4} y={limitY - gaugeHeight * s.limitWide / 2} width="17" height={gaugeHeight * s.limitWide} className="ibet-gauge__doubt" />}
-          <line x1={gauge.x - 4} x2={gauge.x + 13} y1={limitY} y2={limitY} className="ibet-gauge__limit" />
-          <text x={gauge.x + 18} y={limitY + 5}>limit</text>
-          <text x={gauge.x + 18} y={gauge.base - 2}>pressure</text>
-          {flow.year > 0 && <text x={gauge.x + 18} y={(limitY + gauge.base) / 2 + 3} className="ibet-gauge__year">year {ibYearOf(flow.year)} of {flow.years}</text>}
-        </g>
-
-        <IbCracks x={mid} y={sandTop + thick / 2} reach={ibClamp(blockWidth * 0.11, 24, 54)} shown={flow.cracked} />
-      </svg>
+        <svg className="ibet-front" width={width} height={height} viewBox={`0 0 ${width} ${height}`} aria-hidden="true">
+          {flow && !run && unused > 46 && (
+            <g className="ibet-unused">
+              {[-1, 1].map(side => (
+                <rect key={side} x={side < 0 ? mid - blockWidth / 2 + 7 : mid + reach + 3} y={sandTop + 6}
+                  width={unused - 10} height={Math.max(6, thick - 12)} rx="2" />
+              ))}
+              {unused > 138 && <text x={mid + reach + (unused - 7) / 2 + 3} y={sandTop + thick / 2 + 5} textAnchor="middle">room not used</text>}
+            </g>
+          )}
+          <g className="ibet-well">
+            <path d={`M${mid - 34} ${wellTop - 1}v-9h15v9M${mid - 19} ${wellTop - 5}h19`} />
+            <path d={`M${mid - 5} ${wellTop - 13}h10M${mid} ${wellTop - 17}V${wellTop}`} />
+            <line x1={mid} y1={wellTop} x2={mid} y2={sandTop + thick * 0.72} />
+            <path d={`M${mid - 4} ${sandTop + thick * 0.3}h8M${mid - 4} ${sandTop + thick * 0.5}h8M${mid - 4} ${sandTop + thick * 0.7}h8`} />
+          </g>
+          <g className="ibet-gauge">
+            {s.limitWide > 0.01 && <rect x={gauge.x - 4} y={limitY - gaugeHeight * s.limitWide / 2} width="17" height={gaugeHeight * s.limitWide} className="ibet-gauge__doubt" />}
+            <line x1={gauge.x - 4} x2={gauge.x + 13} y1={limitY} y2={limitY} className="ibet-gauge__limit" />
+            <text x={gauge.x + 18} y={limitY + 5}>limit</text>
+            <text x={gauge.x + 18} y={gauge.base - 2}>pressure</text>
+          </g>
+          {cracked && <IbCracks x={mid} y={sandTop + thick / 2} reach={ibClamp(blockWidth * 0.11, 24, 54)} />}
+        </svg>
+        {flow && <span ref={yearRef} className="ibet-year" aria-hidden="true" style={{ left: gauge.x + 18, top: (limitY + gauge.base) / 2 - 14 }}>year {ms ? 1 : ibYearOf(flow.endYear)} of {flow.years}</span>}
+      </React.Fragment>
     );
   }
   return <div ref={ref} className="ibet-section">{drawing}</div>;
@@ -352,17 +415,48 @@ const ibNiceStep = max => {
   return [1, 2, 2.5, 5, 10].find(step => step * unit >= raw) * unit;
 };
 
-const IbGraph = ({ lines, truth, rent, rateMax, bet, locked, showLines, progress, onChange }) => {
+const IB_PLOT = { left: 46, right: 14, top: 24, bottom: 22 };
+
+// The possible fields. cut has one sign for each line: 1 when the line goes through the bet.
+const IbLines = React.memo(({ paths, cut }) => paths.map((d, i) => <path key={i} d={d} className={cut[i] === '1' ? 'ibet-line is-cut' : 'ibet-line'} />));
+
+const IbScale = React.memo(({ width, height, rateMax, rent }) => {
+  const { left, right, top, bottom } = IB_PLOT;
+  const base = height - bottom;
+  const end = width - right;
+  const xOf = years => left + (end - left) * years / 30;
+  const yOf = rate => base - (base - top) * rate / rateMax;
+  const step = ibNiceStep(rateMax);
+  const ticks = [];
+  for (let v = step; v <= rateMax * 1.001; v += step) ticks.push(v);
+  return (
+    <g>
+      {ticks.map(v => (
+        <g key={v}>
+          <line x1={left} x2={end} y1={yOf(v)} y2={yOf(v)} className="ibet-grid" />
+          <text x={left - 7} y={yOf(v) + 5} textAnchor="end">{ibNum(v)}</text>
+        </g>
+      ))}
+      {(width < 340 ? [0, 10, 20] : [0, 5, 10, 15, 20, 25]).map(v => <text key={v} x={xOf(v)} y={base + 18} textAnchor="middle">{v}</text>)}
+      <text x={end + 6} y={base + 18} textAnchor="end">30 years</text>
+      <text x="2" y="14">m³ of water a day</text>
+      <line x1={left} x2={end} y1={yOf(rent)} y2={yOf(rent)} className="ibet-rent" />
+      <text x={left + 6} y={yOf(rent) - 5} className="ibet-halo">rent {rent}</text>
+      <path d={`M${left} ${top - 2}V${base}H${end}`} className="ibet-axis" />
+    </g>
+  );
+});
+
+// cut: null when the lines are off. run: null, or { ms } while the years pass. endYear: where the years end.
+const IbGraph = ({ lines, cut, truth, rent, rateMax, bet, locked, run, endYear, onChange }) => {
   const [ref, [width, height]] = ibUseSize();
-  const drag = useRef(false);
-  const left = 46;
-  const right = 14;
-  const topPad = 24;
-  const bottom = 22;
+  const drag = useRef(null);
+  const fill = useRef(null);
+  const { left, right, top, bottom } = IB_PLOT;
   const plotW = Math.max(10, width - left - right);
-  const plotH = Math.max(10, height - topPad - bottom);
+  const plotH = Math.max(10, height - top - bottom);
   const xOf = years => left + plotW * years / 30;
-  const yOf = rate => topPad + plotH * (1 - rate / rateMax);
+  const yOf = rate => top + plotH * (1 - rate / rateMax);
   const curve = values => {
     const points = [];
     for (let i = 0; i <= 60; i++) {
@@ -371,81 +465,74 @@ const IbGraph = ({ lines, truth, rent, rateMax, bet, locked, showLines, progress
     }
     return ibLinePath(points);
   };
-  const paths = useMemo(() => lines.map(values => ({ d: curve(values), values })), [lines, width, height, rateMax]);
+  const paths = useMemo(() => lines.map(curve), [lines, width, height, rateMax]);
   const real = useMemo(() => truth && curve(truth), [truth, width, height, rateMax]);
+  const ms = run ? run.ms : 0;
+  const ready = width > 0 && height > 0;
+  React.useLayoutEffect(() => {
+    if (!ms || !ready) return undefined;
+    const move = fill.current.animate([{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], { duration: ms, easing: 'linear', fill: 'both' });
+    return () => move.cancel();
+  }, [ms, ready]);
 
-  const move = event => {
-    if (!drag.current) return;
-    const box = ref.current.getBoundingClientRect();
-    const years = ibClamp(Math.round((event.clientX - box.left - left) / plotW * 30), 3, 30);
-    const rate = ibClamp(Math.round((1 - (event.clientY - box.top - topPad) / plotH) * rateMax / 5) * 5, 0, rateMax);
-    onChange(years, rate);
-  };
-  const stop = () => { drag.current = false; };
-  const start = event => {
-    if (locked) return;
-    drag.current = true;
-    event.currentTarget.setPointerCapture(event.pointerId);
-    event.preventDefault();
-  };
-
-  const step = ibNiceStep(rateMax);
-  const ticks = [];
-  for (let v = step; v <= rateMax * 1.001; v += step) ticks.push(v);
+  const place = (x, y) => onChange(
+    ibClamp(Math.round((x - left) / plotW * 30), 3, 30),
+    ibClamp(Math.round((1 - (y - top) / plotH) * rateMax / 5) * 5, 0, rateMax),
+  );
   const x = xOf(bet.years);
   const y = yOf(bet.rate);
   const base = yOf(0);
+  // The corner keeps its distance to the finger, so it does not jump at the first touch.
+  const start = event => {
+    drag.current = { dx: x - event.clientX, dy: y - event.clientY };
+    event.currentTarget.setPointerCapture(event.pointerId);
+    event.preventDefault();
+  };
+  const move = event => { if (drag.current) place(event.clientX + drag.current.dx, event.clientY + drag.current.dy); };
+  const stop = () => { drag.current = null; };
+  const tap = event => {
+    const box = ref.current.getBoundingClientRect();
+    place(event.clientX - box.left, event.clientY - box.top);
+  };
   const rentY = yOf(Math.min(rent, bet.rate));
-  const filled = progress === null ? null : xOf(progress) - left;
 
   return (
     <div ref={ref} className="ibet-graph">
-      {width > 0 && height > 0 && (
-        <svg width={width} height={height} role="img"
-          aria-label={`Graph of rate against years. Your bet is ${ibNum(bet.rate)} cubic metres a day for ${bet.years} years. The rent is ${rent} cubic metres a day.`}>
-          <defs>
-            <clipPath id="ibet-plot"><rect x={left} y={topPad - 2} width={plotW} height={plotH + 2} /></clipPath>
-            <pattern id="ibet-hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" className="ibet-hatchline" /></pattern>
-          </defs>
-          {ticks.map(v => (
-            <g key={v}>
-              <line x1={left} x2={left + plotW} y1={yOf(v)} y2={yOf(v)} className="ibet-grid" />
-              <text x={left - 7} y={yOf(v) + 5} textAnchor="end">{ibNum(v)}</text>
+      {ready && (
+        <React.Fragment>
+          {run && <div ref={fill} className="ibet-graph__fill" style={{ left, top: y, width: xOf(endYear) - left, height: base - y }} />}
+          <svg width={width} height={height} role="img"
+            aria-label={`Graph of rate against years. Your bet is ${ibNum(bet.rate)} cubic metres a day for ${bet.years} years. The rent is ${rent} cubic metres a day.`}>
+            <defs>
+              <clipPath id="ibet-plot"><rect x={left} y={top - 2} width={plotW} height={plotH + 2} /></clipPath>
+              <pattern id="ibet-hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" className="ibet-hatchline" /></pattern>
+            </defs>
+            <rect x={left} y={y} width={x - left} height={base - y} className="ibet-bet" />
+            <rect x={left} y={rentY} width={x - left} height={base - rentY} fill="url(#ibet-hatch)" />
+            <g clipPath="url(#ibet-plot)">
+              {cut && <IbLines paths={paths} cut={cut} />}
+              {real && <path d={real} className="ibet-real" pathLength="1" />}
             </g>
-          ))}
-          {(width < 340 ? [0, 10, 20] : [0, 5, 10, 15, 20, 25]).map(v => <text key={v} x={xOf(v)} y={base + 18} textAnchor="middle">{v}</text>)}
-          <text x={left + plotW + 6} y={base + 18} textAnchor="end">30 years</text>
-          <text x="2" y="14">m³ of water a day</text>
-          <rect x={left} y={y} width={x - left} height={base - y} className="ibet-bet" />
-          {filled !== null && <rect x={left} y={y} width={Math.max(0, filled)} height={base - y} className="ibet-bet__fill" />}
-          <rect x={left} y={rentY} width={x - left} height={base - rentY} fill="url(#ibet-hatch)" />
-          <g clipPath="url(#ibet-plot)">
-            {showLines && paths.map((line, i) => {
-              const cuts = InjectionBet.safeRate(line.values, bet.years) < bet.rate;
-              return <path key={i} d={line.d} className={cuts ? 'ibet-line is-cut' : 'ibet-line'} />;
-            })}
-            {real && <path d={real} className="ibet-real" pathLength="1" />}
-          </g>
-          <line x1={left} x2={left + plotW} y1={yOf(rent)} y2={yOf(rent)} className="ibet-rent" />
-          <text x={left + 6} y={yOf(rent) - 5} className="ibet-halo">rent {rent}</text>
-          <path d={`M${left} ${topPad - 2}V${base}H${left + plotW}`} className="ibet-axis" />
-          <path d={`M${left} ${y}H${x}V${base}`} className="ibet-bet__edge" />
-          {!locked && (
-            <g className="ibet-handle" onPointerDown={start} onPointerMove={move} onPointerUp={stop} onPointerCancel={stop} onLostPointerCapture={stop}>
-              <circle cx={x} cy={y} r="23" className="ibet-handle__hit" />
-              <circle cx={x} cy={y} r="10" className="ibet-handle__ring" />
-              <circle cx={x} cy={y} r="3.5" className="ibet-handle__dot" />
-            </g>
-          )}
-          {truth && <circle cx={x} cy={y} r="5" className="ibet-handle__dot" />}
-        </svg>
+            <IbScale width={width} height={height} rateMax={rateMax} rent={rent} />
+            <path d={`M${left} ${y}H${x}V${base}`} className="ibet-bet__edge" />
+            {!locked && <rect x={left} y={top} width={plotW} height={plotH} className="ibet-tap" onClick={tap} />}
+            {!locked && (
+              <g className="ibet-handle" onPointerDown={start} onPointerMove={move} onPointerUp={stop} onPointerCancel={stop} onLostPointerCapture={stop}>
+                <circle cx={x} cy={y} r="23" className="ibet-handle__hit" />
+                <circle cx={x} cy={y} r="10" className="ibet-handle__ring" />
+                <circle cx={x} cy={y} r="3.5" className="ibet-handle__dot" />
+              </g>
+            )}
+            {truth && <circle cx={x} cy={y} r="5" className="ibet-handle__dot" />}
+          </svg>
+        </React.Fragment>
       )}
     </div>
   );
 };
 
 // ---- the data rows
-const IbRows = React.memo(({ ranges, prices, chips, truth, medians, locked, onTest }) => (
+const IbRows = React.memo(({ ranges, prices, canBuy, truth, medians, locked, onTest }) => (
   <ul className={locked ? 'ibet-rows is-locked' : 'ibet-rows'}>
     {InjectionBet.KEYS.map(key => {
       const info = InjectionBet.LABELS[key];
@@ -466,8 +553,8 @@ const IbRows = React.memo(({ ranges, prices, chips, truth, medians, locked, onTe
             {truth ? <React.Fragment><strong>{ibNum(truth[key])} {info.unit}</strong><small>{text}</small></React.Fragment> : text}
           </span>
           {!locked && (range.tested
-            ? <span className="ibet-rows__done">{info.test} done</span>
-            : <button type="button" className="ibet-clue" disabled={!(prices[key] < chips)} onClick={() => onTest(key)}>
+            ? <span className="ibet-rows__done" id={`ibet-done-${key}`} tabIndex={-1}>{info.test} done</span>
+            : <button type="button" className="ibet-clue" disabled={!canBuy[key]} onClick={() => onTest(key)}>
               {info.test}, <span>{prices[key]} {prices[key] === 1 ? 'chip' : 'chips'}</span>
             </button>)}
         </li>
@@ -490,7 +577,7 @@ const IbMarks = React.memo(({ fields }) => (
   </svg>
 ));
 
-const IbResult = ({ result, last, onNext }) => {
+const IbResult = ({ result, wise, last, onNext }) => {
   const count = result.fields.filter(item => item.held).length;
   const sorted = useMemo(() => result.fields.slice().sort((a, b) => Number(b.held) - Number(a.held)), [result]);
   const bars = [
@@ -499,9 +586,12 @@ const IbResult = ({ result, last, onNext }) => {
     ['Full room of the block', result.room, 'room'],
   ];
   const max = Math.max(...bars.map(bar => bar[1]));
-  const { truth, wise } = result;
+  const { truth } = result;
   const button = useRef(null);
   useEffect(() => { if (button.current) button.current.focus({ preventScroll: true }); }, []);
+  const note = result.held && result.change < 0
+    ? `Below ${Math.round(100 / InjectionBet.PAYOUT)}\u00a0% of the best bet, you lose a part of the stake.`
+    : !result.held && -result.change < result.staked ? `You always keep ${InjectionBet.KEPT_CHIPS} chips.` : '';
   return (
     <div className="ibet-result">
       <p className={result.held ? 'ibet-result__head' : 'ibet-result__head is-lost'}>
@@ -509,9 +599,10 @@ const IbResult = ({ result, last, onNext }) => {
           ? `The rock held. You used ${Math.round(result.share * 100)}\u00a0% of the best bet: ${ibSigned(result.change)} chips.`
           : `The pressure reached the limit in year ${ibYearOf(result.endYear)} of ${result.years}: ${ibSigned(result.change)} chips.`}
       </p>
+      {note && <p className="ibet-result__note">{note}</p>}
       <div className="ibet-result__odds">
         <IbMarks fields={sorted} />
-        <p>Your bet held in {count} of 100 fields that fit your clues. <strong>{ibVerdict(result.held, result.chance)}</strong></p>
+        <p>Your bet holds in {count} of 100 fields that fit your clues. <strong>{ibVerdict(result.held, result.chance)}</strong></p>
       </div>
       <dl className="ibet-bars">
         {bars.map(([name, value, kind]) => (
@@ -523,11 +614,11 @@ const IbResult = ({ result, last, onNext }) => {
         ))}
       </dl>
       <p className="ibet-result__sum">
-        {ibNum(truth.area)} km² × {ibNum(truth.net)} m × {ibNum(truth.porosity)} % = {ibVolume(result.pore)} of water in the rock. × 0.0001 per bar × {ibNum(truth.limit)} bar = {ibVolume(result.room)} of room. Only about {ibNum(truth.limit / 100)} % of the water volume fits on top, because water and rock compress very little.
+        {ibSig(truth.area)} km² × {ibSig(truth.net)} m × {ibSig(truth.porosity)} % = {ibVolume(result.pore)} of water in the rock. Times 0.0001 per bar and {ibSig(truth.limit)} bar, this gives {ibVolume(result.room)} of room. So only about {ibNum(truth.limit / 100)} % more water fits in, because water and rock compress very little.
       </p>
-      <p className="ibet-result__wise">
-        With the same clues, the careful bet was {ibNum(Math.round(wise.rate / 5) * 5)} m³ per day for {wise.years} years. {wise.share > 0 ? `Here it used ${Math.round(wise.share * 100)}\u00a0% of the best bet.` : 'Here it did not hold or did not pay the rent.'}
-      </p>
+      {wise && <p className="ibet-result__wise">
+        With the same clues, the careful bet was {ibNum(Math.round(wise.rate / 5) * 5)} m³ a day for {wise.years} years. {wise.share > 0 ? `Here it used ${Math.round(wise.share * 100)}\u00a0% of the best bet.` : 'Here it did not hold or did not pay the rent.'}
+      </p>}
       <button ref={button} type="button" className="ibet-go" onClick={onNext}>{last ? 'See your result' : 'Next field'}</button>
     </div>
   );
@@ -557,51 +648,44 @@ const IbMini = ({ item }) => {
   );
 };
 
-const IbEnd = ({ view, daily, onAgain, onNew }) => {
-  const [copied, setCopied] = useState('');
-  const [first, setFirst] = useState(null);   // an earlier result for the same fields of the day
-  // The first result of the day stays. A later game of the same day does not replace it.
-  useEffect(() => {
-    if (!daily) return;
-    const stored = ibRead();
-    if (stored && stored.date === view.seed) setFirst(stored);
-    else ibWrite({ date: view.seed, chips: view.chips, held: view.history.map(item => item.held) });
-  }, []);
+const IbEnd = ({ view, daily, first, onAgain, onNew, onDaily }) => {
+  const [copied, setCopied] = useState(false);
   const mean = view.history.reduce((sum, item) => sum + item.chance, 0) / view.history.length;
   const style = mean >= 0.9 ? 'You bet with care' : mean >= 0.7 ? 'You took a fair risk' : 'You took large risks';
-  const marks = view.history.map(item => (item.held ? '●' : '✕')).join(' ');
+  // Only the first try of the day is a fair score, because the player knows the fields after it.
+  const score = first ? { chips: first.chips, held: first.held } : { chips: view.chips, held: view.history.map(item => item.held) };
   const link = ibLink(view.seed);
-  const text = `The injection bet, ${daily ? ibDateText(view.seed) : `game ${view.seed}`}\n${ibChips(view.chips)} chips\n${marks}\n${link}`;
+  const text = `The injection bet, ${daily ? ibDateText(view.seed, true) : `game ${view.seed}`}\n${score.chips} chips  ${score.held.map(held => (held ? '●' : '✕')).join(' ')}\n${link}`;
   const head = useRef(null);
   useEffect(() => { if (head.current) head.current.focus({ preventScroll: true }); }, []);
   return (
     <div className="ibet-end">
-      <h2 ref={head} tabIndex={-1}>You end with {ibChips(view.chips)} chips.</h2>
-      <p>{style}: on average your bets held in {Math.round(mean * 100)} of 100 fields that fit your clues. You started with {InjectionBet.START_CHIPS} chips.</p>
-      {first && <p>Your first result for these fields of the day: {ibChips(first.chips)} chips.</p>}
+      <h2 ref={head} tabIndex={-1}>You end with {view.chips} chips.</h2>
+      <p>{style}: on average, your bets hold in {Math.round(mean * 100)} of 100 fields that fit your clues. You started with {InjectionBet.START_CHIPS} chips.</p>
+      {first && <p>Your first try of the day counts: {first.chips} chips.</p>}
       <ol>{view.history.map(item => <IbMini key={item.id} item={item} />)}</ol>
       <div className="ibet-end__actions">
-        <button type="button" className="ibet-go" onClick={() => ibCopy(text, () => setCopied('result'))}>Copy my result</button>
-        <button type="button" className="ibet-plain" onClick={() => ibCopy(link, () => setCopied('link'))}>Copy the link to these fields</button>
-        <button type="button" className="ibet-plain" onClick={onAgain}>Play again</button>
+        <button type="button" className="ibet-go" onClick={() => ibCopy(text, () => setCopied(true))}>Copy my result</button>
         <button type="button" className="ibet-plain" onClick={onNew}>Play new fields</button>
+        <button type="button" className="ibet-plain" onClick={onAgain}>Play these fields again</button>
+        {!daily && <button type="button" className="ibet-plain" onClick={onDaily}>Play the fields of today</button>}
       </div>
-      <p className="ibet-end__copied" aria-live="polite">{copied === 'result' ? 'Your result is copied.' : copied === 'link' ? 'The link is copied.' : ''}</p>
+      <p className="ibet-end__copied" aria-live="polite">{copied ? 'Your result is copied.' : ''}</p>
     </div>
   );
 };
 
-const IbAbout = () => (
+const IbAbout = React.memo(() => (
   <section className="ibet-about" aria-labelledby="ibet-about-title">
     <div>
       <h2 id="ibet-about-title">How the game calculates</h2>
-      <p>One well puts salt water at a constant rate into a closed block of rock that is already full of water. Water and rock compress a little, so the pressure rises. After a short start, the rise at the well is</p>
+      <p>One well puts salt water at a constant rate into a closed block of rock that is already full of water. Water and rock compress a little, so the pressure rises. When the pressure has reached the edges of the block, the rise at the well is</p>
       <p className="ibet-formula">rise = q × (t / S + R)</p>
       <p>q is the rate and t is the time. S is the room for each unit of pressure: area × thickness × porosity × compressibility. R is the resistance near the well:</p>
       <p className="ibet-formula">R = viscosity × ln(4 × area / (1.781 × 31.62 × r²)) / (4π × permeability × thickness)</p>
-      <p>The rock can take a limit of pressure rise before it can crack. So the full room is S × limit, and the highest safe rate for T years is limit / (T / S + R). This is the curve in the graph.</p>
+      <p>The rock can take a limit of pressure rise before it can crack. So the full room is S × limit, and the highest safe rate for T years is limit / (T / S + R). This is the curve in the graph. Before the pressure reaches the edges, the game uses the formula for rock without edges.</p>
       <p>The compressibility is 0.0001 per bar, the viscosity is 0.6 mPa·s and the radius r of the well is 0.1 m. Each number of a field has a range. The real value is inside the range 8 times in 10. A clue makes one range much narrower.</p>
-      <p>The rent pays for the site, so your net volume is (rate − rent) × years. If the rock holds, the best possible bet gives your stake back three times, and one third of it gives your stake back once. If it cracks, you lose the stake.</p>
+      <p>The rent pays for the site, so your net volume is (rate − rent) × years. If the rock holds, the best possible bet gives back two and a half times your stake, and 40 % of it gives back the stake. If it cracks, you lose the stake. You always keep 5 chips.</p>
     </div>
     <div>
       <h2>What is simple here</h2>
@@ -611,50 +695,61 @@ const IbAbout = () => (
       <p>Chips are only a score. Use the game to get a feeling for uncertainty, not to design a well.</p>
     </div>
   </section>
-);
+));
 
 // ---- the page
 const ibDefaultBet = rateMax => ({ rate: Math.round(rateMax * 0.3 / 5) * 5, years: 10 });
+const ibOpen = (seed, fresh) => {
+  const game = InjectionBet.create(seed);
+  const replay = fresh ? { done: [], result: null } : ibReplay(game, seed);
+  return { seed, daily: seed === InjectionBet.dailySeed(), game: replay.broken ? InjectionBet.create(seed) : game, log: replay.done, result: replay.result };
+};
 
 const InjectionBetPage = () => {
-  const [seed, setSeed] = useState(() => {
+  const [open, setOpen] = useState(() => {
     const asked = ibSeedFromAddress();
-    return asked === null ? InjectionBet.dailySeed(new Date()) : asked;
+    return ibOpen(asked === null ? InjectionBet.dailySeed() : asked, false);
   });
-  const [round, setRound] = useState(0);
-  const game = useMemo(() => InjectionBet.create(seed), [seed, round]);
+  const { seed, daily, game, log } = open;
   const [version, setVersion] = useState(0);
   const view = useMemo(() => game.view(), [game, version]);
-  const lines = useMemo(() => (view.phase === 'end' ? [] : game.lines(IB_LINES)), [game, version]);
+  const lines = useMemo(() => (view.phase === 'end' ? [] : game.lines(IB_LINES)), [view]);
   const rateMax = view.field.rateMax;
   const [bet, setBet] = useState(() => ibDefaultBet(rateMax));
   const [stake, setStake] = useState(IB_STAKE);
   const [showLines, setShowLines] = useState(true);
-  const [result, setResult] = useState(null);
-  const [run, setRun] = useState(null);        // { year, chips } while the years run
+  const [result, setResult] = useState(open.result);
+  const [wise, setWise] = useState(null);
+  const [run, setRun] = useState(null);        // { ms, chips, cracked } while the years pass
+  const [first, setFirst] = useState(() => (daily && ibRead().first && ibRead().first.seed === seed ? ibRead().first : null));
   const [message, setMessage] = useState('');
   const stage = useRef(null);
-  const daily = seed === InjectionBet.dailySeed(new Date());
+  const title = useRef(null);
   const phase = view.phase === 'end' ? 'end' : run ? 'run' : result ? 'result' : 'bet';
   const spec = InjectionBet.FIELDS[view.index];
 
+  const did = action => {
+    log.push(action);
+    ibWrite({ rules: IB_RULES, seed, log });
+    setVersion(v => v + 1);
+  };
   const restart = next => {
-    setSeed(next);
-    setRound(n => n + 1);
-    setVersion(0);
+    const fresh = ibOpen(next, true);
+    const stored = ibRead().first;
+    ibWrite({ rules: IB_RULES, seed: next, log: [] });
+    setOpen(fresh);
+    setFirst(fresh.daily && stored && stored.seed === next ? stored : null);
     setResult(null);
+    setWise(null);
     setRun(null);
     setMessage('');
     setStake(IB_STAKE);
-    setBet(ibDefaultBet(InjectionBet.create(next).view().field.rateMax));
-    window.scrollTo(0, 0);
-  };
-  const newFields = () => {
-    const next = 1 + Math.floor(Math.random() * 999999);
+    setBet(ibDefaultBet(fresh.game.view().field.rateMax));
     const url = new URL(window.location.href);
-    url.searchParams.set('game', String(next));
+    if (fresh.daily) url.searchParams.delete('game');
+    else url.searchParams.set('game', String(next));
     window.history.replaceState(null, '', url);
-    restart(next);
+    window.scrollTo(0, 0);
   };
 
   const onTest = useCallback(key => {
@@ -662,65 +757,72 @@ const InjectionBetPage = () => {
     const range = game.view().ranges[key];
     const info = InjectionBet.LABELS[key];
     setMessage(`${info.test}: ${info.name.toLowerCase()} is now ${ibNum(range.low)} to ${ibNum(range.high)} ${info.unit}.`);
-    setVersion(v => v + 1);
-  }, [game]);
+    did(key);
+    setFocus(`ibet-done-${key}`);
+  }, [open]);
+  // A button that goes away gives the focus to what comes in its place. So the keyboard does not lose its position.
+  const [focus, setFocus] = useState('');
+  useEffect(() => {
+    const node = focus === 'title' ? title.current : focus && document.getElementById(focus);
+    if (node) node.focus({ preventScroll: true });
+    if (focus) setFocus('');
+  }, [focus]);
 
   const onDrag = useCallback((years, rate) => setBet(old => (old.years === years && old.rate === rate ? old : { years, rate })), []);
 
   const start = () => {
-    const chips = view.chips;
-    const next = game.bet({ rate: bet.rate, years: bet.years, stake });
-    if (!next) return;
-    setResult(next);
-    setVersion(v => v + 1);
+    const made = game.bet({ rate: bet.rate, years: bet.years, stake });
+    if (!made) return;
+    setResult(made);
     setMessage('');
-    const top = stage.current;
-    if (top && window.innerWidth < 900) top.scrollIntoView({ behavior: ibReduced() ? 'auto' : 'smooth', block: 'start' });
-    if (!ibReduced()) setRun({ year: 0.001, chips });
+    did([bet.rate, bet.years, stake]);
+    if (stage.current && window.innerWidth < 1100) stage.current.scrollIntoView({ behavior: ibReduced() ? 'auto' : 'smooth', block: 'start' });
+    if (!ibReduced()) setRun({ ms: ibClamp(IB_RUN_MS * made.endYear / made.years, 700, IB_RUN_MS), chips: view.chips, cracked: false });
   };
 
-  // The run: the years pass in about 4 seconds. A click or a key ends it.
+  // The run: the years pass in about 4 seconds. A click, Escape, Enter or the space bar ends it.
   const running = run !== null;
   useEffect(() => {
-    if (!running || !result) return undefined;
-    let frame = 0;
-    let first = null;
-    let timer = 0;
-    const end = result.endYear;
-    const ms = ibClamp(IB_RUN_MS * end / result.years, 700, IB_RUN_MS);
+    if (!running) return undefined;
     const finish = () => setRun(null);
-    // A key that ends the run does nothing else: it must not press the button that gets the focus next.
-    const onKey = event => { event.preventDefault(); finish(); };
-    const step = stamp => {
-      if (first === null) first = stamp;
-      const p = Math.min(1, (stamp - first) / ms);
-      setRun(old => old && { ...old, year: Math.max(0.001, end * p), done: p === 1 });
-      if (p < 1) frame = window.requestAnimationFrame(step);
-      else timer = window.setTimeout(finish, result.held ? 500 : 1300);
+    const pause = result.held ? 400 : 1300;
+    const crack = result.held ? 0 : window.setTimeout(() => setRun(old => old && { ...old, cracked: true }), run.ms);
+    const end = window.setTimeout(finish, run.ms + pause);
+    // The key must not also press the button that gets the focus next.
+    const onKey = event => {
+      if (event.repeat || !['Escape', 'Enter', ' '].includes(event.key)) return;
+      event.preventDefault();
+      finish();
     };
-    frame = window.requestAnimationFrame(step);
-    const skip = window.setTimeout(() => {
-      window.addEventListener('pointerdown', finish);
-      window.addEventListener('keydown', onKey);
-    }, 80);
+    window.addEventListener('pointerdown', finish);
+    window.addEventListener('keydown', onKey);
     return () => {
-      window.cancelAnimationFrame(frame);
-      window.clearTimeout(timer);
-      window.clearTimeout(skip);
+      window.clearTimeout(crack);
+      window.clearTimeout(end);
       window.removeEventListener('pointerdown', finish);
       window.removeEventListener('keydown', onKey);
     };
-  }, [running, result]);
+  }, [running]);
+
+  // The careful bet: the page calculates it while the years pass.
+  useEffect(() => {
+    if (!result) return undefined;
+    const timer = window.setTimeout(() => setWise(game.wise()), run ? 300 : 0);
+    return () => window.clearTimeout(timer);
+  }, [result]);
 
   const next = () => {
     game.next();
     const after = game.view();
+    if (after.phase === 'end' && daily && !first) {
+      ibWrite({ first: { seed, chips: after.chips, held: after.history.map(item => item.held) } });
+    }
+    did(0);
     setResult(null);
-    setRun(null);
+    setWise(null);
     setMessage('');
     setStake(IB_STAKE);
-    if (after.phase !== 'end') setBet(ibDefaultBet(after.field.rateMax));
-    setVersion(v => v + 1);
+    if (after.phase !== 'end') { setBet(ibDefaultBet(after.field.rateMax)); setFocus('title'); }
     window.scrollTo(0, 0);
   };
 
@@ -736,26 +838,26 @@ const InjectionBetPage = () => {
     net: ranges.net.mid, netLow: ranges.net.low, netHigh: ranges.net.high,
     porosity: ranges.porosity.mid, perm: ranges.perm.mid,
     limitWide: ibClamp(Math.log(ranges.limit.high / ranges.limit.low) * 0.55, 0, 0.45),
-  }), [view, shown]);
+  }), [ranges, shown]);
 
-  let flow = { fill: 0, press: 0, year: 0, years: bet.years, cracked: false, after: false };
-  if (result) {
-    const year = run ? run.year : result.endYear;
-    const lost = !result.held && (!run || run.done);
-    const total = result.rate * year * InjectionBet.YEAR_DAYS;
-    const press = result.endYear > 0 ? InjectionBet.rise(result.truth, result.rate, year) / result.truth.limit : 1;
-    flow = {
-      fill: total / result.room,
-      press: lost ? 1 : Math.min(press, 0.999),
-      year,
+  const flow = useMemo(() => {
+    if (!result) return null;
+    const press = part => InjectionBet.rise(result.truth, result.rate, result.endYear * part) / result.truth.limit;
+    return {
+      fill: result.total / result.room,
+      press: result.held ? Math.min(press(1), 0.999) : 1,
       years: result.years,
-      cracked: lost,
-      after: !run || !!run.done,
+      endYear: result.endYear,
+      // The pressure climbs fast at first, so the first steps are close together.
+      curve: Array.from({ length: 25 }, (_, i) => [(i / 24) ** 2, i === 24 && !result.held ? 1 : ibClamp(press((i / 24) ** 2), 0, 1)]),
     };
-  }
+  }, [result]);
 
+  const made = result || bet;
+  const cut = lines.map(values => (InjectionBet.safeRate(values, made.years) < made.rate ? '1' : '0')).join('');
+  const crossed = cut.split('1').length - 1;
   const total = bet.rate * bet.years * InjectionBet.YEAR_DAYS;
-  const chips = run ? run.chips : view.chips;
+  const staked = InjectionBet.stakeOf(stake, run ? run.chips : view.chips);
   const sectionLabel = `Section through the rock. A well goes down to a block of sand between two faults. ${phase === 'bet' ? 'Soft edges show where the data is weak.' : phase === 'run' ? 'Water spreads from the well.' : result && !result.held ? 'Cracks go from the well into the rock.' : 'The blue part is the room that the water used.'}`;
 
   return (
@@ -774,41 +876,45 @@ const InjectionBetPage = () => {
       <div className="ibet-stage" ref={stage}>
         <div className="ibet-top">
           <h1>The injection bet</h1>
-          {phase !== 'end' && <p className="ibet-top__field">Field {view.field.number} of {view.field.count}: <strong>{view.field.name}</strong></p>}
-          <p className="ibet-top__chips"><strong>{ibChips(chips)}</strong> chips</p>
+          {phase !== 'end' && (
+            <p className="ibet-top__field" ref={title} tabIndex={-1}>
+              {daily ? `Fields of ${ibDateText(seed)}, ` : 'Field '}{view.field.number} of {view.field.count}: <strong>{view.field.name}</strong>
+            </p>
+          )}
+          <p className="ibet-top__chips"><strong>{run ? run.chips : view.chips}</strong> chips</p>
         </div>
-        <IbSection state={section} flow={flow} label={sectionLabel} />
+        <IbSection state={section} flow={flow} run={run} label={sectionLabel} />
       </div>
 
-      <p className="ibet-sr" aria-live="polite">{message}{phase === 'result' && result ? `${result.held ? 'The rock held.' : 'The pressure reached the limit.'} ${ibSigned(result.change)} chips.` : ''}</p>
+      <p className="ibet-sr" aria-live="polite">{message}{phase === 'result' ? `${result.held ? 'The rock held.' : 'The pressure reached the limit.'} ${ibSigned(result.change)} chips.` : ''}</p>
 
       {phase === 'end' ? (
-        <IbEnd view={view} daily={daily} onAgain={() => restart(seed)} onNew={newFields} />
+        <IbEnd view={view} daily={daily} first={first} onAgain={() => restart(seed)} onNew={() => restart(1 + Math.floor(Math.random() * 999999))} onDaily={() => restart(InjectionBet.dailySeed())} />
       ) : (
         <div className="ibet-play">
           <section className="ibet-know" aria-labelledby="ibet-know-title">
             <h2 id="ibet-know-title">What we know</h2>
             <p className="ibet-know__story">{view.field.story}</p>
-            <IbRows ranges={ranges} prices={view.prices} chips={view.chips} truth={shown} medians={spec.medians} locked={phase !== 'bet'} onTest={onTest} />
+            <IbRows ranges={ranges} prices={view.prices} canBuy={view.canBuy} truth={shown} medians={spec.medians} locked={phase === 'result'} onTest={onTest} />
             <p className="ibet-know__note">{shown ? 'The dark mark is the real value.' : 'Each range holds the real value 8 times in 10. A clue makes one range narrow.'}</p>
           </section>
 
           <section className="ibet-bet-area" aria-labelledby="ibet-bet-title">
             <div className="ibet-bet-head">
               <h2 id="ibet-bet-title">{phase === 'result' ? 'The real field' : 'Your bet'}</h2>
-              {phase === 'bet' && (
+              {phase !== 'result' && (
                 <label className="ibet-switch">
-                  <input type="checkbox" checked={showLines} onChange={event => setShowLines(event.target.checked)} />
+                  <input type="checkbox" checked={showLines} disabled={phase !== 'bet'} onChange={event => setShowLines(event.target.checked)} />
                   Show the lines
                 </label>
               )}
             </div>
-            {phase === 'bet' && view.index === 0 && <p className="ibet-intro">Choose how fast to inject and for how long. If the pressure reaches the limit before the last year, you lose your stake.</p>}
-            <IbGraph lines={lines} truth={shown} rent={view.field.rent} rateMax={rateMax} bet={result || bet}
-              locked={phase !== 'bet'} showLines={showLines} progress={run ? run.year : null} onChange={onDrag} />
+            {phase !== 'result' && view.index === 0 && <p className="ibet-intro">Choose how fast to inject and for how long. If the pressure reaches the limit before the last year, you lose your stake.</p>}
+            <IbGraph lines={lines} cut={showLines ? cut : null} truth={shown} rent={view.field.rent} rateMax={rateMax} bet={made}
+              locked={phase !== 'bet'} run={run} endYear={result ? result.endYear : 0} onChange={onDrag} />
             <p className="ibet-caption">{shown
               ? 'The dark line is the limit of the real field. A bet above it cracks the rock.'
-              : `Each line is a field that fits the data. One of them can be close to the real one. The first ${view.field.rent} m³ of each day pay for the site.`}</p>
+              : <React.Fragment>{showLines && <React.Fragment>Each line is the limit of a field that fits the data. Your bet cracks <strong>{crossed} of {IB_LINES}</strong>. </React.Fragment>}The first {view.field.rent} m³ of each day pay for the site.</React.Fragment>}</p>
             {phase !== 'result' && (
               <div className="ibet-controls">
                 <div className="ibet-sliders">
@@ -825,7 +931,7 @@ const InjectionBetPage = () => {
                 </div>
                 <div className="ibet-send">
                   <fieldset className="ibet-stake" disabled={phase !== 'bet'}>
-                    <legend>Stake {ibChips(chips * stake)} chips, win up to {ibChips(chips * stake * 2)}</legend>
+                    <legend>Stake {staked} chips, win up to {Math.round(staked * (InjectionBet.PAYOUT - 1))}</legend>
                     {InjectionBet.STAKES.map(value => (
                       <label key={value}>
                         <input type="radio" name="ibet-stake" checked={stake === value} onChange={() => setStake(value)} />
@@ -840,7 +946,7 @@ const InjectionBetPage = () => {
             )}
           </section>
 
-          {phase === 'result' && <IbResult result={result} last={view.index === view.field.count - 1} onNext={next} />}
+          {phase === 'result' && <IbResult result={result} wise={wise} last={view.index === view.field.count - 1} onNext={next} />}
         </div>
       )}
       <IbAbout />

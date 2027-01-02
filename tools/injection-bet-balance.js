@@ -5,7 +5,6 @@
 const { Worker, isMainThread, parentPort, workerData } = require('worker_threads');
 const B = require('../injection-bet-engine.js');
 
-const STAKE = 0.25;
 const SAMPLES = 300;                 // possible fields for the bet of a player
 const SUBSETS = Array.from({ length: 32 }, (_, mask) => B.KEYS.filter((_, i) => mask & (1 << i)));
 
@@ -24,43 +23,61 @@ const median = list => {
   return (sorted[(sorted.length - 1) >> 1] + sorted[sorted.length >> 1]) / 2;
 };
 
-// The expected share of the careful bet when the player has a set of clues, before the readings are known.
+// What a player can expect from a list of possible fields: the careful bet, the best stake for it and the mean growth
+// (the mean of the logarithm of the chips after the bet, divided by the chips before it).
+const outlook = (list, rent) => {
+  const bet = B.careful(list, rent);
+  const growth = B.STAKES.map(() => 0);
+  list.forEach(values => {
+    const held = B.safeRate(values, bet.years) >= bet.rate * (1 - 1e-12);
+    const share = held ? Math.max(0, (bet.rate - rent) * bet.years * B.YEAR_DAYS) / B.best(values, rent).net : 0;
+    B.STAKES.forEach((stake, k) => { growth[k] += Math.log(1 + stake * (held ? B.PAYOUT * share - 1 : -1)) / list.length; });
+  });
+  const top = growth.indexOf(Math.max(...growth));
+  return { rate: bet.rate, years: bet.years, share: bet.share, stake: B.STAKES[top], growth: growth[top] };
+};
+
+// The expected outlook when the player has a set of clues, before the readings are known.
 const value = (spec, keys, { readings = 40, samples = 300, seed = 7 } = {}) => {
   const random = mulberry(seed);
   const shapes = Array.from({ length: samples }, () => B.KEYS.map(() => gauss(random)));
   const count = keys.length ? readings : 1;
-  let total = 0;
+  let share = 0;
+  let growth = 0;
+  let stake = 0;
   for (let r = 0; r < count; r++) {
-    const data = {};
-    B.KEYS.forEach(key => {
+    const data = B.KEYS.map(key => {
       const spread = gauss(random);
-      const reading = keys.includes(key)
+      return B.posterior(spec, key, keys.includes(key)
         ? Math.log(spec.medians[key]) + Math.hypot(spec.sigma[key], spec.noise[key]) * spread
-        : null;
-      data[key] = B.posterior(spec, key, reading);
+        : null);
     });
-    const fields = shapes.map(w => {
+    const look = outlook(shapes.map(w => {
       const values = {};
-      B.KEYS.forEach((key, i) => { values[key] = Math.exp(data[key].mu + data[key].sigma * w[i]); });
+      B.KEYS.forEach((key, i) => { values[key] = Math.exp(data[i].mu + data[i].sigma * w[i]); });
       return values;
-    });
-    total += B.careful(fields, spec.rent).share;
+    }), spec.rent);
+    share += look.share / count;
+    growth += look.growth / count;
+    stake += look.stake / count;
   }
-  return total / count;
+  return { share, growth, stake };
 };
 
 const cost = (keys, chips = 100) => keys.reduce((sum, key) => sum + B.priceOf(key, chips), 0) / chips;
 
-// The wise player: for each field, the set of clues with the highest expected end result.
+// The wise player: for each field, the set of clues with the highest mean growth after the price.
 const plan = (spec, options) => {
   const values = SUBSETS.map(keys => value(spec, keys, options));
-  const scores = SUBSETS.map((keys, i) => (1 - cost(keys)) * (1 + STAKE * (3 * values[i] - 1)));
+  const scores = SUBSETS.map((keys, i) => Math.log(1 - cost(keys)) + values[i].growth);
   const top = scores.indexOf(Math.max(...scores));
-  const single = B.KEYS.map(key => values[SUBSETS.findIndex(set => set.length === 1 && set[0] === key)]);
+  const order = scores.map((_, i) => i).sort((a, b) => scores[b] - scores[a]);
+  const singles = B.KEYS.map(key => SUBSETS.findIndex(set => set.length === 1 && set[0] === key));
+  const single = singles.map(i => scores[i]);
   return {
-    keys: SUBSETS[top], score: scores[top], none: values[0], with: values[top], all: values[31], single,
+    keys: SUBSETS[top], none: values[0], with: values[top], all: values[31], single,
+    scores: { none: scores[0], top: scores[top], all: scores[31], second: [SUBSETS[order[1]].join('+') || 'none', scores[order[1]]] },
     bestTest: B.KEYS[single.indexOf(Math.max(...single))],
-    gains: B.KEYS.map((key, i) => (1 - cost([key])) * (1 + STAKE * (3 * single[i] - 1)) - scores[0]),
   };
 };
 
@@ -76,21 +93,18 @@ const timidBet = (lines, rent) => {
   return pick;
 };
 
+const look = (game, spec) => outlook(game.lines(SAMPLES), spec.rent);
 const players = (plans, fields) => ({
-  'Wise': (game, i) => {
-    plans[i].keys.forEach(game.test);
-    return { ...B.careful(game.lines(SAMPLES), fields[i].rent), stake: STAKE };
-  },
-  'Wise without clues': (game, i) => ({ ...B.careful(game.lines(SAMPLES), fields[i].rent), stake: STAKE }),
-  'All clues': (game, i) => {
-    B.KEYS.forEach(game.test);
-    return { ...B.careful(game.lines(SAMPLES), fields[i].rent), stake: STAKE };
-  },
+  'Wise': (game, i) => { plans[i].keys.forEach(game.test); return look(game, fields[i]); },
+  'Wise, stake 20 %': (game, i) => { plans[i].keys.forEach(game.test); return { ...look(game, fields[i]), stake: B.STAKES[0] }; },
+  'Without clues': (game, i) => look(game, fields[i]),
+  'Without, stake 80 %': (game, i) => ({ ...look(game, fields[i]), stake: B.STAKES[2] }),
+  'All clues': (game, i) => { B.KEYS.forEach(game.test); return look(game, fields[i]); },
   'Middle': (game, i) => {
     const { years } = B.best(fields[i].medians, fields[i].rent);
-    return { years, rate: B.safeRate(fields[i].medians, years), stake: STAKE };
+    return { years, rate: B.safeRate(fields[i].medians, years), stake: B.STAKES[1] };
   },
-  'Timid': (game, i) => ({ ...timidBet(game.lines(500), fields[i].rent), stake: STAKE }),
+  'Timid': (game, i) => ({ ...timidBet(game.lines(500), fields[i].rent), stake: B.STAKES[1] }),
   'Random': (game, i, random) => ({
     years: B.YEARS_MIN + Math.floor(random() * (B.YEARS_MAX - B.YEARS_MIN + 1)),
     rate: random() * game.view().field.rateMax,
@@ -105,7 +119,7 @@ const play = (fields, bettor, games) => {
   let share = 0;
   let count = 0;
   for (let seed = 1; seed <= games; seed++) {
-    const game = B.create(seed, fields, { careful: false });
+    const game = B.create(seed, fields);
     for (let i = 0; i < fields.length; i++) {
       const choice = bettor(game, i, random);
       const result = game.bet({ rate: choice.rate, years: choice.years, stake: choice.stake });
@@ -121,23 +135,24 @@ const play = (fields, bettor, games) => {
 // The share of real values inside the shown range, before and after a clue.
 const coverage = (fields, games) => {
   const out = fields.map(() => B.KEYS.map(() => [0, 0]));
+  const seen = fields.map(() => B.KEYS.map(() => 0));
   for (let seed = 1; seed <= games; seed++) {
-    const game = B.create(seed, fields, { careful: false });
+    const game = B.create(seed, fields);
     for (let i = 0; i < fields.length; i++) {
       const before = game.view().ranges;
-      // Only four clues are sure to be affordable in one field, so the fifth is from the other games.
-      const keys = B.KEYS.filter((_, k) => k !== seed % B.KEYS.length);
-      keys.forEach(game.test);
+      // Late in the game the chips are not enough for all clues, so each game starts with another one.
+      B.KEYS.forEach((_, k) => game.test(B.KEYS[(k + seed) % B.KEYS.length]));
       const after = game.view().ranges;
       const { truth } = game.bet({ rate: 0, years: B.YEARS_MIN, stake: B.STAKES[0] });
       B.KEYS.forEach((key, k) => {
         const inside = range => (truth[key] >= range.low && truth[key] <= range.high ? 1 : 0);
         out[i][k][0] += inside(before[key]) / games;
-        if (after[key].tested) out[i][k][1] += inside(after[key]) / (games * 0.8);
+        if (after[key].tested) { out[i][k][1] += inside(after[key]); seen[i][k]++; }
       });
       game.next();
     }
   }
+  out.forEach((row, i) => row.forEach((pair, k) => { pair[1] /= seen[i][k]; }));
   return out;
 };
 
@@ -149,7 +164,7 @@ const report = (fields = B.FIELDS, games = 2000, options) => {
   return { plans, rows, years };
 };
 
-module.exports = { value, plan, play, players, report, coverage, median };
+module.exports = { value, outlook, plan, play, players, report, coverage, median };
 
 // ---- each slow job runs in its own thread, so the tool finishes in less than a minute
 const jobs = {
@@ -173,17 +188,21 @@ const main = async () => {
   const rows = {};
   names.forEach((name, i) => { rows[name] = results[i]; });
   const years = B.FIELDS.map(spec => B.best(spec.medians, spec.rent));
-  console.log(`${games} games for each player, stake ${STAKE * 100} % (random: all stakes). Start: ${B.START_CHIPS} chips.\n`);
-  console.log('player               median end   mean end   bets held   share of best when held');
-  Object.entries(rows).forEach(([name, row]) => console.log(
-    `${name.padEnd(20)} ${row.median.toFixed(0).padStart(10)} ${row.mean.toFixed(0).padStart(10)} ${(100 * row.held).toFixed(0).padStart(9)} % ${(100 * row.share).toFixed(0).padStart(12)} %`));
-  console.log('\nfield    best years (medians)  rate    expected share: no clue  Wise  all   Wise buys                best single clue');
+  const f2 = x => x.toFixed(2).padStart(5);
+  console.log(`${games} games for each player. Start: ${B.START_CHIPS} chips.\n`);
+  console.log('player                 median   low 10 %  high 10 %   bets held   share of best when held');
+  Object.entries(rows).forEach(([name, row]) => {
+    const sorted = row.ends.slice().sort((a, b) => a - b);
+    const at = part => sorted[Math.floor(part * (sorted.length - 1))].toFixed(0).padStart(10);
+    console.log(`${name.padEnd(20)} ${row.median.toFixed(0).padStart(8)} ${at(0.1)} ${at(0.9)} ${(100 * row.held).toFixed(0).padStart(9)} % ${(100 * row.share).toFixed(0).padStart(12)} %`);
+  });
+  console.log('\nfield   best years, rate   growth after prices: none  Wise   all   stake: none  Wise   Wise buys        next best set');
   B.FIELDS.forEach((spec, i) => {
     const p = plans[i];
-    console.log(`${spec.id.padEnd(8)} ${String(years[i].years).padStart(10)} ${years[i].rate.toFixed(0).padStart(14)}    ${p.none.toFixed(2).padStart(18)}  ${p.with.toFixed(2)}  ${p.all.toFixed(2)}  ${(p.keys.join('+') || 'none').padEnd(24)} ${p.bestTest}`);
+    console.log(`${spec.id.padEnd(8)} ${String(years[i].years).padStart(6)} ${years[i].rate.toFixed(0).padStart(8)} ${''.padEnd(18)} ${f2(p.scores.none)} ${f2(p.scores.top)} ${f2(p.scores.all)}  ${f2(p.none.stake).padStart(10)} ${f2(p.with.stake)}   ${p.keys.join('+').padEnd(16)} ${p.scores.second[0]} ${f2(p.scores.second[1])}`);
   });
-  console.log('\nexpected share with one clue (' + B.KEYS.join(', ') + ')');
-  B.FIELDS.forEach((spec, i) => console.log(`${spec.id.padEnd(8)} ${plans[i].single.map(v => v.toFixed(2)).join('  ')}`));
+  console.log('\ngrowth with one clue after its price (' + B.KEYS.join(', ') + ')');
+  B.FIELDS.forEach((spec, i) => console.log(`${spec.id.padEnd(8)} ${plans[i].single.map(f2).join('  ')}`));
   const cover = await covering;
   const all = cover.flat(2).map(x => 100 * x);
   console.log(`\ncoverage of the ranges, before and after a clue: ${Math.min(...all).toFixed(1)} % to ${Math.max(...all).toFixed(1)} % (target 80 ± 1.5)`);

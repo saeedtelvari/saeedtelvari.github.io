@@ -57,6 +57,8 @@ https.get('https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.5/babel.
     const storageMapFiles = ['StorageMapPage.jsx'];
     // injection-bet-bundle.js  The injection bet game. Only injection-bet.html loads it, before bundle.js.
     const injectionBetFiles = ['injection-bet-engine.js', 'InjectionBetPage.jsx'];
+    // open-data-bundle.js  The finder for open data. Only open-data.html loads it, before bundle.js.
+    const openDataFiles = ['OpenDataPage.jsx'];
     const simulatorFiles = ['ve2d-model.js', 'sim-block3d.js', 'GuidePage.jsx', 'SimCharts.jsx', 'SimViews.jsx', 'SimFirstRun.jsx', 'SimReport.jsx', 'SimulatorPage.jsx'];
 
     // The site bundle and the story bundle drop the comments and the extra white space. The sources keep both.
@@ -81,6 +83,7 @@ https.get('https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.5/babel.
     const hackathonCombined = compile(hackathonFiles, compact);
 
     const storageMapCombined = compile(storageMapFiles, compact);
+    const openDataCombined = compile(openDataFiles, compact);
 
     const injectionBetCombined = compile(injectionBetFiles, compact);
     fs.writeFileSync('injection-bet-bundle.js', injectionBetCombined, 'utf8');
@@ -88,6 +91,8 @@ https.get('https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.5/babel.
 
     fs.writeFileSync('storage-map-bundle.js', storageMapCombined, 'utf8');
     console.log('✓ Successfully generated storage-map-bundle.js (' + (storageMapCombined.length / 1024).toFixed(1) + ' KB)');
+    fs.writeFileSync('open-data-bundle.js', openDataCombined, 'utf8');
+    console.log('✓ Successfully generated open-data-bundle.js (' + (openDataCombined.length / 1024).toFixed(1) + ' KB)');
     fs.writeFileSync('bundle.js', combined, 'utf8');
     fs.writeFileSync('hackathon-bundle.js', hackathonCombined, 'utf8');
     console.log('✓ Successfully generated hackathon-bundle.js (' + (hackathonCombined.length / 1024).toFixed(1) + ' KB)');
@@ -174,7 +179,8 @@ https.get('https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.5/babel.
       ['simulator', 'simulator', [simulatorCombined, combined]],
       ['hackathon', 'hackathon', [hackathonCombined, combined]],
       ['storage map', 'storage-map', [storageMapCombined, combined]],
-      ['injection bet', 'injection-bet', [injectionBetCombined, combined]]
+      ['injection bet', 'injection-bet', [injectionBetCombined, combined]],
+      ['open data', 'open-data', [openDataCombined, combined]]
     ];
     try {
       for (const [name, page, bundles] of pages) {
