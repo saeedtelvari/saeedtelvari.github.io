@@ -63,7 +63,10 @@ html:root.site-game .app-header--site.is-scrolled .app-header__bar { background:
 
 /* ---- the title and the sheets (one tab for each site) */
 .sg-top { display: flex; flex-direction: column; padding: 8px var(--gutter) 0; }
+.sg-title { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .sg .sg-top h1 { font: 700 25px/1.2 var(--sg-type); font-stretch: 82%; }
+.sg .sg-how-button { flex: none; min-height: 36px; padding: 0 11px; border: 1.5px solid var(--sg-ink); border-radius: 4px; background: transparent; font-size: 14px; font-weight: 700; line-height: 1.2; white-space: nowrap; cursor: pointer; }
+.sg .sg-how-button:hover { background: var(--sg-faint); }
 .sg-tabs { display: flex; gap: 2px; margin: 2px calc(-1 * var(--gutter)) 0; padding: 0 var(--gutter); overflow-x: auto; scrollbar-width: none; position: relative; }
 .sg-tabs::-webkit-scrollbar { display: none; }
 .sg .sg-tab { display: flex; flex: none; flex-direction: column; align-items: flex-start; justify-content: center; gap: 4px; min-height: 48px; padding: 4px 9px 5px; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--sg-soft); font-size: 15px; font-weight: 600; font-stretch: 90%; line-height: 1.2; white-space: nowrap; cursor: pointer; }
@@ -96,15 +99,17 @@ html:root.site-game .app-header--site.is-scrolled .app-header__bar { background:
 .sg-picture { position: relative; height: clamp(216px, min(74vw, 40svh), 470px); min-width: 0; overflow: hidden; touch-action: manipulation; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
 .sg-canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
 /* A well: its letter, and a place to hold it that reaches down the rod to the rock. */
-.sg-tag { position: absolute; top: 0; left: 0; z-index: 1; width: 44px; cursor: pointer; pointer-events: none; }
-.sg-tag i { position: absolute; bottom: -1px; left: 0; width: 44px; height: 44px; border-radius: 50%; pointer-events: auto; }
-.sg .sg-tag button { pointer-events: auto; }
-.sg-tag.is-movable { cursor: grab; }
-/* In an earlier year a drag gets an answer too, so the page must not scroll under it. */
-.sg-tag.is-movable button, .sg-tag.is-movable i, .sg-tag.is-past button, .sg-tag.is-past i { touch-action: none; }
-.sg-tag.is-movable:active { cursor: grabbing; }
+.sg-tag { position: absolute; top: 0; left: 0; z-index: 1; width: 0; height: 0; pointer-events: none; }
+.sg-tag i, .sg .sg-tag button { position: absolute; display: block; pointer-events: auto; cursor: pointer; }
+/* The take areas have the shape of the drawn well: the disc with its name, the cap and the rod
+   below it, and the ring at the foot. The ground beside them is free for a new well. */
+.sg-tag__rod { top: -8px; left: -5px; width: 10px; height: calc(var(--rod, 0px) + 8px); }
+.sg-tag__foot { top: calc(var(--rod, 0px) - 14px); left: -14px; width: 28px; height: 28px; border-radius: 50%; }
+.sg .sg-tag .sg-tag__head { top: -34px; left: -13px; display: flex; align-items: center; justify-content: center; width: 26px; height: 26px; padding: 0; border: 0; border-radius: 50%; background: none; }
+.sg-tag.is-movable i, .sg .sg-tag.is-movable button { cursor: grab; }
+.sg-tag.is-movable :active { cursor: grabbing; }
+.sg-tag.is-movable i, .sg .sg-tag.is-movable button, .sg-tag.is-past i, .sg .sg-tag.is-past button { touch-action: none; }
 .sg-tag.is-chosen { z-index: 2; }
-.sg .sg-tag button { position: absolute; top: -12px; left: 0; display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; padding: 0; border: 0; background: none; cursor: inherit; }
 .sg-tag span { display: flex; align-items: center; justify-content: center; width: 22px; height: 22px; border: 1.5px solid var(--sg-ink); border-radius: 50%; background: rgba(244, 247, 248, .95); font-size: 13px; font-weight: 700; line-height: 1; }
 .sg-tag.is-chosen span { background: var(--sg-ink); color: var(--sg-sheet); }
 .sg .sg-tag button:focus-visible { outline: none !important; }
@@ -163,6 +168,8 @@ html:root.site-game .app-header--site.is-scrolled .app-header__bar { background:
 .sg-message .sg-message__tap { fill: none; stroke: var(--sg-ink); stroke-width: 1.7; }
 .sg-message .sg-message__dot { fill: var(--sg-ink); stroke: none; }
 .sg-message .sg-message__mark { fill: none; stroke: #fff; stroke-width: 1.7; stroke-linecap: round; }
+.sg .sg-link { display: inline-flex; align-items: center; min-height: 32px; padding: 0 2px; border: 0; background: none; color: var(--sg-co2); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.sg-message .sg-link { flex: none; margin-left: auto; font-size: 14px; }
 
 /* ---- the buttons */
 .sg .sg-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 17px; border: 1.5px solid var(--sg-ink); border-radius: 4px; background: transparent; color: var(--sg-ink); font-size: 15px; font-weight: 700; line-height: 1.2; cursor: pointer; }
@@ -175,10 +182,15 @@ html:root.site-game .app-header--site.is-scrolled .app-header__bar { background:
 .sg .sg-btn.sg-btn--fast[aria-pressed="true"]:not(:disabled) { background: var(--sg-ink); color: var(--sg-sheet); }
 .sg-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .sg-actions .sg-btn--main, .sg-actions [data-focus="run"] { flex: 1 1 auto; }
-/* The stop button has its own row. The row is there before the button shows. */
-.sg-actions .sg-btn--stop { flex-basis: 100%; }
-.sg .sg-btn--stop.is-not-yet { visibility: hidden; }
-.sg-stage > .sg-actions { padding: 2px var(--gutter) 4px; }
+/* The run buttons: two rows. Start and Stop in the first one, Pause and the speed in the second. */
+.sg-run { display: grid; gap: 8px; }
+.sg-run__top { display: flex; min-height: 44px; }
+.sg-run__top .sg-btn { flex: 1 1 auto; }
+.sg .sg-run__note { display: flex; flex: 1; align-items: center; color: var(--sg-soft); font-size: 14px; line-height: 1.3; }
+.sg-run__row { display: flex; flex-wrap: wrap; gap: 8px; }
+.sg-run__row [data-focus="run"] { flex: 1 1 auto; }
+.sg .sg-btn.is-off { opacity: .38; cursor: default; }
+.sg-stage > .sg-run { padding: 2px var(--gutter) 4px; }
 .sg-stage > .sg-loss { padding: 4px var(--gutter) 8px; }
 
 /* ---- the task, the wells and the fault: the margin of the map */
@@ -246,11 +258,54 @@ html:root.site-game .app-header--site.is-scrolled .app-header__bar { background:
 .sg-goals li.is-missed { color: var(--sg-soft); text-decoration: line-through; text-decoration-thickness: 1px; }
 .sg .sg-unit { margin-top: 6px; color: var(--sg-soft); font-size: 13px; }
 
+/* ---- the guided game and the first question: a note in the margin of the map */
+.sg-guide, .sg-ask { position: relative; margin-bottom: 14px; padding: 8px 0 10px; border-top: 2px solid var(--sg-ink); border-bottom: 1px solid var(--sg-line); }
+.sg .sg-guide__count { min-height: 32px; padding-right: 190px; color: var(--sg-soft); font-size: 13.5px; font-weight: 600; line-height: 32px; }
+.sg-guide__tools { position: absolute; top: 8px; right: 0; display: flex; gap: 14px; }
+.sg .sg-guide__tools .sg-link { font-size: 13.5px; font-weight: 600; }
+.sg .sg-guide h2, .sg .sg-ask h2 { font: 700 19px/1.25 var(--sg-type); font-stretch: 88%; text-wrap: balance; }
+.sg .sg-guide__text, .sg .sg-ask p { margin-top: 4px; font-size: 15px; line-height: 1.4; }
+.sg .sg-guide__act { margin-top: 5px; font-size: 15px; font-weight: 700; line-height: 1.35; }
+.sg .sg-guide__wrong { color: var(--sg-danger-ink); font-weight: 600; line-height: 1.35; }
+.sg .sg-guide__news { display: none; }
+.sg .sg-guide__next { margin-top: 8px; }
+.sg-ask .sg-actions { flex-wrap: nowrap; margin-top: 10px; }
+.sg .sg-ask .sg-actions .sg-btn { flex: 1 1 auto; padding-right: 8px; padding-left: 8px; font-size: 14px; }
+.sg-game > .sg-ask { margin: 6px var(--gutter) 2px; }
+/* The control that the guide talks about. */
+.sg .sg-target { outline: 2px dashed var(--sg-co2); outline-offset: 3px; }
+/* The site removes the outline of a focused control. The outline of the guide must stay. */
+.sg button.sg-target:focus:not(:focus-visible) { outline: 2px dashed var(--sg-co2) !important; }
+.sg-guide__step { position: relative; }
+.sg .sg-guide__stored { margin-top: 2px; color: var(--sg-soft); font-size: 14px; }
+.sg-guide__stored strong { color: var(--sg-ink); font-size: 17px; }
+/* On a small screen the guide is compact: Next stands beside its sentence. The news of the game
+   takes the place of the text, and the message line is for a screen reader only. */
+.sg-game.is-compact .sg-guide { margin-bottom: 8px; padding: 3px 0 5px; }
+.sg-game.is-compact .sg-guide__tools { top: 3px; }
+.sg .sg-game.is-compact .sg-guide__count { min-height: 28px; line-height: 28px; }
+.sg-game.is-compact .sg-guide h2 { font-size: 16.5px; }
+.sg-game.is-compact .sg-guide__text { margin-top: 1px; font-size: 14px; line-height: 1.32; }
+.sg-game.is-compact .sg-guide__act { margin-top: 2px; font-size: 14px; }
+.sg-game.is-compact .sg-guide__step.has-next .sg-guide__act { display: flex; align-items: center; min-height: 36px; padding-right: 78px; }
+.sg-game.is-compact .sg-guide__next { position: absolute; right: 0; bottom: 0; min-height: 36px; margin: 0; }
+.sg-game.is-compact .sg-guide__news { display: block; margin-top: 2px; color: var(--sg-danger-ink); font-size: 14px; font-weight: 600; line-height: 1.3; }
+.sg-game.is-compact .sg-guide__news .sg-link { margin-left: 8px; min-height: 0; }
+.sg-game.is-compact .sg-guide.has-news .sg-guide__text { display: none; }
+.sg-game.is-compact.is-guided .sg-stage > .sg-message { position: absolute; width: 1px; min-height: 0; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); }
+/* On a narrow screen the guide stands between the year line and the buttons. */
+.sg-game.is-narrow .sg-stage > .sg-guide { margin: 0 var(--gutter) 4px; }
+
 /* ---- a loss, and the result */
 .sg .sg-loss h3 { color: var(--sg-danger-ink); font: 700 19px/1.3 var(--sg-type); text-wrap: balance; }
 .sg .sg-loss p { margin-top: 5px; line-height: 1.4; }
 .sg-loss .sg-actions { margin-top: 12px; }
-.sg .sg-loss .sg-why { margin-top: 10px; color: var(--sg-soft); font-size: 13.5px; }
+/* On a narrow screen the buttons of a loss are first. After the press, the page shows the plan
+   again: the place of the button then holds a line of text, not Start. So a double tap does no harm. */
+.sg-game.is-narrow .sg-stage > .sg-loss { display: flex; flex-direction: column; }
+.sg-game.is-narrow .sg-stage > .sg-loss .sg-actions { order: -1; margin: 0 0 10px; }
+.sg .sg-loss .sg-why { margin-top: 8px; color: var(--sg-soft); font-size: 13.5px; }
+.sg-why .sg-link { margin-right: 10px; }
 
 .sg .sg-result h3 { font: 700 27px/1.2 var(--sg-type); font-stretch: 86%; }
 .sg-tray { display: block; width: 240px; max-width: 100%; height: 48px; margin-top: 8px; overflow: visible; }
@@ -289,16 +344,96 @@ html:root.site-game .app-header--site.is-scrolled .app-header__bar { background:
   .sg-result * { animation: none !important; }
 }
 
-/* ---- below the game: the legend of the block, and the physics */
-.sg-more { position: relative; isolation: isolate; display: grid; gap: 40px 64px; padding: 40px max(16px, calc((100% - 1180px) / 2)) 56px; border-top: 1px solid var(--sg-line); }
+/* ---- below the game: how to play, and what is real. One column, in reading order. */
+.sg-more { position: relative; isolation: isolate; padding: 40px max(16px, calc((100% - 960px) / 2)) 56px; border-top: 1px solid var(--sg-line); }
 /* Very faint contour lines behind the text, as on the sheet around the block. Static. */
 .sg-contours { position: absolute; inset: 0; z-index: -1; pointer-events: none; }
 .sg-contours path { fill: none; stroke: rgba(42, 41, 71, .075); stroke-width: 1.1; stroke-linecap: round; }
-.sg .sg-more h2 { font: 700 22px/1.2 var(--sg-type); font-stretch: 88%; }
-.sg .sg-more h3 { margin-top: 18px; font: 700 16px/1.3 var(--sg-type); }
-.sg .sg-key ul { display: grid; gap: 10px; margin-top: 16px; }
+.sg .sg-more h2 { font: 700 26px/1.2 var(--sg-type); font-stretch: 88%; }
+.sg .sg-more h3 { margin-top: 30px; padding-top: 14px; border-top: 1px solid var(--sg-line); font: 700 19px/1.3 var(--sg-type); }
+.sg .sg-more h4 { font: 700 16px/1.3 var(--sg-type); }
+.sg .sg-more p { margin-top: 8px; max-width: 68ch; }
+.sg-more [id] { scroll-margin-top: calc(var(--site-header-h) + 10px); }
+.sg-patterns { position: absolute; }
+.sg-how__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 20px; }
+.sg-how__job { display: grid; align-items: start; gap: 18px 28px; grid-template-columns: minmax(0, 1fr) minmax(0, 420px); }
+.sg .sg-how__job h3 { margin-top: 18px; padding-top: 0; border: 0; }
+.sg-how__job .sg-cut { margin-top: 18px; }
+.sg .sg-steps { display: grid; gap: 20px; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 14px 0 0; padding: 0; list-style: none; }
+.sg .sg-steps h4 { margin-top: 8px; }
+.sg .sg-steps p { margin-top: 3px; font-size: 14px; line-height: 1.4; }
+.sg .sg-how__guide { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; max-width: none; margin-top: 18px; color: var(--sg-soft); font-size: 13.5px; }
+.sg-key ul { display: grid; gap: 10px 24px; grid-template-columns: repeat(auto-fill, minmax(min(250px, 100%), 1fr)); margin-top: 14px; }
 .sg .sg-key li { display: flex; align-items: center; gap: 14px; line-height: 1.3; }
-.sg .sg-key > p { max-width: 46ch; margin-top: 16px; color: var(--sg-soft); }
+.sg .sg-key p { color: var(--sg-soft); }
+.sg-rulelist { display: grid; gap: 14px; margin-top: 14px; }
+.sg .sg-rulelist li { display: grid; align-items: start; gap: 18px; grid-template-columns: 180px minmax(0, 1fr); padding: 6px 8px; margin: 0 -8px; border-radius: 4px; }
+.sg .sg-rulelist li.is-marked { background: var(--sg-faint); box-shadow: 0 0 0 2px var(--sg-co2); }
+.sg .sg-rulelist li h3 { margin: 0; padding: 0; border: 0; font-size: 17px; }
+.sg .sg-rulelist li p { margin-top: 4px; line-height: 1.4; }
+.sg .sg-rulelist .sg-avoid { color: var(--sg-soft); }
+.sg .sg-marklist { margin-top: 10px; }
+.sg .sg-marklist li { display: flex; align-items: center; gap: 10px; min-height: 28px; line-height: 1.3; }
+.sg .sg-habits li, .sg .sg-about li { position: relative; margin-top: 7px; padding-left: 16px; max-width: 68ch; }
+.sg-habits li::before, .sg-about li::before { content: ''; position: absolute; top: .6em; left: 1px; width: 5px; height: 5px; border-radius: 50%; background: var(--sg-soft); }
+.sg-controls { margin: 4px 0 0; max-width: 68ch; }
+.sg-controls dt { margin-top: 10px; font-weight: 700; }
+.sg-controls dd { margin: 2px 0 0; }
+.sg-hints { max-width: 68ch; margin-top: 12px; border-bottom: 1px solid var(--sg-line); }
+.sg-hints details { border-top: 1px solid var(--sg-line); }
+.sg-hints summary { display: flex; align-items: center; justify-content: space-between; min-height: 44px; font-weight: 700; list-style: none; cursor: pointer; }
+.sg-hints summary::-webkit-details-marker { display: none; }
+.sg-hints summary::after { content: '+'; color: var(--sg-soft); font-size: 20px; font-weight: 400; }
+.sg-hints details[open] summary::after { content: '\2212'; }
+.sg .sg-hints p { margin: 0; padding-bottom: 10px; }
+.sg-about { margin-top: 52px; padding-top: 22px; border-top: 2px solid var(--sg-ink); }
+.sg .sg-about h3 { margin-top: 18px; padding-top: 0; border: 0; font-size: 16px; }
+.sg .sg-about > p { margin-top: 16px; font-weight: 600; }
+.sg .sg-about__links { display: flex; flex-wrap: wrap; gap: 4px 28px; max-width: none; margin-top: 8px; }
+.sg-about__links a { display: inline-flex; align-items: center; min-height: 44px; }
+
+/* The cuts of "How to play": the colours of the block and of the key. */
+.sg-cut { display: block; width: 100%; height: auto; }
+.sg-cut--plain { overflow: visible; }
+.sg-cut text { fill: var(--sg-ink); font: 600 11px var(--sg-type); }
+.sg-cut--big text { font-size: 6.4px; }
+.sg-cut--gauge { max-width: 420px; margin-top: 10px; }
+.sg-cut--gauge text { font-size: 10px; }
+.sg-cut .sg-cut__on { fill: #fff; }
+.sg-cut__sea { fill: #cfe0e8; }
+.sg-cut__deep { fill: #ecdbe0; }
+.sg-cut__line { fill: none; stroke: rgba(42, 41, 71, .55); stroke-width: .7; }
+.sg-cut__co2 { fill: #2f7890; stroke: #123f52; stroke-width: .8; }
+.sg-cut__well path { fill: none; stroke: #565c75; stroke-width: 3; }
+.sg-cut__well ellipse { fill: #f4f7f8; stroke: var(--sg-ink); stroke-width: .9; }
+.sg-cut__well .sg-cut__cap { stroke: var(--sg-danger); stroke-width: 2.2; }
+.sg-cut__pressure ellipse { fill: none; stroke: #a8650f; stroke-width: 1.3; }
+.sg-cut__fault { fill: none; stroke: var(--sg-ink); stroke-width: 2.2; }
+.sg-cut__arrow { fill: none; stroke: var(--sg-ink); stroke-width: 1.4; stroke-linecap: round; }
+.sg-cut__arrow.is-danger { stroke: var(--sg-danger); stroke-width: 2; }
+.sg-cut__hit { fill: none; stroke: var(--sg-danger); stroke-width: 2.2; }
+.sg-cut__old { fill: none; stroke: var(--sg-ink); stroke-width: 1.6; stroke-dasharray: 3 2; }
+.sg-cut__cross circle { fill: #f4f7f8; stroke: var(--sg-ink); stroke-width: 1.2; }
+.sg-cut__cross path { fill: none; stroke: var(--sg-ink); stroke-width: 1.2; }
+.sg-cut__drops { fill: none; stroke: #2f7890; stroke-width: 4; stroke-linecap: round; }
+.sg-cut__licence { fill: none; stroke: var(--sg-ink); stroke-width: 1.5; stroke-dasharray: 5 3; }
+.sg-cut__tap { fill: none; stroke: var(--sg-ink); stroke-width: 1.2; stroke-dasharray: 2.5 2.5; }
+.sg-cut__track { fill: none; stroke: var(--sg-line); stroke-width: 5; stroke-linecap: round; }
+.sg-cut__fill { fill: none; stroke: var(--sg-co2); stroke-width: 5; stroke-linecap: round; }
+.sg-cut__knob { fill: #fff; stroke: var(--sg-ink); stroke-width: 2.5; }
+.sg-cut__gauge { fill: var(--sg-faint); stroke: var(--sg-soft); stroke-width: 1; }
+.sg-cut__level { fill: var(--sg-pressure-deep); }
+.sg-cut__stored { fill: var(--sg-co2); }
+.sg-cut__limit { fill: none; stroke: var(--sg-ink); stroke-width: 2.5; }
+.sg-cut__warnmark { fill: none; stroke: var(--sg-danger); stroke-width: 2; stroke-dasharray: 3 2; }
+
+@media (max-width: 759px) {
+  .sg-how__job { grid-template-columns: minmax(0, 1fr); }
+  .sg-how__job .sg-cut { margin-top: 0; }
+  .sg .sg-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 14px; }
+  .sg .sg-rulelist li { grid-template-columns: 104px minmax(0, 1fr); gap: 12px; }
+}
+
 .sg-swatch { flex: none; overflow: visible; }
 .sg-swatch rect { stroke: rgba(42, 41, 71, .55); stroke-width: 1; }
 .sg-swatch path, .sg-swatch circle, .sg-swatch ellipse { fill: none; stroke: var(--sg-ink); stroke-width: 1.3; stroke-linecap: round; }
@@ -316,12 +451,6 @@ html:root.site-game .app-header--site.is-scrolled .app-header__bar { background:
 .sg-swatch--chalk rect { fill: #e4e8d5; }
 .sg-swatch--chalk path { stroke: rgba(42, 41, 71, .45); stroke-width: 1; }
 .sg-swatch--salt rect { fill: #ecdbe0; }
-.sg-about { max-width: 70ch; }
-.sg .sg-about li { position: relative; margin-top: 7px; padding-left: 16px; }
-.sg-about li::before { content: ''; position: absolute; top: .6em; left: 1px; width: 5px; height: 5px; border-radius: 50%; background: var(--sg-soft); }
-.sg-about > p { margin-top: 16px; font-weight: 600; }
-.sg .sg-about__links { display: flex; flex-wrap: wrap; gap: 4px 28px; margin-top: 8px; }
-.sg-about__links a { display: inline-flex; align-items: center; min-height: 44px; }
 
 /* ---- the narrow page: the header scrolls away, so that the block can stay in view */
 @media not all and (min-width: 1000px) {
@@ -350,11 +479,13 @@ html:root.site-game .app-header--site.is-scrolled .app-header__bar { background:
   .site-game .app-header { position: fixed; }
   .sg-game { --gutter: clamp(18px, 2.2vw, 34px); --side: clamp(318px, 27vw, 404px); --picture: clamp(250px, calc(100svh - var(--site-header-h) - 222px), 790px); }
   .sg-top { flex-direction: row; align-items: flex-end; justify-content: space-between; gap: 24px; padding-top: 6px; }
-  .sg .sg-top h1 { padding-bottom: 7px; font-size: clamp(26px, 2.5vw, 34px); white-space: nowrap; }
+  .sg-title { flex: none; align-items: flex-end; gap: 16px; padding-bottom: 7px; }
+  .sg .sg-top h1 { font-size: clamp(26px, 2.5vw, 34px); white-space: nowrap; }
   .sg-tabs { min-width: 0; margin: 0; padding: 0; }
   .sg .sg-tab { min-height: 52px; font-size: 15.5px; }
   .sg .sg-tab:first-child { margin-left: 0; }
-  .sg-play { display: grid; grid-template-columns: minmax(0, 1fr) var(--side); grid-template-rows: auto auto 1fr; grid-template-areas: 'picture side' 'time side' 'message side'; }
+  /* The site header stays on the screen here, so a scroll stops below it. */
+  .sg-play { scroll-margin-top: var(--site-header-h); display: grid; grid-template-columns: minmax(0, 1fr) var(--side); grid-template-rows: auto auto 1fr; grid-template-areas: 'picture side' 'time side' 'message side'; }
   .sg-stage { display: contents; }
   /* The fade under the fixed block is for the narrow page only. */
   .sg-stage::after { content: none; }
@@ -373,10 +504,10 @@ html:root.site-game .app-header--site.is-scrolled .app-header__bar { background:
   .sg-pace--time { display: none; }
   .sg-time__stored { display: none; }
   .sg .sg-wells { gap: 10px; grid-template-columns: minmax(0, 1fr); }
-  .sg-side > .sg-actions { margin-top: 18px; }
+  .sg-side > .sg-run { margin-top: 18px; }
   .sg-side > .sg-goals { margin-top: auto; }
   .sg .sg-loss h3 { font-size: 23px; }
-  .sg-more { grid-template-columns: minmax(0, 4fr) minmax(0, 7fr); padding: 52px max(32px, calc((100% - 1180px) / 2)) 68px; }
+  .sg-more { padding-top: 52px; padding-bottom: 68px; }
 }
 /* A short wide screen: the margin must still fit beside the block. */
 @media (min-width: 1000px) and (max-height: 860px), (orientation: landscape) and (min-width: 640px) and (max-height: 560px) {
@@ -390,7 +521,7 @@ html:root.site-game .app-header--site.is-scrolled .app-header__bar { background:
   .sg-drill .sg-btn { min-height: 38px; }
   .sg-fault { margin-top: 8px; }
   .sg .sg-nearest { margin-top: 6px; }
-  .sg-side > .sg-actions { margin-top: 10px; }
+  .sg-side > .sg-run { margin-top: 10px; }
   .sg-goals { margin-top: 10px; padding-top: 8px; font-size: 13.5px; }
   .sg .sg-goals li { min-height: 21px; }
   .sg .sg-unit { margin-top: 2px; }
@@ -412,15 +543,18 @@ html:root.site-game .app-header--site.is-scrolled .app-header__bar { background:
 @media (min-width: 1000px) and (max-height: 560px), (orientation: landscape) and (min-width: 640px) and (max-height: 560px) {
   .sg-game { --picture: clamp(150px, calc(100svh - var(--site-header-h) - 128px), 790px); }
   .sg-top { padding-top: 2px; }
-  .sg .sg-top h1 { padding-bottom: 11px; font-size: 20px; }
+  .sg-title { gap: 10px; padding-bottom: 6px; }
+  .sg .sg-top h1 { padding-bottom: 5px; font-size: 19px; }
   .sg .sg-tab { gap: 2px; min-height: 44px; padding-top: 2px; padding-bottom: 3px; }
   .sg-play { grid-template-rows: min-content auto auto 1fr; grid-template-areas: 'picture message' 'picture side' 'time side' '. side'; }
   .sg .sg-message { align-self: start; min-height: 44px; padding: 4px var(--gutter) 4px 6px; font-size: 16px; }
   .sg-side { padding-top: 2px; }
-  .sg-side > .sg-actions, .sg-side > .sg-loss { margin-top: 0; margin-bottom: 12px; }
+  .sg-side > .sg-run, .sg-side > .sg-loss { margin-top: 0; margin-bottom: 12px; }
   .sg-time { padding-top: 0; }
   .sg-time__now .sg-pace--time { display: inline; flex-basis: auto; min-height: 0; font-size: 15px; }
   .sg .sg-pace--task { display: none; }
+  /* In the guided game the message has no line of its own, so the margin starts at the top. */
+  .sg-game.is-guided .sg-play { grid-template-rows: auto auto 1fr; grid-template-areas: 'picture side' 'time side' '. side'; }
 }
 /* On a small low screen the loss panel takes the place of the message, so the margin starts at the top. */
 @media (max-width: 999.98px) and (orientation: landscape) and (min-width: 640px) and (max-height: 560px) {
@@ -435,6 +569,10 @@ html:root.site-game .app-header--site.is-scrolled .app-header__bar { background:
 }
 @media (pointer: coarse) {
   .sg .sg-camera { min-height: 44px; }
+  .sg .sg-tag .sg-tag__head { top: -37px; left: -16px; width: 32px; height: 32px; }
+  .sg-picture { cursor: pointer; }
+  .sg .sg-how-button { min-height: 40px; }
+  .sg .sg-guide__tools .sg-link { min-height: 40px; margin: -4px 0; }
   .sg .sg-remove { min-height: 44px; margin: -14px 0; }
   /* Also on a short screen, where the other rules make this button lower. */
   .sg .sg-drill .sg-btn { min-height: 44px; }
