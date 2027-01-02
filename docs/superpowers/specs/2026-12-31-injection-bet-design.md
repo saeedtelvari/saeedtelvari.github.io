@@ -170,3 +170,47 @@ Quality: text contrast 4.5 or more, 44 px targets on touch screens, visible focu
 4. **Fields of the day.** The page opens with the five fields of the day, the same for all visitors, without a server: the seed comes from the UTC date (`InjectionBet.dailySeed(date)`). `?game=` still wins. At the end: "Copy my result" (date, chips, five small marks and the link) and "Play new fields" (a random seed). The page keeps the first result of the day in `localStorage` (key `injection-bet-v1`), and works without storage.
 
 One field takes less than one minute. The game stays quick and about guesses.
+
+## 6. Changes after the audit of 2027-01-02 (they win over all sections above)
+
+Sa'eed asked for an audit of the whole game and for the fix of each root cause.
+
+### 6.1 Physics
+
+The limit curve, the safe time, the result and the gauge use the same function of time. Before `tDA = 0.0796` this is the infinite-acting formula. After it, this is `t / S + R`. `safeRate` and `safeYears` are exact inverses of `rise`. The tank formula alone gave rock with a low permeability too little time.
+
+### 6.2 Score
+
+- All chips are whole numbers. The player always keeps the last 5 chips (`KEPT_CHIPS`). A clue that leaves fewer than 5 chips is refused (`view().canBuy`).
+- Stakes: 20 %, 50 % or 80 % (`STAKES`). Change for a held bet: `stake × (2.5 × share − 1)` (`PAYOUT`). So 40 % of the best bet gives back the stake.
+- Reason: with the old stakes (10, 25, 50 %) and the old payout of 3, the largest stake was always the best one. Now the best stake depends on the clues.
+- Prices as a percentage of the chips at the start of the field: seismic survey 10, second well 10, core sample 5, well test 8, leak-off test 8. With the old prices, a purchase of almost all clues was the best plan.
+
+Results of the balance tool, 2,000 games for each player, start 100 chips:
+
+| Player | Median end | Bets held |
+| --- | --- | --- |
+| Wise: the clues and the stake with the best mean growth | 308 | 90 % |
+| Wise, but always stake 20 % | 81 | 90 % |
+| Without clues, best stake | 144 | 83 % |
+| Without clues, always stake 80 % | 92 | 83 % |
+| All clues in all fields | 147 | 95 % |
+| Middle | 32 | 49 % |
+| Timid | 62 | 99 % |
+| Random | 5 | 31 % |
+
+The rules that stay true: Wise ends clearly above "without clues" and "all clues". Middle, Timid and Random end below 100. Wise buys 1 to 3 clues, and not the same ones in each field.
+
+### 6.3 Engine contract
+
+- `careful(lines, rent)` finds the exact best bet with an upper bound for each bin of rates. It sorts only the bins that can win. A test compares it with a full sort.
+- `bet()` does not calculate the careful bet. `game.wise()` does this, and only in the phase `result`.
+- `view()` also has `canBuy` and `stakes`. The result has `staked` and no `wise`.
+
+### 6.4 Page
+
+- The rock has static paths. A clue only moves them. Water, gauge and the fill of the rectangle are boxes that change only transform and opacity, so the browser runs the animation without a new drawing.
+- Storage key `injection-bet-v2`: the rules version, the seed, the list of actions of the open game, and the first result of the day. A refresh plays the actions again. Increase `IB_RULES` after each change of the rules or of the fields.
+- Only the first try of the day goes into the copied result.
+- In the run, only Escape, Enter, the space bar or a click ends the animation.
+- The shown calculation uses three digits, so the numbers multiply out.

@@ -401,7 +401,7 @@ const IbSection = React.memo(({ state, flow, run, label }) => {
           </g>
           {cracked && <IbCracks x={mid} y={sandTop + thick / 2} reach={ibClamp(blockWidth * 0.11, 24, 54)} />}
         </svg>
-        {flow && <span ref={yearRef} className="ibet-year" aria-hidden="true" style={{ left: gauge.x + 18, top: (limitY + gauge.base) / 2 - 14 }}>year {ms ? 1 : ibYearOf(flow.endYear)} of {flow.years}</span>}
+        {flow && <span ref={yearRef} className="ibet-year" aria-hidden="true" style={{ left: gauge.x + 18, top: (limitY + gauge.base) / 2 - 14 }}>{`year ${ms ? 1 : ibYearOf(flow.endYear)} of ${flow.years}`}</span>}
       </React.Fragment>
     );
   }
@@ -437,7 +437,7 @@ const IbScale = React.memo(({ width, height, rateMax, rent }) => {
           <text x={left - 7} y={yOf(v) + 5} textAnchor="end">{ibNum(v)}</text>
         </g>
       ))}
-      {(width < 340 ? [0, 10, 20] : [0, 5, 10, 15, 20, 25]).map(v => <text key={v} x={xOf(v)} y={base + 18} textAnchor="middle">{v}</text>)}
+      {(width < 340 ? [0, 10, 20] : width < 420 ? [0, 5, 10, 15, 20] : [0, 5, 10, 15, 20, 25]).map(v => <text key={v} x={xOf(v)} y={base + 18} textAnchor="middle">{v}</text>)}
       <text x={end + 6} y={base + 18} textAnchor="end">30 years</text>
       <text x="2" y="14">m³ of water a day</text>
       <line x1={left} x2={end} y1={yOf(rent)} y2={yOf(rent)} className="ibet-rent" />

@@ -141,7 +141,7 @@ test('careful() finds the rate and the years with the best expected share', () =
 });
 
 test('8 values in 10 are inside each range, before and after a clue', () => {
-  const out = coverage(B.FIELDS, 20000);
+  const out = coverage(B.FIELDS, 30000);
   out.forEach((field, i) => field.forEach((pair, k) => pair.forEach((value, when) => {
     assert.ok(Math.abs(value - 0.8) <= 0.015, `${B.FIELDS[i].id} ${B.KEYS[k]} ${when ? 'after' : 'before'} the clue: ${value}`);
   })));

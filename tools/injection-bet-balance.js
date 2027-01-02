@@ -140,8 +140,8 @@ const coverage = (fields, games) => {
     const game = B.create(seed, fields);
     for (let i = 0; i < fields.length; i++) {
       const before = game.view().ranges;
-      // Late in the game the chips are not enough for all clues, so each game starts with another one.
-      B.KEYS.forEach((_, k) => game.test(B.KEYS[(k + seed) % B.KEYS.length]));
+      // The chips are enough for all clues in only one field, so each game buys them in another field.
+      if (seed % fields.length === i) B.KEYS.forEach(game.test);
       const after = game.view().ranges;
       const { truth } = game.bet({ rate: 0, years: B.YEARS_MIN, stake: B.STAKES[0] });
       B.KEYS.forEach((key, k) => {
@@ -180,7 +180,7 @@ const inThread = (job, data) => new Promise((resolve, reject) => {
 
 const main = async () => {
   const games = Number(process.argv[2]) || 2000;
-  const coverGames = Math.max(games, 20000);
+  const coverGames = Math.max(games, 30000);
   const covering = inThread('coverage', { games: coverGames });
   const plans = await Promise.all(B.FIELDS.map((_, i) => inThread('plan', { i })));
   const names = Object.keys(players(plans, B.FIELDS));
