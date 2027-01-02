@@ -31,6 +31,8 @@ const checkStorageSites = data => {
     if (typeof site.pilot !== 'boolean') bad('pilot must be true or false');
     if (site.since && site.until && String(site.since) > String(site.until) && !String(site.since).startsWith(String(site.until))) bad('since is after until');
     if (site.status === 'operating' && !site.since) bad('an operating site needs since');
+    // The charts show a site in construction at its planned year. A year in the past is an old plan, so look for the new one or remove it.
+    if ('expected' in site && !(site.status === 'construction' && Number.isInteger(site.expected) && site.expected >= Number(String(data.updated).slice(0, 4)))) bad('expected is the planned start year of a site in construction, not in the past');
     if (site.status === 'planned' ? !STAGES.includes(site.stage) : site.stage) bad(`only a planned site has a stage: ${STAGES.join(', ')}`);
     for (const key of ['rateMt', 'capacityMt']) if (key in site && !(site[key] > 0)) bad(`${key} must be a number, in million tonnes`);
     if (site.storedTonnes && !isDate(site.storedTo)) bad('storedTonnes needs storedTo');

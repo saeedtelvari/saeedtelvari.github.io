@@ -1,0 +1,4186 @@
+{
+ "checked": "2026-12-31",
+ "entries": [
+  {
+   "id": "sleipner-2019-benchmark",
+   "name": "Sleipner 2019 benchmark model",
+   "place": "North Sea, Norway",
+   "publisher": "Equinor and Sleipner licence partners (CO2DataShare)",
+   "kind": "co2-site",
+   "has": {
+    "grid": "Simulation grid with rock properties, ECLIPSE and RESCUE",
+    "maps": "Depth surfaces, velocity maps, 2010 plume outlines and feeder polygons",
+    "wells": "Wells 15/9-A-16 (injector) and 15/9-13: paths, picks, logs",
+    "seismic": null,
+    "injection": null,
+    "lab": null
+   },
+   "size": {
+    "text": "48 MB",
+    "bytes": 48344880,
+    "basis": "sum"
+   },
+   "formats": [
+    "ECLIPSE grid",
+    "RESCUE grid",
+    "ZIP"
+   ],
+   "licence": {
+    "name": "Sleipner CO₂ Reference Dataset License",
+    "url": "https://co2datashare.org/view/license/5c681b1f-04af-4c09-8ec0-febb16ce6fc8",
+    "commercial": "yes",
+    "changed": "yes",
+    "credit": "yes",
+    "note": "You can use and adapt the data, also commercially. You cannot sell it. Credit the Sleipner Group."
+   },
+   "access": {
+    "type": "direct",
+    "note": "Tick the licence box, then download. No account."
+   },
+   "good": "Model and history match plume migration in the Utsira sand layers.",
+   "watch": "The files list no injection rate history. The publisher does not share interpreted logs.",
+   "links": {
+    "data": "https://co2datashare.org/dataset/sleipner-2019-benchmark-model",
+    "doi": "https://doi.org/10.11582/2020.00004",
+    "paper": null
+   },
+   "year": "2020",
+   "checked": "2026-12-31",
+   "unconfirmed": []
+  },
+  {
+   "id": "sleipner-4d-seismic",
+   "name": "Sleipner 4D seismic",
+   "place": "North Sea, Norway",
+   "publisher": "Equinor and Sleipner licence partners (CO2DataShare)",
+   "kind": "co2-site",
+   "has": {
+    "grid": null,
+    "maps": null,
+    "wells": null,
+    "seismic": "Processed 3D cubes, baseline 1994 and repeat surveys to 2010",
+    "injection": "Injected CO₂ mass at survey dates, 1999 to 2010, in the release overview PDF",
+    "lab": null
+   },
+   "size": {
+    "text": "27 GB",
+    "bytes": 26571325077,
+    "basis": "sum"
+   },
+   "formats": [
+    "ZIP"
+   ],
+   "licence": {
+    "name": "Sleipner CO₂ Reference Dataset License",
+    "url": "https://co2datashare.org/view/license/5c681b1f-04af-4c09-8ec0-febb16ce6fc8",
+    "commercial": "yes",
+    "changed": "yes",
+    "credit": "yes",
+    "note": "You can use and adapt the data, also commercially. You cannot sell it. Credit the Sleipner Group."
+   },
+   "access": {
+    "type": "direct",
+    "note": "Tick the licence box, then download. No account."
+   },
+   "good": "Compare simulated plumes with real time-lapse seismic data.",
+   "watch": "Coordinates use ED50 UTM, and the vintages have different processing years. The same portal has seafloor gravity data.",
+   "links": {
+    "data": "https://co2datashare.org/dataset/sleipner-4d-seismic-dataset",
+    "doi": "https://doi.org/10.11582/2020.00005",
+    "paper": null
+   },
+   "year": "2020",
+   "checked": "2026-12-31",
+   "unconfirmed": [
+    "formats"
+   ]
+  },
+  {
+   "id": "smeaheia",
+   "name": "Smeaheia",
+   "place": "North Sea, Norway",
+   "publisher": "Gassnova and Equinor (CO2DataShare)",
+   "kind": "co2-site",
+   "has": {
+    "grid": "Two reservoir simulation grids (Equinor and Gassnova studies)",
+    "maps": "Depth surfaces, seismic horizons, fault sticks and interval velocity maps",
+    "wells": "Wells 32/2-1 and 32/4-1: logs and final well reports",
+    "seismic": "2D lines and two 3D surveys (TNE01, GN1101)",
+    "injection": null,
+    "lab": "Rock mechanics values for caprock and reservoir formations"
+   },
+   "size": {
+    "text": "5 GB",
+    "bytes": 4952045779,
+    "basis": "sum"
+   },
+   "formats": [
+    "ZIP"
+   ],
+   "licence": {
+    "name": "Smeaheia Dataset License",
+    "url": "https://co2datashare.org/view/license/26af9426-203f-4993-9d41-2e1bf191ceaf",
+    "commercial": "yes",
+    "changed": "yes",
+    "credit": "yes",
+    "note": "You can use and adapt the data, also commercially. You cannot sell it. Credit Equinor and Gassnova."
+   },
+   "access": {
+    "type": "direct",
+    "note": "Tick the licence box, then download. No account."
+   },
+   "good": "Appraise faulted storage sites where Troll field depletion affects reservoir pressure.",
+   "watch": "The record describes proposed storage sites, so it has no injection history.",
+   "links": {
+    "data": "https://co2datashare.org/dataset/smeaheia-dataset",
+    "doi": "https://doi.org/10.11582/2021.00012",
+    "paper": null
+   },
+   "year": "2021",
+   "checked": "2026-12-31",
+   "unconfirmed": []
+  },
+  {
+   "id": "ibdp-decatur",
+   "name": "Illinois Basin Decatur Project",
+   "place": "Illinois, United States",
+   "publisher": "Illinois State Geological Survey (CO2DataShare)",
+   "kind": "co2-site",
+   "has": {
+    "grid": "Petrel static model (2021), horizons and faults",
+    "maps": "Formation horizons and faults (.ts) and GIS layers of wells and monitoring sites",
+    "wells": "CCS1, VW1, GM1: logs, core analysis, well tests, surveys",
+    "seismic": "3D survey, 3D VSP surveys, microseismic event catalogue 2011-2018",
+    "injection": null,
+    "lab": "Core and sidewall core analysis"
+   },
+   "size": {
+    "text": "68 GB",
+    "bytes": 67516839498,
+    "basis": "sum"
+   },
+   "formats": [
+    "Petrel project",
+    "TS surfaces",
+    "file geodatabase",
+    "ZIP"
+   ],
+   "licence": {
+    "name": "IBDP CO₂ Injection Datasets License",
+    "url": "https://co2datashare.org/view/license/e27b2b34-a3fc-463f-adbf-bd14c83640f4",
+    "commercial": "yes",
+    "changed": "yes",
+    "credit": "yes",
+    "note": "You can use and adapt the data, also commercially. You cannot sell it. Credit IBDP and US DOE."
+   },
+   "access": {
+    "type": "direct",
+    "note": "Tick the licence box, then download. No account."
+   },
+   "good": "Build a model of a real Mt. Simon injection site and compare microseismicity.",
+   "watch": "The package lists no injection rate or pressure series. The static model is 38 GB.",
+   "links": {
+    "data": "https://co2datashare.org/dataset/illinois-basin-decatur-project-dataset",
+    "doi": "https://doi.org/10.11582/2022.00017",
+    "paper": null
+   },
+   "year": "2022",
+   "checked": "2026-12-31",
+   "unconfirmed": []
+  },
+  {
+   "id": "ibdp-injection-monitoring-copy",
+   "name": "Decatur injection monitoring",
+   "place": "Illinois, United States",
+   "publisher": "Open Well Data on Zenodo; source: ISGS data on NETL EDX",
+   "kind": "co2-site",
+   "has": {
+    "grid": null,
+    "maps": null,
+    "wells": "CCS1 daily DTS profiles; deep fluid monitoring workbook",
+    "seismic": null,
+    "injection": "Hourly CO₂ rate, temperature and pressure at CCS1; VW1 pressure",
+    "lab": null
+   },
+   "size": {
+    "text": "30 MB",
+    "bytes": 30048675,
+    "basis": "sum"
+   },
+   "formats": [
+    "Parquet",
+    "ZIP"
+   ],
+   "licence": {
+    "name": "CC BY-SA 4.0",
+    "url": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "commercial": "yes",
+    "changed": "same",
+    "credit": "yes",
+    "note": "You can use it commercially. Share changed copies under the same licence and credit both sources."
+   },
+   "access": {
+    "type": "direct",
+    "note": "Download from the Zenodo record without sign-in."
+   },
+   "good": "History match injection rate and pressure, together with the Decatur model.",
+   "watch": "This is a copy by a third party, not by the source. Check the values against NETL EDX.",
+   "links": {
+    "data": "https://zenodo.org/records/24270979",
+    "doi": "https://doi.org/10.5281/zenodo.24270979",
+    "paper": null
+   },
+   "year": "2026",
+   "checked": "2026-12-31",
+   "unconfirmed": []
+  },
+  {
+   "id": "eos-rock-mechanics",
+   "name": "Eos well rock mechanics (31/5-7)",
+   "place": "North Sea, Norway",
+   "publisher": "Northern Lights JV (CO2DataShare)",
+   "kind": "co2-site",
+   "has": {
+    "grid": null,
+    "maps": null,
+    "wells": null,
+    "seismic": null,
+    "injection": null,
+    "lab": "Triaxial, Brazilian and permeability tests on reservoir and caprock core"
+   },
+   "size": {
+    "text": "439 MB",
+    "bytes": 438533044,
+    "basis": "sum"
+   },
+   "formats": [
+    "Excel",
+    "PDF",
+    "ZIP"
+   ],
+   "licence": {
+    "name": "Northern Lights Eos 31/5-7 Rock Mechanical Data License",
+    "url": "https://co2datashare.org/view/license/8ce3e4ab-3f67-467b-aff5-2385fd55c76a",
+    "commercial": "yes",
+    "changed": "yes",
+    "credit": "yes",
+    "note": "You can use and adapt the data, also commercially. You cannot sell it. Credit Northern Lights JV."
+   },
+   "access": {
+    "type": "direct",
+    "note": "Tick the licence box, then download. No account."
+   },
+   "good": "Set geomechanical parameters for a sandstone store and shale seal.",
+   "watch": "Part II tests the response near reservoir temperature. It is a separate dataset page.",
+   "links": {
+    "data": "https://co2datashare.org/dataset/rock-mechanics-data-for-31-5-7-eos-well-core",
+    "doi": "https://doi.org/10.11582/2023.00113",
+    "paper": null
+   },
+   "year": "2025",
+   "checked": "2026-12-31",
+   "unconfirmed": []
+  },
+  {
+   "id": "northern-lights-eos-well",
+   "name": "Eos well data (31/5-7)",
+   "place": "North Sea, Norway",
+   "publisher": "Equinor (Northern Lights partners)",
+   "kind": "co2-site",
+   "has": {
+    "grid": null,
+    "maps": null,
+    "wells": "Well logs, core and well test data from one appraisal well",
+    "seismic": null,
+    "injection": null,
+    "lab": "Core data"
+   },
+   "size": {
+    "text": "83 GB",
+    "bytes": 83000000000,
+    "basis": "stated"
+   },
+   "formats": [],
+   "licence": {
+    "name": null,
+    "url": null,
+    "commercial": "unclear",
+    "changed": "unclear",
+    "credit": "unclear",
+    "note": "No public page shows the licence text. Read the terms in the marketplace before use."
+   },
+   "access": {
+    "type": "account",
+    "note": "Sign in to Databricks Marketplace. You can register with a university or company account."
+   },
+   "good": "Characterise the Johansen and Cook storage units and the Drake seal.",
+   "watch": "The size and the core data come from a 2020 announcement.",
+   "links": {
+    "data": "https://www.equinor.com/energy/data-sharing",
+    "doi": null,
+    "paper": null
+   },
+   "year": "2020",
+   "checked": "2026-12-31",
+   "unconfirmed": [
+    "licence",
+    "formats"
+   ]
+  },
+  {
+   "id": "johansen-model",
+   "name": "Johansen formation model",
+   "place": "North Sea, Norway",
+   "publisher": "University of Bergen (CO2DataShare)",
+   "kind": "co2-site",
+   "has": {
+    "grid": "Full-field grid 149x189x16, four sector models, rock properties, PVT and relperm tables",
+    "maps": null,
+    "wells": null,
+    "seismic": null,
+    "injection": "Prescribed constant rate for sector models: 1.4 × 10⁴ m³/day at reservoir conditions",
+    "lab": null
+   },
+   "size": {
+    "text": "38 MB",
+    "bytes": 38070627,
+    "basis": "sum"
+   },
+   "formats": [
+    "Eclipse grid",
+    "ZIP"
+   ],
+   "licence": {
+    "name": "ODbL 1.0",
+    "url": "https://opendatacommons.org/licenses/odbl/1-0/",
+    "commercial": "yes",
+    "changed": "same",
+    "credit": "yes",
+    "note": "You can use it commercially. Share an adapted database under ODbL and credit the source."
+   },
+   "access": {
+    "type": "direct",
+    "note": "Tick the licence box, then download. No account."
+   },
+   "good": "Run field-scale CO₂ injection on a small, ready-made test case.",
+   "watch": "This research model dates from 2007 to 2011. It is not the Northern Lights model.",
+   "links": {
+    "data": "https://co2datashare.org/dataset/the-johansen-dataset",
+    "doi": "https://doi.org/10.11582/2022.00031",
+    "paper": null
+   },
+   "year": "2022",
+   "checked": "2026-12-31",
+   "unconfirmed": []
+  },
+  {
+   "id": "svelvik-crosswell-2019",
+   "name": "Svelvik cross-well seismic 2019",
+   "place": "Norway",
+   "publisher": "SINTEF (CO2DataShare)",
+   "kind": "co2-site",
+   "has": {
+    "grid": null,
+    "maps": null,
+    "wells": null,
+    "seismic": "Cross-well seismic before, during and after CO₂ injection",
+    "injection": null,
+    "lab": null
+   },
+   "size": {
+    "text": "1.1 GB",
+    "bytes": 1076485708,
+    "basis": "sum"
+   },
+   "formats": [
+    "SG2",
+    "ZIP"
+   ],
+   "licence": {
+    "name": "Svelvik 2019 Dataset License",
+    "url": "https://co2datashare.org/view/license/157f3e35-e59f-4baa-aa12-5543c9f0c264",
+    "commercial": "yes",
+    "changed": "yes",
+    "credit": "yes",
+    "note": "You can use and adapt the data, also commercially. You cannot sell it. Use the credit text."
+   },
+   "access": {
+    "type": "direct",
+    "note": "Tick the licence box, then download. No account."
+   },
+   "good": "Test time-lapse seismic methods on a small shallow injection.",
+   "watch": "This is a field lab test with one survey type, not a commercial storage site.",
+   "links": {
+    "data": "https://co2datashare.org/dataset/svelvik-co2-field-lab-cross-well-data-2019",
+    "doi": "https://doi.org/10.11582/2025.00062",
+    "paper": null
+   },
+   "year": "2025",
+   "checked": "2026-12-31",
+   "unconfirmed": []
+  },
+  {
+   "id": "norway-co2-atlas-layers",
+   "name": "Norwegian CO₂ storage atlas",
+   "place": "North Sea, Norwegian Sea and Barents Sea",
+   "publisher": "Norwegian Offshore Directorate",
+   "kind": "regional",
+   "has": {
+    "grid": null,
+    "maps": "Storage unit polygons with property fields; depth and thickness raster layers",
+    "wells": null,
+    "seismic": null,
+    "injection": null,
+    "lab": null
+   },
+   "size": {
+    "text": null,
+    "bytes": null,
+    "basis": "open"
+   },
+   "formats": [
+    "ArcGIS REST service"
+   ],
+   "licence": {
+    "name": "Norwegian Licence for Open Government Data (NLOD) 1.0",
+    "url": "https://data.norge.no/nlod/en/1.0",
+    "commercial": "yes",
+    "changed": "yes",
+    "credit": "yes",
+    "note": "You can use, change and share the data if you credit the source."
+   },
+   "access": {
+    "type": "direct",
+    "note": "View the map without sign-in. Programs query the Themes services at factmaps.sodir.no."
+   },
+   "good": "Map storage formations, thickness and depth for regional screening.",
+   "watch": "The service shows an update date of December 2021. It holds maps, not simulation grids.",
+   "links": {
+    "data": "https://experience.arcgis.com/experience/d4c3069f1a7745b2910b9841d6d274c6",
+    "doi": null,
+    "paper": null
+   },
+   "year": "2021",
+   "checked": "2026-12-31",
+   "unconfirmed": [
+    "licence",
+    "size"
+   ]
+  },
+  {
+   "id": "london-register",
+   "name": "London Register of CO₂ storage",
+   "place": "Global (17 countries)",
+   "publisher": "Imperial College London",
+   "kind": "regional",
+   "has": {
+    "grid": null,
+    "maps": null,
+    "wells": null,
+    "seismic": null,
+    "injection": "Annual stored CO₂ mass for 70 projects, 1996-2025",
+    "lab": null
+   },
+   "size": {
+    "text": "4.3 MB",
+    "bytes": 4301454,
+    "basis": "sum"
+   },
+   "formats": [
+    "XLSX",
+    "CSV",
+    "SQL",
+    "PDF"
+   ],
+   "licence": {
+    "name": "CC BY 4.0",
+    "url": "https://creativecommons.org/licenses/by/4.0/",
+    "commercial": "yes",
+    "changed": "yes",
+    "credit": "yes",
+    "note": "You can use and change the data if you credit the source."
+   },
+   "access": {
+    "type": "direct",
+    "note": "Download from the Zenodo record without sign-in."
+   },
+   "good": "Get the annual injected mass at Sleipner, Snøhvit, Quest, Gorgon, Aquistore and other projects.",
+   "watch": "It gives annual totals per project, not per well, and no pressures. 2025 is incomplete.",
+   "links": {
+    "data": "https://zenodo.org/records/23400216",
+    "doi": "https://doi.org/10.5281/zenodo.23400216",
+    "paper": null
+   },
+   "year": "2026",
+   "checked": "2026-12-31",
+   "unconfirmed": []
+  },
+  {
+   "id": "quest-injection-seismicity-archive",
+   "name": "Quest injection and earthquakes",
+   "place": "Alberta, Canada",
+   "publisher": "University of Edinburgh authors on Zenodo",
+   "kind": "co2-site",
+   "has": {
+    "grid": null,
+    "maps": "Digitised traffic-light regions, stations, lease, wells and pipeline (GeoJSON, JSON)",
+    "wells": null,
+    "seismic": "Earthquake catalogue and Shell located events 2016-2025 (CSV)",
+    "injection": "Monthly Quest injection by well 2015-2026, modelled pressures",
+    "lab": null
+   },
+   "size": {
+    "text": "101 MB",
+    "bytes": 100834248,
+    "basis": "sum"
+   },
+   "formats": [
+    "CSV",
+    "Python",
+    "ZIP"
+   ],
+   "licence": {
+    "name": "Mixed: non-commercial for the injection files, CC BY 4.0 for the results",
+    "url": "https://zenodo.org/records/25542169/files/LICENCE.txt",
+    "commercial": "no",
+    "changed": "unclear",
+    "credit": "yes",
+    "note": "Injection files and Shell located events allow non-commercial use only. Other parts differ."
+   },
+   "access": {
+    "type": "direct",
+    "note": "Download from the Zenodo record without sign-in."
+   },
+   "good": "Study induced seismicity with monthly injection volumes per well.",
+   "watch": "The record shows CC BY 4.0, but LICENCE.txt limits the injection data to non-commercial use.",
+   "links": {
+    "data": "https://zenodo.org/records/25542169",
+    "doi": "https://doi.org/10.5281/zenodo.25542169",
+    "paper": null
+   },
+   "year": "2026",
+   "checked": "2026-12-31",
+   "unconfirmed": []
+  },
+  {
+   "id": "ketzin-operational",
+   "name": "Ketzin yearly operating data",
+   "place": "Germany",
+   "publisher": "GFZ Data Services",
+   "kind": "co2-site",
+   "has": {
+    "grid": null,
+    "maps": null,
+    "wells": null,
+    "seismic": null,
+    "injection": "CO₂ mass flow, rate, temperature and pressure, yearly sets 2008-2013",
+    "lab": null
+   },
+   "size": {
+    "text": "391 MB",
+    "bytes": 390744720,
+    "basis": "sum"
+   },
+   "formats": [
+    "XLSX",
+    "TXT"
+   ],
+   "licence": {
+    "name": "CC BY 4.0 (2008, 2010, 2013); none stated for 2009, 2011, 2012",
+    "url": "https://creativecommons.org/licenses/by/4.0/",
+    "commercial": "unclear",
+    "changed": "unclear",
+    "credit": "unclear",
+    "note": "The 2008, 2010 and 2013 pages state CC BY 4.0. The other three pages state no licence."
+   },
+   "access": {
+    "type": "direct",
+    "note": "Each year has its own DOI page: 10.5880/gfz.b103-12066.2008 to .2013."
+   },
+   "good": "History match injection pressure at a small saline-aquifer pilot.",
+   "watch": "The sets hold operating data, not a reservoir model. ERT and seismic data have separate DOIs.",
+   "links": {
+    "data": "https://doi.org/10.5880/gfz.b103-12066.2013",
+    "doi": "https://doi.org/10.5880/gfz.b103-12066.2013",
+    "paper": null
+   },
+   "year": "2015",
+   "checked": "2026-12-31",
+   "unconfirmed": []
+  },
+  {
+   "id": "uksap-exemplar-models",
+   "name": "UKSAP models (Bunter, Forties)",
+   "place": "North Sea, United Kingdom",
+   "publisher": "Energy Technologies Institute, at UKERC Energy Data Centre",
+   "kind": "co2-site",
+   "has": {
+    "grid": "Eclipse decks (Bunter E300, Forties E100) and Petrel projects",
+    "maps": null,
+    "wells": null,
+    "seismic": null,
+    "injection": null,
+    "lab": null
+   },
+   "size": {
+    "text": "924 MB",
+    "bytes": 923684762,
+    "basis": "sum"
+   },
+   "formats": [
+    "Eclipse deck",
+    "Petrel project",
+    "PDF"
+   ],
+   "licence": {
+    "name": "UK Storage Appraisal Project - ETI Open Licence for Materials",
+    "url": "https://data.ceda.ac.uk/edc/d1/3ab8426f-432c-460e-98f2-42c90b374607/documents/UKSAP_ETI_Open_Licence.txt",
+    "commercial": "yes",
+    "changed": "yes",
+    "credit": "yes",
+    "note": "You can use and adapt the models, also commercially, with the required credit statement."
+   },
+   "access": {
+    "type": "direct",
+    "note": "The record asks you to accept the terms. CEDA then lists the files."
+   },
+   "good": "Run or modify CO₂ injection cases in two saline aquifers: Forties Sandstone and Bunter domes.",
+   "watch": "The models come from an early appraisal project. Petrel files need Petrel software.",
+   "links": {
+    "data": "https://ukerc.rl.ac.uk/cgi-bin/dataDiscover.pl?Action=detail&dataid=3ab8426f-432c-460e-98f2-42c90b374607",
+    "doi": null,
+    "paper": null
+   },
+   "year": "2018",
+   "checked": "2026-12-31",
+   "unconfirmed": []
+  },
+  {
+   "id": "peterhead-whiterose-subsurface-kkd",
+   "name": "Goldeneye and Endurance reports",
+   "place": "North Sea, United Kingdom",
+   "publisher": "UK Department of Energy and Climate Change (GOV.UK)",
+   "kind": "co2-site",
+   "has": {
+    "grid": null,
+    "maps": null,
+    "wells": "Petrophysics and core reports (PDF)",
+    "seismic": null,
+    "injection": null,
+    "lab": "SCAL, geomechanics and PVT results in reports"
+   },
+   "size": {
+    "text": "230 MB",
+    "bytes": 230474507,
+    "basis": "sum"
+   },
+   "formats": [
+    "PDF"
+   ],
+   "licence": {
+    "name": "Open Government Licence v3.0, with exceptions",
+    "url": "https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/",
+    "commercial": "yes",
+    "changed": "yes",
+    "credit": "yes",
+    "note": "The page allows reuse with credit. Check the notice inside each report."
+   },
+   "access": {
+    "type": "direct",
+    "note": "Download each PDF from the page without sign-in."
+   },
+   "good": "Look up model parameters and methods for the Goldeneye and Endurance stores.",
+   "watch": "PDF reports only: no grids, decks or log files. Some Peterhead files appear twice.",
+   "links": {
+    "data": "https://www.gov.uk/government/publications/carbon-capture-and-storage-knowledge-sharing-technical-subsurface-and-well-engineering",
+    "doi": null,
+    "paper": null
+   },
+   "year": "2016",
+   "checked": "2026-12-31",
+   "unconfirmed": []
+  },
+  {
+   "id": "endurance-nep-kkd",
+   "name": "Endurance model reports (NEP)",
+   "place": "North Sea, United Kingdom",
+   "publisher": "UK Department for Energy Security and Net Zero (GOV.UK)",
+   "kind": "co2-site",
+   "has": {
+    "grid": null,
+    "maps": null,
+    "wells": "Per-well porosity and permeability averages in the geological model report (PDF)",
+    "seismic": null,
+    "injection": null,
+    "lab": "Core XRD, brine analyses and CO₂-brine relative permeability parameters (PDF reports)"
+   },
+   "size": {
+    "text": "191 MB",
+    "bytes": 191497127,
+    "basis": "sum"
+   },
+   "formats": [
+    "PDF"
+   ],
+   "licence": {
+    "name": "Open Government Licence v3.0, with exceptions",
+    "url": "https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/",
+    "commercial": "yes",
+    "changed": "yes",
+    "credit": "yes",
+    "note": "Model reports state OGL v3.0. Some data tables show an all-rights-reserved notice."
+   },
+   "access": {
+    "type": "direct",
+    "note": "Download each PDF from the page without sign-in."
+   },
+   "good": "Look up recent geological, dynamic and geomechanical modelling choices for Endurance.",
+   "watch": "PDF reports only, without model files. Some annexes are confidential.",
+   "links": {
+    "data": "https://www.gov.uk/government/publications/carbon-capture-usage-and-storage-ccus-innovation-nepnzt-key-knowledge-deliverables",
+    "doi": null,
+    "paper": null
+   },
+   "year": "2022",
+   "checked": "2026-12-31",
+   "unconfirmed": []
+  },
+  {
+   "id": "otway-stage3-microseismic",
+   "name": "Otway Stage 3 microseismic",
+   "place": "Victoria, Australia",
+   "publisher": "CO2CRC Otway authors on Zenodo",
+   "kind": "co2-site",
+   "has": {
+    "grid": null,
+    "maps": null,
+    "wells": null,
+    "seismic": "DAS microseismic records of injection-induced events in five wells",
+    "injection": null,
+    "lab": null
+   },
+   "size": {
+    "text": "734 MB",
+    "bytes": 734141618,
+    "basis": "sum"
+   },
+   "formats": [
+    "SEG-Y",
+    "CSV",
+    "ZIP"
+   ],
+   "licence": {
+    "name": "CC BY 4.0",
+    "url": "https://creativecommons.org/licenses/by/4.0/",
+    "commercial": "yes",
+    "changed": "yes",
+    "credit": "yes",
+    "note": "You can use and change the data if you credit the source."
+   },
+   "access": {
+    "type": "direct",
+    "note": "Download from the Zenodo record without sign-in."
+   },
+   "good": "Study microseismic monitoring of a small controlled CO₂ injection.",
+   "watch": "It holds event records only, with no reservoir model or injection history.",
+   "links": {
+    "data": "https://zenodo.org/records/7574468",
+    "doi": "https://doi.org/10.5281/zenodo.7574468",
+    "paper": null
+   },
+   "year": "2023",
+   "checked": "2026-12-31",
+   "unconfirmed": []
+  },
+  {
+   "id": "secarb-cranfield-pressure-copy",
+   "name": "Cranfield pressure monitoring",
+   "place": "Mississippi, United States",
+   "publisher": "Open Well Data on Zenodo; source: SECARB data on NETL EDX",
+   "kind": "co2-site",
+   "has": {
+    "grid": null,
+    "maps": null,
+    "wells": "Downhole gauges in injector CFU31-F1 and observation wells",
+    "seismic": null,
+    "injection": "Injector data and meter workbooks for CFU31 and EGL7",
+    "lab": null
+   },
+   "size": {
+    "text": "7.1 MB",
+    "bytes": 7071775,
+    "basis": "sum"
+   },
+   "formats": [
+    "Parquet",
+    "ZIP"
+   ],
+   "licence": {
+    "name": "CC BY-NC 4.0 (copy)",
+    "url": "https://creativecommons.org/licenses/by-nc/4.0/",
+    "commercial": "no",
+    "changed": "yes",
+    "credit": "yes",
+    "note": "The copy allows non-commercial use with credit. Its licence file says the source is CC BY."
+   },
+   "access": {
+    "type": "direct",
+    "note": "Download from the Zenodo record without sign-in."
+   },
+   "good": "Match the pressure response at a real CO₂ injection area.",
+   "watch": "Third-party copy. For commercial use, take the original from NETL EDX (DOI 10.18141/1468461).",
+   "links": {
+    "data": "https://zenodo.org/records/24271181",
+    "doi": "https://doi.org/10.5281/zenodo.24271181",
+    "paper": null
+   },
+   "year": "2026",
+   "checked": "2026-12-31",
+   "unconfirmed": []
+  },
+  {
+   "id": "netl-ibdp-geological-models",
+   "name": "Decatur geological models",
+   "place": "Illinois, United States",
+   "publisher": "ISGS on NETL Energy Data eXchange",
+   "kind": "co2-site",
+   "has": {
+    "grid": "Petrel static, dynamic reservoir and geomechanical models; TOUGH output",
+    "maps": null,
+    "wells": null,
+    "seismic": null,
+    "injection": null,
+    "lab": null
+   },
+   "size": {
+    "text": null,
+    "bytes": null,
+    "basis": null
+   },
+   "formats": [
+    "Petrel project",
+    "TOUGH"
+   ],
+   "licence": {
+    "name": null,
+    "url": null,
+    "commercial": "unclear",
+    "changed": "unclear",
+    "credit": "unclear",
+    "note": "The OSTI and DataCite records state no licence. Check NETL EDX before use."
+   },
+   "access": {
+    "type": null,
+    "note": "NETL EDX hosts the files. Check the access rule there."
+   },
+   "good": "Use the dynamic and geomechanical models of Decatur beside its static model.",
+   "watch": "The size, the licence and the access are not confirmed.",
+   "links": {
+    "data": "https://www.osti.gov/dataexplorer/biblio/1854141",
+    "doi": "https://doi.org/10.18141/1854141",
+    "paper": null
+   },
+   "year": "2021",
+   "checked": "2026-12-31",
+   "unconfirmed": [
+    "size",
+    "licence",
+    "access"
+   ]
+  },
+  {
+   "id": "netl-carbonsafe-illinois-corridor-models",
+   "name": "Illinois Storage Corridor models",
+   "place": "Illinois, United States",
+   "publisher": "ISGS on NETL Energy Data eXchange",
+   "kind": "co2-site",
+   "has": {
+    "grid": "Petrel projects and Nexus dynamic input files for two sites",
+    "maps": null,
+    "wells": null,
+    "seismic": null,
+    "injection": null,
+    "lab": null
+   },
+   "size": {
+    "text": null,
+    "bytes": null,
+    "basis": null
+   },
+   "formats": [
+    "Petrel project",
+    "Nexus input"
+   ],
+   "licence": {
+    "name": null,
+    "url": null,
+    "commercial": "unclear",
+    "changed": "unclear",
+    "credit": "unclear",
+    "note": "The OSTI and DataCite records state no licence. Check NETL EDX before use."
+   },
+   "access": {
+    "type": null,
+    "note": "NETL EDX hosts the files. Check the access rule there."
+   },
+   "good": "Follow a worked static and dynamic model set for saline storage appraisal.",
+   "watch": "These are models for a feasibility study, without a measured injection history.",
+   "links": {
+    "data": "https://www.osti.gov/dataexplorer/biblio/3363732",
+    "doi": "https://doi.org/10.18141/3363732",
+    "paper": null
+   },
+   "year": "2026",
+   "checked": "2026-12-31",
+   "unconfirmed": [
+    "size",
+    "licence",
+    "access"
+   ]
+  },
+  {
+   "id": "south-west-hub",
+   "name": "South West Hub (Harvey)",
+   "place": "Western Australia",
+   "publisher": "Department of Mines, Petroleum and Exploration, Western Australia",
+   "kind": "co2-site",
+   "has": {
+    "grid": "Static (RMS) and dynamic (GEM, Eclipse) model databases, 2016 and 2018",
+    "maps": null,
+    "wells": "Harvey 1 to 4: core atlases, core analysis, well reports",
+    "seismic": "2D and 3D seismic reports, Petrel and Kingdom interpretation sets",
+    "injection": null,
+    "lab": "Special core analysis reports"
+   },
+   "size": {
+    "text": null,
+    "bytes": null,
+    "basis": null
+   },
+   "formats": [
+    "RMS",
+    "GEM",
+    "Eclipse",
+    "Petrel",
+    "Kingdom",
+    "PDF",
+    "ZIP"
+   ],
+   "licence": {
+    "name": "Licence for non-commercial use of land information (WAPIMS)",
+    "url": "https://wapims.dmp.wa.gov.au/WAPIMS/Home/Disclaimer",
+    "commercial": "no",
+    "changed": "no",
+    "credit": "yes",
+    "note": "Non-commercial use only. You need written agreement to pass data or derived forms to others."
+   },
+   "access": {
+    "type": "direct",
+    "note": "The page lists file links. Some large raw data is available on request only."
+   },
+   "good": "Appraise a thick saline sandstone with migration-assisted trapping.",
+   "watch": "You need a licensor review before you release derived products.",
+   "links": {
+    "data": "https://wapims.dmp.wa.gov.au/WAPIMS/Search/SwHubCarbonStorage",
+    "doi": null,
+    "paper": null
+   },
+   "year": "2018",
+   "checked": "2026-12-31",
+   "unconfirmed": [
+    "size",
+    "access"
+   ]
+  },
+  {
+   "id": "usgs-storage-assessment-units",
+   "name": "USGS storage assessment units",
+   "place": "United States",
+   "publisher": "U.S. Geological Survey",
+   "kind": "regional",
+   "has": {
+    "grid": null,
+    "maps": "Storage assessment unit outlines and well drilling-density cells (shapefiles)",
+    "wells": null,
+    "seismic": null,
+    "injection": null,
+    "lab": null
+   },
+   "size": {
+    "text": "6.6 MB",
+    "bytes": 6607474,
+    "basis": "sum"
+   },
+   "formats": [
+    "Shapefile",
+    "XML metadata",
+    "ZIP"
+   ],
+   "licence": {
+    "name": "CC0 1.0",
+    "url": "https://creativecommons.org/publicdomain/zero/1.0/legalcode.en",
+    "commercial": "yes",
+    "changed": "yes",
+    "credit": "no",
+    "note": "Chapters P, Q and R state CC0. Chapter O states no use limits and asks for USGS credit."
+   },
+   "access": {
+    "type": "direct",
+    "note": "Download from each ScienceBase item without sign-in."
+   },
+   "good": "Map storage assessment units and well drilling density for screening.",
+   "watch": "Four releases cover selected basins only. They hold outlines, not reservoir properties.",
+   "links": {
+    "data": "https://www.sciencebase.gov/catalog/item/66745eafd34e68d163086b2f",
+    "doi": "https://doi.org/10.5066/p13d7iqs",
+    "paper": null
+   },
+   "year": "2025",
+   "checked": "2026-12-31",
+   "unconfirmed": []
+  },
+  {
+   "id": "co2stop",
+   "name": "CO2StoP storage database",
+   "place": "Europe",
+   "publisher": "European Commission, Joint Research Centre (SETIS)",
+   "kind": "regional",
+   "has": {
+    "grid": null,
+    "maps": "Map layers in KML format for the European CO₂ storage database",
+    "wells": null,
+    "seismic": null,
+    "injection": null,
+    "lab": null
+   },
+   "size": {
+    "text": "15 MB",
+    "bytes": 15080000,
+    "basis": "stated"
+   },
+   "formats": [
+    "KML",
+    "CSV",
+    "ZIP"
+   ],
+   "licence": {
+    "name": "European Commission reuse notice (Decision 2011/833/EU)",
+    "url": "https://eur-lex.europa.eu/eli/dec/2011/833/oj",
+    "commercial": "yes",
+    "changed": "unclear",
+    "credit": "yes",
+    "note": "Reuse is allowed if you name the source. National data keeps its own copyright holder."
+   },
+   "access": {
+    "type": "direct",
+    "note": "The page links to the ZIP file without sign-in."
+   },
+   "good": "Screen storage units across Europe with outlines and parameters for each country.",
+   "watch": "The page dates the files 26 August 2020. Check the copyright holder for each country.",
+   "links": {
+    "data": "https://setis.ec.europa.eu/european-co2-storage-database_en",
+    "doi": null,
+    "paper": null
+   },
+   "year": "2020",
+   "checked": "2026-12-31",
+   "unconfirmed": [
+    "access"
+   ]
+  },
+  {
+   "id": "spe11-csp",
+   "name": "SPE11 CO₂ storage benchmark",
+   "place": null,
+   "publisher": "SPE11 team (GitHub Simulation-Benchmarks, Zenodo)",
+   "kind": "synthetic",
+   "has": {
+    "grid": "Geometry files; report grids 280 x 120, 840 x 120 and 168 x 100 x 120 cells",
+    "maps": null,
+    "wells": null,
+    "seismic": null,
+    "injection": "CO₂: 0.035 kg/s per metre of well (case B) and 50 kg/s per well (case C)",
+    "lab": null
+   },
+   "size": {
+    "text": "1.6 MB",
+    "bytes": 1615843,
+    "basis": "sum"
+   },
+   "formats": [
+    "PDF description",
+    "Gmsh .geo",
+    "Python",
+    "input decks (OPM Flow, Eclipse, GEOS, DuMux)"
+   ],
+   "licence": {
+    "name": "CC BY 4.0 (repository also has CC0 and MIT parts)",
+    "url": "https://creativecommons.org/licenses/by/4.0/",
+    "commercial": "yes",
+    "changed": "yes",
+    "credit": "yes",
+    "note": "You can use and change it for any purpose if you give credit."
+   },
+   "access": {
+    "type": "direct",
+    "note": "Download from GitHub or Zenodo without an account."
+   },
+   "good": "Compare your simulator with others on one fixed CO₂ storage problem, from laboratory scale to field scale. The pyopmspe11 tool makes OPM Flow decks.",
+   "watch": "The report grid is not the computation grid: you build that one. The 77 submitted results are a separate 28 GB set on DaRUS.",
+   "links": {
+    "data": "https://github.com/Simulation-Benchmarks/11thSPE-CSP",
+    "doi": "https://doi.org/10.5281/zenodo.20760402",
+    "paper": "https://doi.org/10.2118/218015-PA"
+   },
+   "year": "2026",
+   "checked": "2026-12-31",
+   "unconfirmed": []
+  },
+  {
+   "id": "fluidflower-benchmark",
+   "name": "FluidFlower experiments",
+   "place": null,
+   "publisher": "Zenodo (FluidFlower benchmark team)",
+   "kind": "lab",
+   "has": {
+    "grid": null,
+    "maps": null,
+    "wells": null,
+    "seismic": null,
+    "injection": null,
+    "lab": "Time-lapse images (TIF) from a room-scale tank, 133 to 137 per run"
+   },
+   "size": {
+    "text": "43 GB",
+    "bytes": 42565282160,
+    "basis": "sum"
+   },
+   "formats": [
+    "TIF images in zip"
+   ],
+   "licence": {
+    "name": "CC BY 4.0",
+    "url": "https://creativecommons.org/licenses/by/4.0/",
+    "commercial": "yes",
+    "changed": "yes",
+    "credit": "yes",
+    "note": "You can use and change it for any purpose if you give credit."
+   },
+   "access": {
+    "type": "direct",
+    "note": "Open download from Zenodo."
+   },
+   "good": "Validate CO₂ flow and trapping models against five repeated experiments.",
+   "watch": "The record holds images only. Get the injection rates from the benchmark description.",
+   "links": {
+    "data": "https://zenodo.org/records/7510589",
+    "doi": "https://doi.org/10.5281/zenodo.7510589",
+    "paper": "https://doi.org/10.1007/s11242-023-01977-7"
+   },
+   "year": "2023",
+   "checked": "2026-12-31",
+   "unconfirmed": []
+  },
+  {
+   "id": "flowersbench",
+   "name": "FlowersBench",
+   "place": null,
+   "publisher": "Zenodo (Heriot-Watt University authors)",
+   "kind": "synthetic",
+   "has": {
+    "grid": "2D, 842 x 120 cells, porosity and permeability, 244 geometries",
+    "maps": null,
+    "wells": null,
+    "seismic": null,
+    "injection": "CO₂ injection for 50 years, then 500 years of monitoring",
+    "lab": null
+   },
+   "size": {
+    "text": "56 GB",
+    "bytes": 55635215594,
+    "basis": "sum"
+   },
+   "formats": [
+    "NumPy .npz",
+    "Gmsh .geo"
+   ],
+   "licence": {
+    "name": "CC BY-NC 4.0",
+    "url": "https://creativecommons.org/licenses/by-nc/4.0/",
+    "commercial": "no",
+    "changed": "yes",
+    "credit": "yes",
+    "note": "You can use and change it for non-commercial work if you give credit."
+   },
+   "access": {
+    "type": "direct",
+    "note": "Open download from Zenodo."
+   },
+   "good": "Train and test surrogate models on many geological structures. It has 5,000 OPM Flow runs.",
+   "watch": "The licence does not permit commercial use.",
+   "links": {
+    "data": "https://zenodo.org/records/24380327",
+    "doi": "https://doi.org/10.5281/zenodo.24380327",
+    "paper": "https://arxiv.org/abs/2611.33335"
+   },
+   "year": "2026",
+   "checked": "2026-12-31",
+   "unconfirmed": []
+  },
+  {
+   "id": "opm-sleipner-2019",
+   "name": "Sleipner 2019 deck for OPM Flow",
+   "place": "Norway, North Sea",
+   "publisher": "Open Porous Media; data from Equinor and the Sleipner partners",
+   "kind": "co2-site",
+   "has": {
+    "grid": "64 x 118 x 263 cells (1,986,176) with porosity",
+    "maps": null,
+    "wells": null,
+    "seismic": null,
+    "injection": "CO₂ injection schedule from September 1996",
+    "lab": null
+   },
+   "size": {
+    "text": "61 MB",
+    "bytes": 61186102,
+    "basis": "sum"
+   },
+   "formats": [
+    "Eclipse deck",
+    "GRDECL (gzip)"
+   ],
+   "licence": {
+    "name": "Sleipner dataset licence (data), ODbL 1.0 (deck)",
+    "url": "https://github.com/OPM/opm-data/blob/master/sleipner/license.pdf",
+    "commercial": "yes",
+    "changed": "yes",
+    "credit": "yes",
+    "note": "You can use and adapt the data. You cannot sell it. Credit the Sleipner Group and link the terms."
+   },
+   "access": {
+    "type": "direct",
+    "note": "Open files on GitHub."
+   },
+   "good": "Run Sleipner in OPM Flow and study the plume. It is a CO₂ storage deck of a real site.",
+   "watch": "OPM adapted some permeabilities by history matching. It is not the unchanged Equinor model.",
+   "links": {
+    "data": "https://github.com/OPM/opm-data/tree/master/sleipner",
+    "doi": null,
+    "paper": null
+   },
+   "year": "2021",
+   "checked": "2026-12-31",
+   "unconfirmed": []
+  },
+  {
+   "id": "mrst-co2-atlas",
+   "name": "CO₂ atlas maps in MRST-co2lab",
+   "place": "Norway, North Sea",
+   "publisher": "SINTEF (MRST); maps from the Norwegian Petroleum Directorate",
+   "kind": "regional",
+   "has": {
+    "grid": null,
+    "maps": "Top surface and thickness maps; MRST builds grids from them (no rock data)",
+    "wells": null,
+    "seismic": null,
+    "injection": null,
+    "lab": null
+   },
+   "size": {
+    "text": "16 MB",
+    "bytes": 15604546,
+    "basis": "stated"
+   },
+   "formats": [
+    "zip of map files"
+   ],
+   "licence": {
+    "name": "Not stated for the map files (MRST code is GPL-3.0)",
+    "url": "https://www.sintef.no/projectweb/mrst/modules/co2lab/analysis-of-public-data-sets/",
+    "commercial": "unclear",
+    "changed": "unclear",
+    "credit": "unclear",
+    "note": "The MRST pages state no licence for the map files."
+   },
+   "access": {
+    "type": "direct",
+    "note": "MRST downloads the zip from the SINTEF server."
+   },
+   "good": "Screen storage capacity and long-term CO₂ migration in regional aquifers.",
+   "watch": "The set has no porosity or permeability. Norwegian Sea and Barents Sea maps are separate sets.",
+   "links": {
+    "data": "https://www.sintef.no/projectweb/mrst/modules/co2lab/analysis-of-public-data-sets/",
+    "doi": null,
+    "paper": null
+   },
+   "year": "2015",
+   "checked": "2026-12-31",
+   "unconfirmed": [
+    "licence"
+   ]
+  },
+  {
+   "id": "saigup",
+   "name": "SAIGUP model",
+   "place": null,
+   "publisher": "SINTEF",
+   "kind": "synthetic",
+   "has": {
+    "grid": "Corner-point, 78,720 cells, faults, rock properties (one realisation)",
+    "maps": null,
+    "wells": null,
+    "seismic": null,
+    "injection": null,
+    "lab": null
+   },
+   "size": {
+    "text": "2.5 MB",
+    "bytes": 2535544,
+    "basis": "sum"
+   },
+   "formats": [
+    "tar.gz"
+   ],
+   "licence": {
+    "name": "No licence stated",
+    "url": "https://www.sintef.no/projectweb/mrst/downloadable-resources/download-saigup-data-set/",
+    "commercial": "unclear",
+    "changed": "unclear",
+    "credit": "unclear",
+    "note": "SINTEF states that it has permission to distribute this realisation with MRST."
+   },
+   "access": {
+    "type": "direct",
+    "note": "Direct download from SINTEF."
+   },
+   "good": "Test how your code handles faults and inactive cells in a shallow marine reservoir.",
+   "watch": "It has no fluids or wells. No licence text grants reuse.",
+   "links": {
+    "data": "https://www.sintef.no/projectweb/mrst/downloadable-resources/download-saigup-data-set/",
+    "doi": null,
+    "paper": null
+   },
+   "year": "2014",
+   "checked": "2026-12-31",
+   "unconfirmed": [
+    "licence"
+   ]
+  },
+  {
+   "id": "spe10-model2",
+   "name": "SPE10 model 2",
+   "place": null,
+   "publisher": "Open Porous Media (OPM) initiative",
+   "kind": "synthetic",
+   "has": {
+    "grid": "60 x 220 x 85 Cartesian cells (1,122,000), porosity and permeability",
+    "maps": null,
+    "wells": null,
+    "seismic": null,
+    "injection": null,
+    "lab": null
+   },
+   "size": {
+    "text": "77 MB",
+    "bytes": 77239883,
+    "basis": "sum"
+   },
+   "formats": [
+    "Eclipse deck",
+    "Eclipse include files"
+   ],
+   "licence": {
+    "name": "ODbL 1.0 and DbCL 1.0",
+    "url": "https://opendatacommons.org/licenses/odbl/1-0/",
+    "commercial": "yes",
+    "changed": "same",
+    "credit": "yes",
+    "note": "You can use it commercially with credit. Share a changed database under the same licence."
+   },
+   "access": {
+    "type": "direct",
+    "note": "Clone or download the GitHub repository."
+   },
+   "good": "Test upscaling and solver speed on a strongly heterogeneous property field.",
+   "watch": "The deck uses FIELD units and oil, water and gas. Change the fluids for CO₂.",
+   "links": {
+    "data": "https://github.com/OPM/opm-data/tree/master/spe10model2",
+    "doi": null,
+    "paper": "https://doi.org/10.2118/72469-PA"
+   },
+   "year": "2015",
+   "checked": "2026-12-31",
+   "unconfirmed": []
+  },
+  {
+   "id": "opm-spe-cases",
+   "name": "SPE cases 1, 3, 5 and 9",
+   "place": null,
+   "publisher": "Open Porous Media (OPM) initiative",
+   "kind": "synthetic",
+   "has": {
+    "grid": "SPE1 10x10x3, SPE3 9x9x4, SPE5 7x7x3, SPE9 24x25x15 cells",
+    "maps": null,
+    "wells": null,
+    "seismic": null,
+    "injection": "Prescribed injection (gas in SPE1, water in SPE9); no CO₂ storage case",
+    "lab": null
+   },
+   "size": {
+    "text": "1.2 MB",
+    "bytes": 1232246,
+    "basis": "sum"
+   },
+   "formats": [
+    "Eclipse deck"
+   ],
+   "licence": {
+    "name": "ODbL 1.0 and DbCL 1.0",
+    "url": "https://opendatacommons.org/licenses/odbl/1-0/",
+    "commercial": "yes",
+    "changed": "same",
+    "credit": "yes",
+    "note": "You can use it commercially with credit. Share a changed database under the same licence."
+   },
+   "access": {
+    "type": "direct",
+    "note": "Clone or download the GitHub repository."
+   },
+   "good": "Test a simulator setup on small cases before you build a larger model.",
+   "watch": "These are oil and gas cases. They do not test CO₂ storage physics.",
+   "links": {
+    "data": "https://github.com/OPM/opm-data",
+    "doi": null,
+    "paper": null
+   },
+   "year": "2019",
+   "checked": "2026-12-31",
+   "unconfirmed": []
+  },
+  {
+   "id": "opm-norne",
+   "name": "Norne full-field model",
+   "place": "Norway, Norwegian Sea",
+   "publisher": "Open Porous Media (OPM) initiative",
+   "kind": "field",
+   "has": {
+    "grid": "Faulted corner-point, 46 x 112 x 22 cells, about 45,000 active",
+    "maps": null,
+    "wells": "22 producers and 9 injectors; production history from 1997 to 2006",
+    "seismic": null,
+    "injection": "Water and gas injection history (oil field, no CO₂)",
+    "lab": null
+   },
+   "size": {
+    "text": "32 MB",
+    "bytes": 31502995,
+    "basis": "sum"
+   },
+   "formats": [
+    "Eclipse deck",
+    "Eclipse include files"
+   ],
+   "licence": {
+    "name": "ODbL 1.0 and DbCL 1.0",
+    "url": "https://opendatacommons.org/licenses/odbl/1-0/",
+    "commercial": "yes",
+    "changed": "same",
+    "credit": "yes",
+    "note": "You can use it commercially with credit. Share a changed database under the same licence."
+   },
+   "access": {
+    "type": "direct",
+    "note": "Clone or download the GitHub repository."
+   },
+   "good": "Study history matching and well control on a real faulted reservoir. The deck runs in OPM Flow.",
+   "watch": "It is an oil field model. Change fluids and wells for a CO₂ storage study.",
+   "links": {
+    "data": "https://github.com/OPM/opm-data/tree/master/norne",
+    "doi": null,
+    "paper": null
+   },
+   "year": "2015",
+   "checked": "2026-12-31",
+   "unconfirmed": []
+  },
+  {
+   "id": "egg-model",
+   "name": "Egg Model",
+   "place": null,
+   "publisher": "4TU.ResearchData (TU Delft authors)",
+   "kind": "synthetic",
+   "has": {
+    "grid": "60 x 60 x 7 cells (18,553 active), 101 channel realisations",
+    "maps": null,
+    "wells": null,
+    "seismic": null,
+    "injection": "Prescribed water injection, 8 injectors and 4 producers (no CO₂)",
+    "lab": null
+   },
+   "size": {
+    "text": "49 MB",
+    "bytes": 49267594,
+    "basis": "stated"
+   },
+   "formats": [
+    "Eclipse deck",
+    "MRST",
+    "AD-GPRS",
+    "Dynamo/Mores"
+   ],
+   "licence": {
+    "name": "4TU General Terms of Use",
+    "url": "https://doi.org/10.4121/resource:terms_of_use",
+    "commercial": "no",
+    "changed": "yes",
+    "credit": "yes",
+    "note": "You can use and remix the data for non-commercial work only. Cite the authors."
+   },
+   "access": {
+    "type": "direct",
+    "note": "Direct download from 4TU."
+   },
+   "good": "Study ensembles, optimisation and history matching with a small and fast model.",
+   "watch": "The terms do not permit commercial use. Change the fluids for CO₂.",
+   "links": {
+    "data": "https://data.4tu.nl/articles/dataset/The_Egg_Model_-_data_files/12707642",
+    "doi": "https://doi.org/10.4121/uuid:916c86cd-3558-4672-829a-105c62985ab2",
+    "paper": "https://doi.org/10.1002/gdj3.21"
+   },
+   "year": "2013",
+   "checked": "2026-12-31",
+   "unconfirmed": []
+  },
+  {
+   "id": "brugge",
+   "name": "Brugge",
+   "place": null,
+   "publisher": "TNO, through ISAPP",
+   "kind": "synthetic",
+   "has": {
+    "grid": "139 x 48 x 9 cells (60,048; 44,550 active)",
+    "maps": null,
+    "wells": "Well logs, 20 producers, 10 injectors, 10 years of production",
+    "seismic": "Inverted 4D seismic data (synthetic)",
+    "injection": null,
+    "lab": null
+   },
+   "size": {
+    "text": null,
+    "bytes": null,
+    "basis": null
+   },
+   "formats": [],
+   "licence": {
+    "name": "Non-commercial use only (statement on the ISAPP page)",
+    "url": "https://www.isapp2.com/data-sharepoint/brugge-data-set.html",
+    "commercial": "no",
+    "changed": "unclear",
+    "credit": "unclear",
+    "note": "TNO offers the data for non-commercial purposes only."
+   },
+   "access": {
+    "type": "request",
+    "note": "Send a request through the ISAPP contact page."
+   },
+   "good": "Test history matching with 4D seismic data, and closed-loop optimisation.",
+   "watch": "You must ask for the data. It is an oil-water case without CO₂.",
+   "links": {
+    "data": "https://www.isapp2.com/data-sharepoint/brugge-data-set.html",
+    "doi": null,
+    "paper": "https://doi.org/10.2118/119094-PA"
+   },
+   "year": null,
+   "checked": "2026-12-31",
+   "unconfirmed": [
+    "size",
+    "formats",
+    "year"
+   ]
+  },
+  {
+   "id": "olympus",
+   "name": "OLYMPUS",
+   "place": null,
+   "publisher": "TNO, through ISAPP",
+   "kind": "synthetic",
+   "has": {
+    "grid": "About 341,728 cells (192,750 active), 16 layers, 50 realisations, faults",
+    "maps": null,
+    "wells": null,
+    "seismic": null,
+    "injection": null,
+    "lab": null
+   },
+   "size": {
+    "text": null,
+    "bytes": null,
+    "basis": null
+   },
+   "formats": [
+    "decks for Eclipse, IMEX, AD-GPRS, OPM Flow, INTERSECT, NEXUS"
+   ],
+   "licence": {
+    "name": "Copyright TNO, all rights reserved",
+    "url": "https://www.isapp2.com/optimization-challenge/optimization-challenge-download-files.html",
+    "commercial": "unclear",
+    "changed": "no",
+    "credit": "yes",
+    "note": "You can share unchanged files if you keep the TNO references."
+   },
+   "access": {
+    "type": "request",
+    "note": "Send a request to a contact person on the ISAPP support page."
+   },
+   "good": "Optimise well control and field development under geological uncertainty.",
+   "watch": "It is an oil-water model. Shared files must stay unchanged.",
+   "links": {
+    "data": "https://www.isapp2.com/optimization-challenge/optimization-challenge-download-files.html",
+    "doi": null,
+    "paper": "https://www.isapp2.com/downloads/olympus-reservoir-model.pdf"
+   },
+   "year": "2017",
+   "checked": "2026-12-31",
+   "unconfirmed": [
+    "size"
+   ]
+  },
+  {
+   "id": "unisim-iv",
+   "name": "UNISIM-IV",
+   "place": null,
+   "publisher": "UNISIM, CEPETRO, Unicamp",
+   "kind": "synthetic",
+   "has": {
+    "grid": "47 x 39 x 291 cells (77,004 active), pre-salt type carbonate",
+    "maps": null,
+    "wells": "6 producers and 7 injectors, 2,891 days of history",
+    "seismic": null,
+    "injection": "History with WAG-CO₂ cycles (water and CO₂-rich gas)",
+    "lab": null
+   },
+   "size": {
+    "text": "76 MB",
+    "bytes": 75532469,
+    "basis": "sum"
+   },
+   "formats": [
+    "RAR archives with simulation files"
+   ],
+   "licence": {
+    "name": "ODbL 1.0 and DbCL 1.0",
+    "url": "https://www.unisim.cepetro.unicamp.br/benchmarks/",
+    "commercial": "yes",
+    "changed": "same",
+    "credit": "yes",
+    "note": "The page allows free use and sharing for reservoir simulation studies; you must cite the benchmark."
+   },
+   "access": {
+    "type": "direct",
+    "note": "Direct download from the UNISIM page."
+   },
+   "good": "Model WAG-CO₂ injection and history match a carbonate with much CO₂ in its fluids.",
+   "watch": "It is an oil production case, not a saline aquifer storage case.",
+   "links": {
+    "data": "https://www.unisim.cepetro.unicamp.br/benchmarks/en/unisim-iv/overview",
+    "doi": null,
+    "paper": "https://www.unisim.cepetro.unicamp.br/benchmarks/files/UNISIM-IV-benchmark-proposal-BJPG.pdf"
+   },
+   "year": "2022",
+   "checked": "2026-12-31",
+   "unconfirmed": []
+  },
+  {
+   "id": "unisim-i",
+   "name": "UNISIM-I",
+   "place": null,
+   "publisher": "UNISIM, CEPETRO, Unicamp",
+   "kind": "synthetic",
+   "has": {
+    "grid": "Simulation grid 81 x 58 x 20 (36,739 active); reference 326 x 234 x 157 cells",
+    "maps": null,
+    "wells": "Well logs and production history",
+    "seismic": "Synthetic 3D amplitude volumes, baseline and monitor",
+    "injection": "Water injection history per well and for the field (oil case, no CO₂)",
+    "lab": null
+   },
+   "size": {
+    "text": "161 MB",
+    "bytes": 160782281,
+    "basis": "sum"
+   },
+   "formats": [
+    "IMEX deck",
+    "Eclipse deck",
+    "OPM Flow deck",
+    "XLSX",
+    "zip"
+   ],
+   "licence": {
+    "name": "ODbL 1.0 and DbCL 1.0",
+    "url": "https://www.unisim.cepetro.unicamp.br/benchmarks/",
+    "commercial": "yes",
+    "changed": "same",
+    "credit": "yes",
+    "note": "The page allows free use and sharing for reservoir simulation studies; you must cite the benchmark."
+   },
+   "access": {
+    "type": "direct",
+    "note": "Direct download from the UNISIM pages."
+   },
+   "good": "History match against a known reference. The model is based on the Namorado field, Brazil.",
+   "watch": "The seismic and OPM Flow links on the page open other files. It has no CO₂ storage setup.",
+   "links": {
+    "data": "https://www.unisim.cepetro.unicamp.br/benchmarks/en/unisim-i/overview",
+    "doi": null,
+    "paper": "https://www.unisim.cepetro.unicamp.br/benchmarks/files/UNISIM-I-H.pdf"
+   },
+   "year": "2023",
+   "checked": "2026-12-31",
+   "unconfirmed": []
+  },
+  {
+   "id": "drogon",
+   "name": "Drogon",
+   "place": null,
+   "publisher": "Equinor (GitHub)",
+   "kind": "synthetic",
+   "has": {
+    "grid": "46 x 73 x 32 cells, faults, 100 property realisations",
+    "maps": null,
+    "wells": "Schedules for wells A1 to A6 with a history file",
+    "seismic": null,
+    "injection": "Water injection in wells A-5 and A-6 (oil case, no CO₂)",
+    "lab": null
+   },
+   "size": {
+    "text": "469 MB",
+    "bytes": 469121548,
+    "basis": "sum"
+   },
+   "formats": [
+    "Eclipse deck",
+    "Eclipse include files"
+   ],
+   "licence": {
+    "name": "CC BY-SA 4.0 for data, GPL-3.0 for code",
+    "url": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "commercial": "yes",
+    "changed": "same",
+    "credit": "yes",
+    "note": "Data files use CC BY-SA 4.0 and code uses GPL-3.0. One README line also names CC BY 4.0."
+   },
+   "access": {
+    "type": "direct",
+    "note": "Clone or download the GitHub repository."
+   },
+   "good": "Test ensemble workflows and history matching on a ready synthetic field with many realisations.",
+   "watch": "It is an oil, gas and water model. Change the fluids for CO₂.",
+   "links": {
+    "data": "https://github.com/equinor/fmu-drogon-flow-files",
+    "doi": null,
+    "paper": null
+   },
+   "year": "2025",
+   "checked": "2026-12-31",
+   "unconfirmed": []
+  },
+  {
+   "id": "watt-field",
+   "name": "Watt Field",
+   "place": null,
+   "publisher": "Heriot-Watt University (GitHub)",
+   "kind": "synthetic",
+   "has": {
+    "grid": "Eclipse grids for many scenarios in three sizes, 134,400 to 533,360 cells",
+    "maps": null,
+    "wells": "Well logs (LAS) and 8 years of production history with added noise",
+    "seismic": null,
+    "injection": "Water injection wells (oil case, no CO₂)",
+    "lab": "Core porosity and permeability for wells A and C; synthetic relative permeability"
+   },
+   "size": {
+    "text": "3 GB",
+    "bytes": 3002212231,
+    "basis": "sum"
+   },
+   "formats": [
+    "Eclipse deck",
+    "Eclipse include files",
+    "LAS",
+    "7z"
+   ],
+   "licence": {
+    "name": "No licence stated",
+    "url": "https://github.com/Uncproject/WATT_FIELD",
+    "commercial": "unclear",
+    "changed": "unclear",
+    "credit": "unclear",
+    "note": "The data page and the repository state no licence."
+   },
+   "access": {
+    "type": "direct",
+    "note": "Clone or download the GitHub repository."
+   },
+   "good": "Study uncertainty with several structural and facies interpretations (81 realisations).",
+   "watch": "No licence grants reuse. You must assemble the models from parts.",
+   "links": {
+    "data": "https://geodatascience.hw.ac.uk/watt-field-data-set/",
+    "doi": null,
+    "paper": "https://doi.org/10.1016/j.cageo.2012.09.011"
+   },
+   "year": "2018",
+   "checked": "2026-12-31",
+   "unconfirmed": [
+    "licence"
+   ]
+  },
+  {
+   "id": "costa-carbonate",
+   "name": "COSTA carbonate model",
+   "place": null,
+   "publisher": "Heriot-Watt University",
+   "kind": "synthetic",
+   "has": {
+    "grid": "144 models (one: 181 x 190 x 62 cells); 7 sectors of 92,000 active cells",
+    "maps": null,
+    "wells": "Well heads and logs from 43 anonymised wells, and synthetic production",
+    "seismic": null,
+    "injection": null,
+    "lab": "Synthetic SCAL database: 110 capillary pressure curves from anonymised MICP data"
+   },
+   "size": {
+    "text": "1.4 GB",
+    "bytes": 1401000000,
+    "basis": "stated"
+   },
+   "formats": [
+    "zip",
+    "CMG IMEX",
+    "Petrel"
+   ],
+   "licence": {
+    "name": "CC BY 4.0",
+    "url": "https://creativecommons.org/licenses/by/4.0/",
+    "commercial": "yes",
+    "changed": "yes",
+    "credit": "yes",
+    "note": "You can use and change it for any purpose if you give credit."
+   },
+   "access": {
+    "type": null,
+    "note": "The files are on the Heriot-Watt research portal. Check there for the access steps."
+   },
+   "good": "Study history matching and uncertainty in a heterogeneous carbonate (Upper Kharaib analogue).",
+   "watch": "The models are CMG IMEX and Petrel files. It is an oil case without CO₂.",
+   "links": {
+    "data": "https://geodatascience.hw.ac.uk/carbonate-benchmark-data-set/",
+    "doi": "https://doi.org/10.17861/6e36e28d-50d9-4e31-9790-18db4bce6e5d",
+    "paper": "https://doi.org/10.1144/petgeo2021-067"
+   },
+   "year": "2021",
+   "checked": "2026-12-31",
+   "unconfirmed": [
+    "access"
+   ]
+  },
+  {
+   "id": "stanford-vi-e",
+   "name": "Stanford VI-E",
+   "place": null,
+   "publisher": "Stanford Center for Reservoir Forecasting (GitHub SCRFpublic)",
+   "kind": "synthetic",
+   "has": {
+    "grid": "150 x 200 x 200 cells (6 million), porosity and permeability",
+    "maps": null,
+    "wells": null,
+    "seismic": "Synthetic time-lapse elastic attributes and resistivity; no seismic traces",
+    "injection": "Water injection in an oil case (no CO₂)",
+    "lab": null
+   },
+   "size": {
+    "text": "11 GB",
+    "bytes": 10861318426,
+    "basis": "sum"
+   },
+   "formats": [
+    "GSLIB text",
+    "Eclipse deck"
+   ],
+   "licence": {
+    "name": "No licence stated",
+    "url": "https://github.com/SCRFpublic/Stanford-VI-E",
+    "commercial": "unclear",
+    "changed": "unclear",
+    "credit": "yes",
+    "note": "The README asks you to cite the paper. It grants no other terms."
+   },
+   "access": {
+    "type": "direct",
+    "note": "Clone or download the GitHub repository."
+   },
+   "good": "Test joint seismic and electromagnetic monitoring on a dense synthetic reservoir.",
+   "watch": "The last repository update was in 2013. The paper upscales the grid before flow simulation.",
+   "links": {
+    "data": "https://github.com/SCRFpublic/Stanford-VI-E",
+    "doi": null,
+    "paper": "https://github.com/SCRFpublic/Stanford-VI-E/blob/master/Stanford%20VI-E_Paper.pdf"
+   },
+   "year": "2013",
+   "checked": "2026-12-31",
+   "unconfirmed": [
+    "licence"
+   ]
+  },
+  {
+   "id": "wen-co2-ml",
+   "name": "U-FNO and CCSNet training sets",
+   "place": null,
+   "publisher": "Paper authors (GitHub and Google Drive)",
+   "kind": "synthetic",
+   "has": {
+    "grid": "2D radial 96 x 200 sets; Nested FNO adds a 3D basin-scale set",
+    "maps": null,
+    "wells": null,
+    "seismic": null,
+    "injection": "CO₂ injection cases; U-FNO uses 0.2 to 2 Mt/year for 30 years",
+    "lab": null
+   },
+   "size": {
+    "text": "739 GB",
+    "bytes": 738877482856,
+    "basis": "sum"
+   },
+   "formats": [
+    "PyTorch .pt",
+    "HDF5",
+    "NumPy .npy"
+   ],
+   "licence": {
+    "name": "CC BY-NC-ND 4.0 (repository licence files)",
+    "url": "https://creativecommons.org/licenses/by-nc-nd/4.0/",
+    "commercial": "no",
+    "changed": "no",
+    "credit": "yes",
+    "note": "The code repositories carry CC BY-NC-ND 4.0. The data folders show no separate licence."
+   },
+   "access": {
+    "type": "direct",
+    "note": "Each repository links to a Google Drive folder."
+   },
+   "good": "Train fast surrogate models for CO₂ pressure and gas saturation.",
+   "watch": "The files are very large. The licence files forbid commercial use and the sharing of changed copies.",
+   "links": {
+    "data": "https://github.com/gegewen/ufno",
+    "doi": null,
+    "paper": "https://arxiv.org/abs/2109.03697"
+   },
+   "year": "2022",
+   "checked": "2026-12-31",
+   "unconfirmed": [
+    "licence"
+   ]
+  },
+  {
+   "id": "kimberlina-1-2",
+   "name": "Kimberlina 1.2",
+   "place": "United States, California (hypothetical site)",
+   "publisher": "NETL Energy Data eXchange (EDX)",
+   "kind": "synthetic",
+   "has": {
+    "grid": "Property models: CO₂ saturation, velocity, density, resistivity",
+    "maps": null,
+    "wells": "Synthetic well logs in the injection well and three monitoring wells",
+    "seismic": "Synthetic time-lapse seismic, plus gravity and EM responses",
+    "injection": null,
+    "lab": "Permeability and pore data and CT scans on Vedder Sandstone cores"
+   },
+   "size": {
+    "text": null,
+    "bytes": null,
+    "basis": null
+   },
+   "formats": [],
+   "licence": {
+    "name": null,
+    "url": null,
+    "commercial": "unclear",
+    "changed": "unclear",
+    "credit": "unclear",
+    "note": "The OSTI and DataCite records state no data licence."
+   },
+   "access": {
+    "type": null,
+    "note": "NETL EDX hosts the files. Check the access rule on EDX."
+   },
+   "good": "Design and test geophysical monitoring methods for a CO₂ plume.",
+   "watch": "It is a geophysics set from flow results, not a simulator deck.",
+   "links": {
+    "data": "https://www.osti.gov/dataexplorer/biblio/dataset/1887287",
+    "doi": "https://doi.org/10.18141/1887287",
+    "paper": "https://doi.org/10.1002/gdj3.191"
+   },
+   "year": "2022",
+   "checked": "2026-12-31",
+   "unconfirmed": [
+    "size",
+    "licence",
+    "formats",
+    "access"
+   ]
+  },
+  {
+   "id": "wilmington-flow-geomech",
+   "name": "Wilmington flow and geomechanics",
+   "place": "United States, Los Angeles Basin, California",
+   "publisher": "Zenodo (study authors)",
+   "kind": "field",
+   "has": {
+    "grid": "MRST reservoir grid and Abaqus tetrahedral mesh with faults",
+    "maps": null,
+    "wells": "Well production and injection records",
+    "seismic": null,
+    "injection": "Water injection history within 1936 to 2020 (no CO₂)",
+    "lab": null
+   },
+   "size": {
+    "text": "4.8 GB",
+    "bytes": 4797815234,
+    "basis": "sum"
+   },
+   "formats": [
+    "Abaqus .inp",
+    "MATLAB .mat",
+    "text .dat",
+    "zip"
+   ],
+   "licence": {
+    "name": "CC BY 4.0",
+    "url": "https://creativecommons.org/licenses/by/4.0/",
+    "commercial": "yes",
+    "changed": "yes",
+    "credit": "yes",
+    "note": "You can use it with credit. A third-party stress model is not in the files."
+   },
+   "access": {
+    "type": "direct",
+    "note": "Open download from Zenodo."
+   },
+   "good": "Couple flow and geomechanics, with fault stability, on a real field.",
+   "watch": "The geomechanics part uses Abaqus. There is no CO₂ in the study.",
+   "links": {
+    "data": "https://zenodo.org/records/24430098",
+    "doi": "https://doi.org/10.5281/zenodo.24430098",
+    "paper": "https://arxiv.org/abs/2605.16711"
+   },
+   "year": "2026",
+   "checked": "2026-12-31",
+   "unconfirmed": []
+  },
+  {
+   "id": "volve-field",
+   "name": "Volve",
+   "place": "Norway, North Sea",
+   "publisher": "Equinor ASA and Volve licence partners",
+   "kind": "field",
+   "has": {
+    "grid": "Eclipse dynamic model (about 184,000 active cells) and RMS geomodels",
+    "maps": null,
+    "wells": "Well logs, cores, well technical data, daily and monthly production by well",
+    "seismic": "OBC surveys from 2002 and 2010 with 4D data and interpretations",
+    "injection": "Daily and monthly water injection by well",
+    "lab": "Core and geochemistry data in the well log folders"
+   },
+   "size": {
+    "text": "5 TB",
+    "bytes": 5000000000000,
+    "basis": "stated"
+   },
+   "formats": [
+    "Eclipse",
+    "RMS project",
+    "WITSML",
+    "XML",
+    "HTML",
+    "PDF"
+   ],
+   "licence": {
+    "name": "Equinor Open Data Licence (Volve terms, based on CC BY 4.0)",
+    "url": "https://equinoropendata.blob.core.windows.net/disclaimers/HRS%20and%20Terms%20and%20conditions%20for%20license%20to%20data%20-%20Volve.pdf",
+    "commercial": "yes",
+    "changed": "yes",
+    "credit": "yes",
+    "note": "You can use the data commercially, but you cannot sell it."
+   },
+   "access": {
+    "type": "account",
+    "note": "Add the free listing with a Databricks account. Databricks removes it after 90 days. You can add it again."
+   },
+   "good": "Test history matching and seismic workflows on a real sandstone reservoir with water injection.",
+   "watch": "The field injected water, not CO₂, and the full set is very large.",
+   "links": {
+    "data": "https://www.equinor.com/energy/volve-data-sharing",
+    "doi": null,
+    "paper": null
+   },
+   "year": "2026",
+   "checked": "2026-12-31",
+   "unconfirmed": []
+  },
+  {
+   "id": "force2020-wells",
+   "name": "FORCE 2020 well logs",
+   "place": "Norway, North Sea",
+   "publisher": "Bormann and others (FORCE), on Zenodo",
+   "kind": "field",
+   "has": {
+    "grid": null,
+    "maps": null,
+    "wells": "Logs from 118 wells with hand-made lithofacies and lithology labels",
+    "seismic": null,
+    "injection": null,
+    "lab": null
+   },
+   "size": {
+    "text": "170 MB",
+    "bytes": 170076108,
+    "basis": "sum"
+   },
+   "formats": [
+    "LAS (zipped)",
+    "XLSX"
+   ],
+   "licence": {
+    "name": "CC BY 4.0 (source logs under NLOD 2.0)",
+    "url": "https://creativecommons.org/licenses/by/4.0/",
+    "commercial": "yes",
+    "changed": "yes",
+    "credit": "yes",
+    "note": "Credit the dataset and the Norwegian government source of the logs."
+   },
+   "access": {
+    "type": "direct",
+    "note": "Download from Zenodo without an account."
+   },
+   "good": "Train and test lithology prediction from logs, then build facies models.",
+   "watch": "The logs are cleaned and partly despiked, so they differ from the raw public logs.",
+   "links": {
+    "data": "https://zenodo.org/records/4351156",
+    "doi": "https://doi.org/10.5281/zenodo.4351156",
+    "paper": null
+   },
+   "year": "2020",
+   "checked": "2026-12-31",
+   "unconfirmed": []
+  },
+  {
+   "id": "force2020-faults",
+   "name": "FORCE 2020 fault seismic",
+   "place": "Australia, North West Shelf",
+   "publisher": "FORCE on Zenodo; data courtesy of Geoscience Australia",
+   "kind": "field",
+   "has": {
+    "grid": null,
+    "maps": null,
+    "wells": null,
+    "seismic": "Adele 3D cube, the blind test set; the record holds no fault labels",
+    "injection": null,
+    "lab": null
+   },
+   "size": {
+    "text": "3.5 GB",
+    "bytes": 3488703164,
+    "basis": "sum"
+   },
+   "formats": [
+    "SEG-Y"
+   ],
+   "licence": {
+    "name": "CC BY 4.0",
+    "url": "https://creativecommons.org/licenses/by/4.0/",
+    "commercial": "yes",
+    "changed": "yes",
+    "credit": "yes",
+    "note": "Acknowledge Geoscience Australia in each publication."
+   },
+   "access": {
+    "type": "direct",
+    "note": "Download from Zenodo without an account."
+   },
+   "good": "Test a fault detection method on a real 3D cube.",
+   "watch": "Training data sit elsewhere; TerraNubis lists them under CC BY-SA 4.0.",
+   "links": {
+    "data": "https://zenodo.org/records/4299758",
+    "doi": "https://doi.org/10.5281/zenodo.4299758",
+    "paper": null
+   },
+   "year": "2020",
+   "checked": "2026-12-31",
+   "unconfirmed": []
+  },
+  {
+   "id": "f3-demo",
+   "name": "F3 Demo 2023",
+   "place": "Netherlands, North Sea",
+   "publisher": "dGB Earth Sciences (TerraNubis)",
+   "kind": "field",
+   "has": {
+    "grid": null,
+    "maps": null,
+    "wells": "4 vertical wells with sonic and gamma ray logs; density in two wells",
+    "seismic": "3D and 2D seismic, acoustic impedance volume and horizons",
+    "injection": null,
+    "lab": null
+   },
+   "size": {
+    "text": "4.5 GB",
+    "bytes": 4500000000,
+    "basis": "stated"
+   },
+   "formats": [
+    "OpendTect project (zip)"
+   ],
+   "licence": {
+    "name": "CC BY-SA 3.0",
+    "url": "https://creativecommons.org/licenses/by-sa/3.0/",
+    "commercial": "yes",
+    "changed": "same",
+    "credit": "yes",
+    "note": "Share changed copies under the same licence, and add the acknowledgement."
+   },
+   "access": {
+    "type": null,
+    "note": "The link opens a ShareFile page. Its sign-in rule is not confirmed."
+   },
+   "good": "Test interpretation, impedance inversion and property modelling on a compact 3D set.",
+   "watch": "Only two wells have measured density. The other two have predicted density.",
+   "links": {
+    "data": "https://terranubis.com/datainfo/F3-Demo-2023",
+    "doi": null,
+    "paper": null
+   },
+   "year": "2023",
+   "checked": "2026-12-31",
+   "unconfirmed": [
+    "access"
+   ]
+  },
+  {
+   "id": "f3-facies-benchmark",
+   "name": "F3 facies benchmark",
+   "place": "Netherlands, North Sea",
+   "publisher": "Alaudah and others, on Zenodo",
+   "kind": "field",
+   "has": {
+    "grid": null,
+    "maps": null,
+    "wells": "Logs from 26 wells",
+    "seismic": "3D seismic with a fully labelled 3D facies model",
+    "injection": null,
+    "lab": null
+   },
+   "size": {
+    "text": "2.1 GB",
+    "bytes": 2136140217,
+    "basis": "sum"
+   },
+   "formats": [
+    "NumPy (.npy) in ZIP"
+   ],
+   "licence": {
+    "name": "MIT",
+    "url": "https://opensource.org/license/mit",
+    "commercial": "yes",
+    "changed": "yes",
+    "credit": "yes",
+    "note": "Keep the copyright and licence notice with copies."
+   },
+   "access": {
+    "type": "direct",
+    "note": "Download from Zenodo without an account."
+   },
+   "good": "Train and compare seismic facies classifiers on a labelled 3D volume.",
+   "watch": "The classes are six rock-layer units from one team, not rock types from cores.",
+   "links": {
+    "data": "https://zenodo.org/records/3755060",
+    "doi": "https://doi.org/10.5281/zenodo.3755060",
+    "paper": "https://arxiv.org/abs/1901.07659"
+   },
+   "year": "2019",
+   "checked": "2026-12-31",
+   "unconfirmed": []
+  },
+  {
+   "id": "penobscot-3d",
+   "name": "Penobscot 3D",
+   "place": "Canada, Scotian Shelf",
+   "publisher": "dGB Earth Sciences (TerraNubis); Nova Scotia and CNSOPB data",
+   "kind": "field",
+   "has": {
+    "grid": null,
+    "maps": null,
+    "wells": "Wells L-30 and B-41 with markers",
+    "seismic": "3D and 2D seismic, prestack gathers, stacking velocities and horizons",
+    "injection": null,
+    "lab": null
+   },
+   "size": {
+    "text": "8.7 GB",
+    "bytes": 8700000000,
+    "basis": "stated"
+   },
+   "formats": [
+    "OpendTect project (zip)"
+   ],
+   "licence": {
+    "name": "CC BY-SA 3.0",
+    "url": "https://creativecommons.org/licenses/by-sa/3.0/",
+    "commercial": "yes",
+    "changed": "same",
+    "credit": "yes",
+    "note": "Share changed copies under the same licence, with credit."
+   },
+   "access": {
+    "type": null,
+    "note": "The link opens a ShareFile page. Its sign-in rule is not confirmed."
+   },
+   "good": "Test prestack inversion and fault interpretation with two wells.",
+   "watch": "The seismic signal is poor below 3.0 seconds.",
+   "links": {
+    "data": "https://terranubis.com/datainfo/Penobscot",
+    "doi": null,
+    "paper": null
+   },
+   "year": "2017",
+   "checked": "2026-12-31",
+   "unconfirmed": [
+    "access"
+   ]
+  },
+  {
+   "id": "penobscot-interpretation",
+   "name": "Penobscot interpretation",
+   "place": "Canada, Scotian Shelf",
+   "publisher": "Baroni and others, on Zenodo",
+   "kind": "field",
+   "has": {
+    "grid": null,
+    "maps": null,
+    "wells": null,
+    "seismic": "Seismic images with labelled intervals from 7 interpreted horizons",
+    "injection": null,
+    "lab": null
+   },
+   "size": {
+    "text": "2.3 GB",
+    "bytes": 2316061505,
+    "basis": "sum"
+   },
+   "formats": [
+    "HDF5",
+    "ZIP",
+    "Jupyter notebook"
+   ],
+   "licence": {
+    "name": "CC BY 4.0",
+    "url": "https://creativecommons.org/licenses/by/4.0/",
+    "commercial": "yes",
+    "changed": "yes",
+    "credit": "yes",
+    "note": "Credit the authors."
+   },
+   "access": {
+    "type": "direct",
+    "note": "Download from Zenodo without an account."
+   },
+   "good": "Train seismic facies or horizon models on labelled images.",
+   "watch": "The set holds interpretation labels for machine learning, not well data.",
+   "links": {
+    "data": "https://zenodo.org/records/3924682",
+    "doi": "https://doi.org/10.5281/zenodo.3924682",
+    "paper": "https://arxiv.org/abs/1903.12060"
+   },
+   "year": "2020",
+   "checked": "2026-12-31",
+   "unconfirmed": []
+  },
+  {
+   "id": "poseidon-3d",
+   "name": "Poseidon 3D",
+   "place": "Australia, Browse Basin",
+   "publisher": "dGB Earth Sciences (TerraNubis); Geoscience Australia and ConocoPhillips data",
+   "kind": "field",
+   "has": {
+    "grid": null,
+    "maps": null,
+    "wells": "Deviation surveys only; the page points to NOPIMS for other well data",
+    "seismic": "3D full, near, mid and far angle stacks",
+    "injection": null,
+    "lab": null
+   },
+   "size": {
+    "text": "13 GB",
+    "bytes": 13200000000,
+    "basis": "stated"
+   },
+   "formats": [
+    "OpendTect project (zip)",
+    "CBVS",
+    "SEG-Y"
+   ],
+   "licence": {
+    "name": "CC BY-SA 3.0 (TerraNubis); source data CC BY 3.0 AU",
+    "url": "https://creativecommons.org/licenses/by-sa/3.0/",
+    "commercial": "yes",
+    "changed": "same",
+    "credit": "yes",
+    "note": "Share changed TerraNubis copies under the same licence, with credit."
+   },
+   "access": {
+    "type": null,
+    "note": "The link opens a ShareFile page. Its sign-in rule is not confirmed."
+   },
+   "good": "Test angle-stack inversion and interpretation on a real offshore survey.",
+   "watch": "The main download holds only full stack and well tracks, with arbitrary time-depth models.",
+   "links": {
+    "data": "https://terranubis.com/datainfo/NW-Shelf-Australia-Poseidon-3D",
+    "doi": null,
+    "paper": null
+   },
+   "year": "2017",
+   "checked": "2026-12-31",
+   "unconfirmed": [
+    "access"
+   ]
+  },
+  {
+   "id": "parihaka-3d",
+   "name": "Parihaka 3D",
+   "place": "New Zealand, Taranaki Basin",
+   "publisher": "New Zealand Petroleum and Minerals",
+   "kind": "field",
+   "has": {
+    "grid": null,
+    "maps": null,
+    "wells": null,
+    "seismic": "3D marine survey, reprocessed 2016; labelled slice copies exist",
+    "injection": null,
+    "lab": null
+   },
+   "size": {
+    "text": "48 GB",
+    "bytes": 48236300000,
+    "basis": "sum"
+   },
+   "formats": [
+    "SEG-Y"
+   ],
+   "licence": {
+    "name": null,
+    "url": null,
+    "commercial": "unclear",
+    "changed": "unclear",
+    "credit": "unclear",
+    "note": "The catalogue record names no licence. Labelled copies on Zenodo state CC BY 4.0."
+   },
+   "access": {
+    "type": "account",
+    "note": "Sign in with a RealMe account to download from the catalogue."
+   },
+   "good": "Test facies and fault interpretation on a survey with public labelled copies.",
+   "watch": "The labels come from separate releases, so check each licence.",
+   "links": {
+    "data": "https://geodata.nzpam.govt.nz/survey/940027209",
+    "doi": null,
+    "paper": "https://geodata.nzpam.govt.nz/report/pr3460"
+   },
+   "year": "2016",
+   "checked": "2026-12-31",
+   "unconfirmed": [
+    "licence"
+   ]
+  },
+  {
+   "id": "nz-geodata",
+   "name": "New Zealand Geodata Catalogue",
+   "place": "New Zealand",
+   "publisher": "New Zealand Petroleum and Minerals",
+   "kind": "portal",
+   "has": {
+    "grid": null,
+    "maps": null,
+    "wells": "Data Pack lists 728 wells with composite LAS logs",
+    "seismic": "Over 42,000 km² of 3D and 310,000 line km of 2D seismic",
+    "injection": null,
+    "lab": null
+   },
+   "size": {
+    "text": null,
+    "bytes": null,
+    "basis": null
+   },
+   "formats": [
+    "LAS",
+    "SEG-Y",
+    "Kingdom project"
+   ],
+   "licence": {
+    "name": null,
+    "url": null,
+    "commercial": "unclear",
+    "changed": "unclear",
+    "credit": "unclear",
+    "note": "The data pages name no data licence. The website allows reuse of its own material with credit."
+   },
+   "access": {
+    "type": "account",
+    "note": "Catalogue downloads are free with a RealMe account. A Data Pack order costs NZ$350 plus tax."
+   },
+   "good": "Find New Zealand wells and surveys, including the Taranaki Basin.",
+   "watch": "The catalogue is free, but a packaged order has a fee.",
+   "links": {
+    "data": "https://www.nzpam.govt.nz/maps-geoscience/geodata-catalogue",
+    "doi": null,
+    "paper": null
+   },
+   "year": "2025",
+   "checked": "2026-12-31",
+   "unconfirmed": [
+    "licence"
+   ]
+  },
+  {
+   "id": "norway-factpages",
+   "name": "Norwegian FactPages",
+   "place": "Norway, continental shelf",
+   "publisher": "Norwegian Offshore Directorate",
+   "kind": "portal",
+   "has": {
+    "grid": null,
+    "maps": null,
+    "wells": "Wellbore tables, cores, drill stem and leak-off tests; monthly field production",
+    "seismic": null,
+    "injection": "Monthly CO₂ injection in tonnes, Northern Lights (EL001) from August 2025",
+    "lab": null
+   },
+   "size": {
+    "text": null,
+    "bytes": null,
+    "basis": null
+   },
+   "formats": [
+    "Excel",
+    "XML",
+    "CSV"
+   ],
+   "licence": {
+    "name": "Norwegian Licence for Open Government Data (NLOD)",
+    "url": "https://data.norge.no/nlod/en/2.0",
+    "commercial": "yes",
+    "changed": "yes",
+    "credit": "yes",
+    "note": "Some reports, core images and logs can carry third-party rights."
+   },
+   "access": {
+    "type": "direct",
+    "note": "Export tables without an account."
+   },
+   "good": "Get field production and well facts for Norway. Get CO₂ injection volumes for Northern Lights.",
+   "watch": "Production reports by field; the CO₂ injection table holds only Northern Lights.",
+   "links": {
+    "data": "https://factpages.sodir.no/en",
+    "doi": null,
+    "paper": null
+   },
+   "year": "2026",
+   "checked": "2026-12-31",
+   "unconfirmed": [
+    "size"
+   ]
+  },
+  {
+   "id": "uk-ndr",
+   "name": "UK National Data Repository",
+   "place": "United Kingdom, continental shelf and onshore England",
+   "publisher": "North Sea Transition Authority",
+   "kind": "portal",
+   "has": {
+    "grid": null,
+    "maps": null,
+    "wells": "Well data reported by petroleum licensees",
+    "seismic": "More than 60 years of North Sea seismic data",
+    "injection": null,
+    "lab": null
+   },
+   "size": {
+    "text": "230 TB",
+    "bytes": 230000000000000,
+    "basis": "stated"
+   },
+   "formats": [],
+   "licence": {
+    "name": "NDR User Agreement (Terms and Conditions of Use, 1 July 2023)",
+    "url": "https://ndr.nstauthority.co.uk/terms/NDR_TermsAndConditions_2023_07_01.pdf",
+    "commercial": "unclear",
+    "changed": "unclear",
+    "credit": "yes",
+    "note": "You can download, copy and analyse released data with attribution. Owner rights still apply."
+   },
+   "access": {
+    "type": "approval",
+    "note": "Register, then ask for download access. Students and university staff can join UK Academia."
+   },
+   "good": "Find UK wells and seismic for storage sites in depleted fields and aquifers.",
+   "watch": "Each organisation can download 3 TB a month. UK academics share one allowance.",
+   "links": {
+    "data": "https://ndr.nstauthority.co.uk/",
+    "doi": null,
+    "paper": null
+   },
+   "year": "2026",
+   "checked": "2026-12-31",
+   "unconfirmed": [
+    "formats"
+   ]
+  },
+  {
+   "id": "nsta-daily-production",
+   "name": "UK daily well production",
+   "place": "United Kingdom, continental shelf",
+   "publisher": "North Sea Transition Authority",
+   "kind": "field",
+   "has": {
+    "grid": null,
+    "maps": null,
+    "wells": "Daily oil, gas, water, pressures and temperatures for wells of ceased fields",
+    "seismic": null,
+    "injection": null,
+    "lab": null
+   },
+   "size": {
+    "text": null,
+    "bytes": null,
+    "basis": null
+   },
+   "formats": [
+    "ZIP per wellbore"
+   ],
+   "licence": {
+    "name": "NSTA Open User Licence (NSTA User Agreement)",
+    "url": "https://www.nstauthority.co.uk/media/u51lhvio/nsta-user-agreeement-june-2023.pdf",
+    "commercial": "no",
+    "changed": "yes",
+    "credit": "yes",
+    "note": "The text allows non-commercial use only. Copy its attribution sentence."
+   },
+   "access": {
+    "type": "direct",
+    "note": "Download each wellbore file from the open data service without an account."
+   },
+   "good": "History match a depleted field with daily rates and pressures.",
+   "watch": "It covers only fields that ceased production since 2018, and bars commercial use.",
+   "links": {
+    "data": "https://open-data-ukcs-transition.hub.arcgis.com/datasets/a49107bb51644a528cf814cd3805e0c0",
+    "doi": null,
+    "paper": null
+   },
+   "year": "2025",
+   "checked": "2026-12-31",
+   "unconfirmed": [
+    "size"
+   ]
+  },
+  {
+   "id": "nlog",
+   "name": "NLOG, Netherlands",
+   "place": "Netherlands",
+   "publisher": "TNO Geological Survey of the Netherlands and the Dutch government",
+   "kind": "portal",
+   "has": {
+    "grid": null,
+    "maps": null,
+    "wells": "Logs, core measurements, deviation, monthly production per wellbore",
+    "seismic": "Released seismic surveys; pre-stack data on request",
+    "injection": "Monthly injected quantities per well since 2003",
+    "lab": "Core porosity and permeability, gas composition and Rock-Eval tables"
+   },
+   "size": {
+    "text": null,
+    "bytes": null,
+    "basis": null
+   },
+   "formats": [
+    "LAS",
+    "LIS"
+   ],
+   "licence": {
+    "name": "NLOG disclaimer (no named licence)",
+    "url": "https://www.nlog.nl/en/disclaimer",
+    "commercial": "unclear",
+    "changed": "yes",
+    "credit": "yes",
+    "note": "You can copy and change the information if you name the source."
+   },
+   "access": {
+    "type": "direct",
+    "note": "Download free from the site. Some other requests carry a fee."
+   },
+   "good": "Screen Dutch storage sites and history match with per-well volumes.",
+   "watch": "New logs and reports stay confidential for five years.",
+   "links": {
+    "data": "https://www.nlog.nl/en/data-overview/production-injection-data/",
+    "doi": null,
+    "paper": null
+   },
+   "year": "2026",
+   "checked": "2026-12-31",
+   "unconfirmed": [
+    "size"
+   ]
+  },
+  {
+   "id": "geus-subsurface",
+   "name": "Danish subsurface data",
+   "place": "Denmark",
+   "publisher": "Geological Survey of Denmark and Greenland (GEUS)",
+   "kind": "portal",
+   "has": {
+    "grid": null,
+    "maps": null,
+    "wells": "Borehole reports, logs, spliced logs and core photos",
+    "seismic": "3D and many 2D seismic processings, free; the 2D files are SEG-Y",
+    "injection": null,
+    "lab": null
+   },
+   "size": {
+    "text": null,
+    "bytes": null,
+    "basis": null
+   },
+   "formats": [
+    "SEG-Y"
+   ],
+   "licence": {
+    "name": "GEUS terms for free subsurface data",
+    "url": "https://data.geus.dk/ugdata2d3d/terms_20230906.pdf",
+    "commercial": "yes",
+    "changed": "yes",
+    "credit": "yes",
+    "note": "You can sell derived products. You can pass raw data on only free, in specific cases."
+   },
+   "access": {
+    "type": null,
+    "note": "The sign-in rule of the data portal is not confirmed."
+   },
+   "good": "Find Danish wells and seismic for onshore and offshore storage studies.",
+   "watch": "GEUS keeps all rights to the data and grants use only.",
+   "links": {
+    "data": "https://eng.geus.dk/products-services-facilities/data-and-maps/subsurface-data-denmark",
+    "doi": null,
+    "paper": null
+   },
+   "year": "2025",
+   "checked": "2026-12-31",
+   "unconfirmed": [
+    "size",
+    "formats",
+    "access"
+   ]
+  },
+  {
+   "id": "nopims",
+   "name": "NOPIMS, Australia",
+   "place": "Australia, offshore",
+   "publisher": "National Offshore Petroleum Titles Administrator and Geoscience Australia",
+   "kind": "portal",
+   "has": {
+    "grid": null,
+    "maps": null,
+    "wells": "Well completion reports, logs, VSP and core photos",
+    "seismic": "Survey reports, navigation, processed data and velocity data",
+    "injection": null,
+    "lab": null
+   },
+   "size": {
+    "text": null,
+    "bytes": null,
+    "basis": null
+   },
+   "formats": [],
+   "licence": {
+    "name": null,
+    "url": null,
+    "commercial": "unclear",
+    "changed": "unclear",
+    "credit": "unclear",
+    "note": "The public pages name no licence for the data. The agency website uses CC BY 4.0."
+   },
+   "access": {
+    "type": null,
+    "note": "Some seismic data need an approval since November 2025. The sign-in rule is not confirmed."
+   },
+   "good": "Find Australian offshore wells and surveys for storage screening.",
+   "watch": "Packaged orders through Geoscience Australia carry a fee.",
+   "links": {
+    "data": "https://www.ga.gov.au/nopims",
+    "doi": null,
+    "paper": null
+   },
+   "year": "2025",
+   "checked": "2026-12-31",
+   "unconfirmed": [
+    "size",
+    "licence",
+    "formats",
+    "access"
+   ]
+  },
+  {
+   "id": "usgs-namss",
+   "name": "USGS marine seismic archive",
+   "place": "United States, offshore",
+   "publisher": "U.S. Geological Survey",
+   "kind": "portal",
+   "has": {
+    "grid": null,
+    "maps": null,
+    "wells": null,
+    "seismic": "2D and 3D marine seismic surveys, mostly SEG-Y",
+    "injection": null,
+    "lab": null
+   },
+   "size": {
+    "text": null,
+    "bytes": null,
+    "basis": null
+   },
+   "formats": [
+    "SEG-Y"
+   ],
+   "licence": {
+    "name": "Public domain (DOI record: CC0 1.0)",
+    "url": "https://walrus.wr.usgs.gov/namss/about/",
+    "commercial": "yes",
+    "changed": "yes",
+    "credit": "no",
+    "note": "The USGS states no restrictions on use or publication."
+   },
+   "access": {
+    "type": "direct",
+    "note": "Download without an account."
+   },
+   "good": "Find marine seismic for storage screening offshore the United States.",
+   "watch": "Industry surveys arrive only after a 25-year proprietary term.",
+   "links": {
+    "data": "https://walrus.wr.usgs.gov/namss/",
+    "doi": "https://doi.org/10.5066/F7930R7P",
+    "paper": null
+   },
+   "year": "2016",
+   "checked": "2026-12-31",
+   "unconfirmed": [
+    "size"
+   ]
+  },
+  {
+   "id": "kansas-kgs",
+   "name": "Kansas well data",
+   "place": "United States, Kansas",
+   "publisher": "Kansas Geological Survey",
+   "kind": "portal",
+   "has": {
+    "grid": null,
+    "maps": null,
+    "wells": "LAS logs, well database, formation tops, cuttings and production data",
+    "seismic": null,
+    "injection": "Class II injection volumes and pressures by well, monthly or annual",
+    "lab": "Core analysis data"
+   },
+   "size": {
+    "text": "8.9 GB",
+    "bytes": 8950000000,
+    "basis": "sum"
+   },
+   "formats": [
+    "LAS (zipped)"
+   ],
+   "licence": {
+    "name": "KGS copyright statement (free use with citation)",
+    "url": "https://www.kgs.ku.edu/General/copyright.html",
+    "commercial": "yes",
+    "changed": "yes",
+    "credit": "yes",
+    "note": "Cite the survey with the sentence on its copyright page."
+   },
+   "access": {
+    "type": "direct",
+    "note": "Download without an account."
+   },
+   "good": "Test log workflows and build property models with many real wells.",
+   "watch": "The stated size covers the LAS archives only, not the other tables.",
+   "links": {
+    "data": "https://www.kgs.ku.edu/PRS/petroDB.html",
+    "doi": null,
+    "paper": null
+   },
+   "year": "2026",
+   "checked": "2026-12-31",
+   "unconfirmed": []
+  },
+  {
+   "id": "boem-data-center",
+   "name": "BOEM Data Center, US offshore",
+   "place": "United States, outer continental shelf",
+   "publisher": "Bureau of Ocean Energy Management",
+   "kind": "portal",
+   "has": {
+    "grid": null,
+    "maps": null,
+    "wells": "Borehole table, bottomhole pressure surveys and production files",
+    "seismic": null,
+    "injection": null,
+    "lab": null
+   },
+   "size": {
+    "text": "22 MB",
+    "bytes": 22225173,
+    "basis": "sum"
+   },
+   "formats": [
+    "Delimited text (zip)"
+   ],
+   "licence": {
+    "name": "BOEM website statement (public information)",
+    "url": "https://www.boem.gov/about-boem/disclaimer-liability-and-endorsement",
+    "commercial": "unclear",
+    "changed": "unclear",
+    "credit": "yes",
+    "note": "BOEM calls the site information public and allows copies. It asks for a credit."
+   },
+   "access": {
+    "type": "direct",
+    "note": "Download the delimited files without an account."
+   },
+   "good": "Get well locations, pressures and production for US Gulf storage screening.",
+   "watch": "BOEM updates the files often, so record your download date.",
+   "links": {
+    "data": "https://www.data.boem.gov/Main/RawData.aspx",
+    "doi": null,
+    "paper": null
+   },
+   "year": "2026",
+   "checked": "2026-12-31",
+   "unconfirmed": []
+  },
+  {
+   "id": "utah-forge-2024",
+   "name": "Utah FORGE stimulation 2024",
+   "place": "United States, Utah",
+   "publisher": "Utah FORGE, on the Geothermal Data Repository (US DOE)",
+   "kind": "field",
+   "has": {
+    "grid": null,
+    "maps": null,
+    "wells": "Frac and wellhead pressure data for wells 16A(78)-32 and 16B(78)-32",
+    "seismic": "Microseismic event catalogues for the same stimulations (submission 1674)",
+    "injection": "Frac pumping data by stage and a 9-hour circulation test",
+    "lab": null
+   },
+   "size": {
+    "text": "55 MB",
+    "bytes": 55380000,
+    "basis": "sum"
+   },
+   "formats": [
+    "XLSX",
+    "CSV",
+    "ZIP"
+   ],
+   "licence": {
+    "name": "CC BY 4.0",
+    "url": "https://creativecommons.org/licenses/by/4.0/",
+    "commercial": "yes",
+    "changed": "yes",
+    "credit": "yes",
+    "note": "Cite each submission by its own DOI."
+   },
+   "access": {
+    "type": "direct",
+    "note": "Download the files without an account."
+   },
+   "good": "Test injection-induced seismicity and microseismic workflows with matched pumping data.",
+   "watch": "The site is hot granite for geothermal tests, not a porous CO₂ reservoir.",
+   "links": {
+    "data": "https://gdr.openei.org/submissions/1611",
+    "doi": "https://doi.org/10.15121/2371032",
+    "paper": null
+   },
+   "year": "2024",
+   "checked": "2026-12-31",
+   "unconfirmed": []
+  },
+  {
+   "id": "groningen-model",
+   "name": "Groningen geological model",
+   "place": "Netherlands, onshore",
+   "publisher": "NAM, through EPOS-NL (Utrecht University Yoda)",
+   "kind": "field",
+   "has": {
+    "grid": "Petrel 2018 static model with a RESCUE 3D grid export",
+    "maps": null,
+    "wells": "Well log data in the model, also public on NLOG",
+    "seismic": "Seismic data in the model, also public on NLOG",
+    "injection": null,
+    "lab": null
+   },
+   "size": {
+    "text": null,
+    "bytes": null,
+    "basis": null
+   },
+   "formats": [
+    "Petrel 2018",
+    "RESCUE"
+   ],
+   "licence": {
+    "name": "CC BY 4.0",
+    "url": "https://creativecommons.org/licenses/by/4.0/legalcode",
+    "commercial": "yes",
+    "changed": "yes",
+    "credit": "yes",
+    "note": "The publisher asks you to cite NAM (2020) and to report your use."
+   },
+   "access": {
+    "type": null,
+    "note": "The data page opens without an account. The file server runs a browser check first."
+   },
+   "good": "Test capacity or fault studies on a real gas field model.",
+   "watch": "The Eclipse dynamic model is a separate release with custom terms.",
+   "links": {
+    "data": "https://epos-msl.uu.nl/data-publication/71aaac69e14ff180233f8da3d13b53ab",
+    "doi": "https://doi.org/10.24416/UU01-1QH0MW",
+    "paper": null
+   },
+   "year": "2020",
+   "checked": "2026-12-31",
+   "unconfirmed": [
+    "size",
+    "access"
+   ]
+  },
+  {
+   "id": "knmi-seismicity",
+   "name": "KNMI earthquake catalogue",
+   "place": "Netherlands",
+   "publisher": "Royal Netherlands Meteorological Institute (KNMI)",
+   "kind": "portal",
+   "has": {
+    "grid": null,
+    "maps": null,
+    "wells": null,
+    "seismic": "Induced and natural event catalogue; NAM Groningen waveforms 2013-2018",
+    "injection": null,
+    "lab": null
+   },
+   "size": {
+    "text": null,
+    "bytes": null,
+    "basis": null
+   },
+   "formats": [
+    "QuakeML",
+    "text",
+    "SEG-Y",
+    "SEG-D",
+    "MIRF5"
+   ],
+   "licence": {
+    "name": "CC BY 4.0",
+    "url": "https://creativecommons.org/licenses/by/4.0/",
+    "commercial": "yes",
+    "changed": "yes",
+    "credit": "yes",
+    "note": "Cite KNMI and the DOI of the service."
+   },
+   "access": {
+    "type": "direct",
+    "note": "Query the event service without a key. The waveform files need a Data Platform API key."
+   },
+   "good": "Compare induced event locations with pressure changes in Groningen.",
+   "watch": "Older catalogue pages on the Data Platform are deprecated. Use the event web service.",
+   "links": {
+    "data": "https://rdsa.knmi.nl/fdsnws/event/1/",
+    "doi": "https://doi.org/10.21944/ef5j-rz10",
+    "paper": null
+   },
+   "year": "2026",
+   "checked": "2026-12-31",
+   "unconfirmed": [
+    "size"
+   ]
+  },
+  {
+   "id": "havnso-static-model",
+   "name": "Havnsø static model",
+   "place": "Denmark, western Zealand",
+   "publisher": "Geological Survey of Denmark and Greenland (GEUS)",
+   "kind": "co2-site",
+   "has": {
+    "grid": "Petrel static model, 16 x 20 km, cells 100 x 100 x 1 m, porosity and permeability",
+    "maps": null,
+    "wells": null,
+    "seismic": null,
+    "injection": null,
+    "lab": null
+   },
+   "size": {
+    "text": "133 MB",
+    "bytes": 133117652,
+    "basis": "sum"
+   },
+   "formats": [
+    "Petrel (ZIP)"
+   ],
+   "licence": {
+    "name": "GEUS terms for free subsurface data",
+    "url": "https://dataverse.geus.dk/dataset.xhtml?persistentId=doi:10.22008/FK2/44TKZR",
+    "commercial": "yes",
+    "changed": "yes",
+    "credit": "yes",
+    "note": "You can use the data and sell results; you can pass original files on only free, in specific cases."
+   },
+   "access": {
+    "type": "direct",
+    "note": "Accept the GEUS terms in a pop-up window; the files are not restricted."
+   },
+   "good": "Test CO₂ injection on a Danish storage structure. Compare high and low net-to-gross scenarios.",
+   "watch": "The model is conceptual: uniform 150 m reservoir, no faults and analogue well properties.",
+   "links": {
+    "data": "https://dataverse.geus.dk/dataset.xhtml?persistentId=doi:10.22008/FK2/44TKZR",
+    "doi": "https://doi.org/10.22008/FK2/44TKZR",
+    "paper": "https://doi.org/10.22008/gpub/34541"
+   },
+   "year": "2023",
+   "checked": "2026-12-31",
+   "unconfirmed": []
+  },
+  {
+   "id": "netl-co2bra",
+   "name": "CO2BRA relative permeability",
+   "place": null,
+   "publisher": "US National Energy Technology Laboratory (EDX)",
+   "kind": "lab",
+   "has": {
+    "grid": null,
+    "maps": null,
+    "wells": null,
+    "seismic": null,
+    "injection": null,
+    "lab": "CO₂–brine relative permeability from CT-monitored core floods"
+   },
+   "size": {
+    "text": null,
+    "bytes": null,
+    "basis": null
+   },
+   "formats": [],
+   "licence": {
+    "name": null,
+    "url": null,
+    "commercial": "unclear",
+    "changed": "unclear",
+    "credit": "unclear",
+    "note": "The licence is not confirmed. Check the EDX page before you use the data."
+   },
+   "access": {
+    "type": null,
+    "note": "The EDX page did not open during the check. The access steps are not confirmed."
+   },
+   "good": "Select CO₂–brine relative permeability curves for different storage rocks.",
+   "watch": "NETL used an unsteady-state method. Compare the curves with steady-state data before you use them.",
+   "links": {
+    "data": "https://edx.netl.doe.gov/hosting/co2bra",
+    "doi": null,
+    "paper": "https://doi.org/10.1016/j.advwatres.2021.103953"
+   },
+   "year": "2022",
+   "checked": "2026-12-31",
+   "unconfirmed": [
+    "links.data",
+    "size",
+    "formats",
+    "licence",
+    "access"
+   ]
+  },
+  {
+   "id": "bgs-uk-sandstone-relperm",
+   "name": "UK reservoir sandstones, core floods",
+   "place": "United Kingdom (North Sea, East Irish Sea)",
+   "publisher": "British Geological Survey, National Geoscience Data Centre",
+   "kind": "lab",
+   "has": {
+    "grid": null,
+    "maps": null,
+    "wells": null,
+    "seismic": null,
+    "injection": null,
+    "lab": "Drainage and imbibition relative permeability of CO₂ and brine, with CT images"
+   },
+   "size": {
+    "text": "5.6 GB",
+    "bytes": 5581397120,
+    "basis": "sum"
+   },
+   "formats": [
+    "XLSX",
+    "ZIP (CT scans)"
+   ],
+   "licence": {
+    "name": "Open Government Licence (version not stated)",
+    "url": "https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/",
+    "commercial": "yes",
+    "changed": "yes",
+    "credit": "yes",
+    "note": "Write 'Contains data supplied by UKRI.' and cite Reynolds et al. 2018."
+   },
+   "access": {
+    "type": "direct",
+    "note": "Direct download from the BGS page without sign-in. NGDC terms apply."
+   },
+   "good": "Set CO₂–brine relative permeability and trapping at reservoir conditions for Bunter, Ormskirk and Captain sandstones.",
+   "watch": "Core samples come from short depth intervals in three wells.",
+   "links": {
+    "data": "https://webapps.bgs.ac.uk/services/ngdc/accessions/index.html#item77109",
+    "doi": null,
+    "paper": "https://doi.org/10.1002/2017WR021651"
+   },
+   "year": "2018",
+   "checked": "2026-12-31",
+   "unconfirmed": []
+  },
+  {
+   "id": "bgs-drainage-heterogeneous-sandstone",
+   "name": "Bentheimer and Bunter core floods",
+   "place": null,
+   "publisher": "British Geological Survey (Imperial College London deposit)",
+   "kind": "lab",
+   "has": {
+    "grid": "CMG IMEX core-flood input files with 3D porosity maps",
+    "maps": null,
+    "wells": null,
+    "seismic": null,
+    "injection": null,
+    "lab": "X-ray CT scans of drainage core floods in Bentheimer and Bunter cores"
+   },
+   "size": {
+    "text": "1.5 GB",
+    "bytes": 1493087346,
+    "basis": "sum"
+   },
+   "formats": [
+    "ZIP",
+    "DICOM",
+    "CMG IMEX (.dat, .inc)"
+   ],
+   "licence": {
+    "name": "Open Government Licence (version not stated)",
+    "url": "https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/",
+    "commercial": "yes",
+    "changed": "yes",
+    "credit": "yes",
+    "note": "Write 'Contains data supplied by UKRI.'"
+   },
+   "access": {
+    "type": "direct",
+    "note": "The BGS page offers the file for download. NGDC terms apply."
+   },
+   "good": "Model capillary heterogeneity in cores. The paper matches measured relative permeability with 3D core models.",
+   "watch": "Pressure and saturation averages are in the paper supplement, not in this file.",
+   "links": {
+    "data": "https://webapps.bgs.ac.uk/services/ngdc/accessions/index.html#item107811",
+    "doi": null,
+    "paper": "https://doi.org/10.1029/2017WR022282"
+   },
+   "year": "2018",
+   "checked": "2026-12-31",
+   "unconfirmed": []
+  },
+  {
+   "id": "bgs-capillary-heterogeneity-plume",
+   "name": "Goldeneye capillary heterogeneity",
+   "place": "United Kingdom (North Sea, Goldeneye)",
+   "publisher": "British Geological Survey, National Geoscience Data Centre",
+   "kind": "co2-site",
+   "has": {
+    "grid": "Simulation files for core, fine-scale and field-scale cases",
+    "maps": null,
+    "wells": null,
+    "seismic": null,
+    "injection": null,
+    "lab": "Petrophysical measurements and core-flood analysis files"
+   },
+   "size": {
+    "text": "19 GB",
+    "bytes": 19403033021,
+    "basis": "sum"
+   },
+   "formats": [
+    "ZIP",
+    "DATA",
+    "INC",
+    "DAT",
+    "MAT",
+    "M",
+    "DICOM",
+    "MP4",
+    "TXT"
+   ],
+   "licence": {
+    "name": "Open Government Licence v2.0",
+    "url": "https://www.nationalarchives.gov.uk/doc/open-government-licence/version/2/",
+    "commercial": "yes",
+    "changed": "yes",
+    "credit": "yes",
+    "note": "Write 'Contains data supplied by UKRI.'"
+   },
+   "access": {
+    "type": "direct",
+    "note": "The BGS page offers the files for download. NGDC terms apply."
+   },
+   "good": "Upscale flow functions for plume models. It links core data to field-scale cases for Goldeneye, a proposed storage site.",
+   "watch": "Two ZIP files hold about 18.5 GB of the total.",
+   "links": {
+    "data": "https://webapps.bgs.ac.uk/services/ngdc/accessions/index.html#item133945",
+    "doi": "https://doi.org/10.5285/8c247640-0e84-4466-851e-20df216d6a0e",
+    "paper": "https://doi.org/10.1029/2020GL088616"
+   },
+   "year": "2020",
+   "checked": "2026-12-31",
+   "unconfirmed": []
+  },
+  {
+   "id": "stanford-nine-sandstones-trapping",
+   "name": "Residual trapping, nine cores",
+   "place": null,
+   "publisher": "Mendeley Data (Stanford University authors)",
+   "kind": "lab",
+   "has": {
+    "grid": null,
+    "maps": null,
+    "wells": null,
+    "seismic": null,
+    "injection": null,
+    "lab": "3D porosity, permeability, initial and residual CO₂ saturation maps"
+   },
+   "size": {
+    "text": "8.8 GB",
+    "bytes": 8755378373,
+    "basis": "sum"
+   },
+   "formats": [
+    "DICOM CT slices",
+    "MAT"
+   ],
+   "licence": {
+    "name": "CC BY 4.0",
+    "url": "https://creativecommons.org/licenses/by/4.0/",
+    "commercial": "yes",
+    "changed": "yes",
+    "credit": "yes",
+    "note": "Give credit and mark your changes."
+   },
+   "access": {
+    "type": "direct",
+    "note": "Download from the Mendeley Data page without an account."
+   },
+   "good": "Set hysteresis and Land trapping inputs from residual CO₂ saturation in sandstone cores.",
+   "watch": "One core used N₂, and the Bentheimer permeability map has an inlet artefact.",
+   "links": {
+    "data": "https://data.mendeley.com/datasets/wrgdmhyrps/3",
+    "doi": "https://doi.org/10.17632/wrgdmhyrps.3",
+    "paper": "https://doi.org/10.1016/j.dib.2019.104249"
+   },
+   "year": "2020",
+   "checked": "2026-12-31",
+   "unconfirmed": []
+  },
+  {
+   "id": "co2-brine-sandstone-capillary-pressure",
+   "name": "CO₂–brine capillary pressure",
+   "place": null,
+   "publisher": "Mendeley Data",
+   "kind": "lab",
+   "has": {
+    "grid": null,
+    "maps": null,
+    "wells": null,
+    "seismic": null,
+    "injection": null,
+    "lab": "Capillary pressure, J-function, Land coefficient and CT profiles"
+   },
+   "size": {
+    "text": "5.9 MB",
+    "bytes": 5890571,
+    "basis": "sum"
+   },
+   "formats": [
+    "XLSX"
+   ],
+   "licence": {
+    "name": "CC BY 4.0",
+    "url": "https://creativecommons.org/licenses/by/4.0/",
+    "commercial": "yes",
+    "changed": "yes",
+    "credit": "yes",
+    "note": "Give credit and mark your changes."
+   },
+   "access": {
+    "type": "direct",
+    "note": "Download from the Mendeley Data page without an account."
+   },
+   "good": "Set capillary pressure curves and the trapping coefficient for sandstones, such as Bentheim and Fontainebleau.",
+   "watch": "The description has one sentence only. Read the paper for test conditions.",
+   "links": {
+    "data": "https://data.mendeley.com/datasets/zysdrt29ft/1",
+    "doi": "https://doi.org/10.17632/zysdrt29ft.1",
+    "paper": "https://doi.org/10.1016/j.ijggc.2019.102876"
+   },
+   "year": "2019",
+   "checked": "2026-12-31",
+   "unconfirmed": []
+  },
+  {
+   "id": "bgs-trapped-co2-mixed-wet-carbonate",
+   "name": "Trapped CO₂ in carbonate, micro-CT",
+   "place": null,
+   "publisher": "British Geological Survey (Imperial College London, QCCSRC)",
+   "kind": "lab",
+   "has": {
+    "grid": null,
+    "maps": null,
+    "wells": null,
+    "seismic": null,
+    "injection": null,
+    "lab": "Micro-CT of CO₂ and N₂ floods in water-wet and mixed-wet carbonate, contact angles"
+   },
+   "size": {
+    "text": "8.9 GB",
+    "bytes": 8881559551,
+    "basis": "sum"
+   },
+   "formats": [
+    "ZIP",
+    "TXRM",
+    "TXM",
+    "AM",
+    "TXT"
+   ],
+   "licence": {
+    "name": "Open Government Licence v2.0",
+    "url": "https://www.nationalarchives.gov.uk/doc/open-government-licence/version/2/",
+    "commercial": "yes",
+    "changed": "yes",
+    "credit": "yes",
+    "note": "Add the QCCSRC acknowledgement. It names Qatar Petroleum as the copyright owner."
+   },
+   "access": {
+    "type": "direct",
+    "note": "The BGS page offers the files for download. NGDC terms apply."
+   },
+   "good": "Study wettability and residual trapping of CO₂ in carbonate. The contact angles range from 25° to 127°.",
+   "watch": "The files mix water-wet and oil-altered runs, so check each file name.",
+   "links": {
+    "data": "https://webapps.bgs.ac.uk/services/ngdc/accessions/index.html#item130205",
+    "doi": "https://doi.org/10.5285/c50bcb36-4588-4b10-98b6-d4c1466390ad",
+    "paper": "https://doi.org/10.1021/acs.est.6b03111"
+   },
+   "year": "2019",
+   "checked": "2026-12-31",
+   "unconfirmed": []
+  },
+  {
+   "id": "anu-scco2-bentheimer-drainage",
+   "name": "CO₂ drainage in Bentheimer, 3D images",
+   "place": null,
+   "publisher": "Australian National University, Data Commons",
+   "kind": "lab",
+   "has": {
+    "grid": null,
+    "maps": null,
+    "wells": null,
+    "seismic": null,
+    "injection": null,
+    "lab": "Time series of micro-CT images of supercritical CO₂ drainage in two cores"
+   },
+   "size": {
+    "text": "45 GB",
+    "bytes": 44944764984,
+    "basis": "stated"
+   },
+   "formats": [
+    "ZIP",
+    "NetCDF (.nc)"
+   ],
+   "licence": {
+    "name": "CC BY (the record gives no version number)",
+    "url": "https://datacommons.anu.edu.au/DataCommons/item/anudc:6382",
+    "commercial": "yes",
+    "changed": "yes",
+    "credit": "yes",
+    "note": "The record says 'CC-BY - Attribution'."
+   },
+   "access": {
+    "type": "direct",
+    "note": "Open record. The file list gives direct download links without sign-in."
+   },
+   "good": "Test drainage models at pore and core scale against 3D CO₂ saturation through time in two cores.",
+   "watch": "It holds scans up to breakthrough and at the end points only.",
+   "links": {
+    "data": "https://datacommons.anu.edu.au/DataCommons/item/anudc:6382",
+    "doi": "https://doi.org/10.25911/58yy-a052",
+    "paper": "https://doi.org/10.1029/2024WR039070"
+   },
+   "year": "2025",
+   "checked": "2026-12-31",
+   "unconfirmed": []
+  },
+  {
+   "id": "bgs-utsira-sand-core",
+   "name": "Utsira Sand core test",
+   "place": "Norway (North Sea)",
+   "publisher": "British Geological Survey (National Oceanography Centre deposit)",
+   "kind": "lab",
+   "has": {
+    "grid": null,
+    "maps": null,
+    "wells": null,
+    "seismic": null,
+    "injection": null,
+    "lab": "Ultrasonic velocity, attenuation, strain and resistivity during brine–CO₂ flow"
+   },
+   "size": {
+    "text": "9.5 MB",
+    "bytes": 9507481,
+    "basis": "sum"
+   },
+   "formats": [
+    "XLSX"
+   ],
+   "licence": {
+    "name": "Open Government Licence v2.0",
+    "url": "https://www.nationalarchives.gov.uk/doc/open-government-licence/version/2/",
+    "commercial": "yes",
+    "changed": "yes",
+    "credit": "yes",
+    "note": "Write 'Contains data supplied by UKRI.'"
+   },
+   "access": {
+    "type": "direct",
+    "note": "The BGS page offers the file for download. NGDC terms apply."
+   },
+   "good": "Link seismic velocity to CO₂ saturation for plume monitoring at Sleipner.",
+   "watch": "It is one core sample with 37% porosity.",
+   "links": {
+    "data": "https://webapps.bgs.ac.uk/services/ngdc/accessions/index.html#item83849",
+    "doi": "https://doi.org/10.5285/8e9bf6ce-de4d-45b1-9b09-a8b37f914eea",
+    "paper": "https://doi.org/10.1016/j.ijggc.2017.11.019"
+   },
+   "year": "2017",
+   "checked": "2026-12-31",
+   "unconfirmed": []
+  },
+  {
+   "id": "longyearbyen-co2-lab-core-data",
+   "name": "Longyearbyen CO₂ Lab cores",
+   "place": "Norway (Svalbard)",
+   "publisher": "UNIS CO₂ Lab on Zenodo",
+   "kind": "lab",
+   "has": {
+    "grid": null,
+    "maps": null,
+    "wells": null,
+    "seismic": null,
+    "injection": null,
+    "lab": "Porosity, permeability, density and mechanical tests on cores"
+   },
+   "size": {
+    "text": "609 KB",
+    "bytes": 608555,
+    "basis": "sum"
+   },
+   "formats": [
+    "XLS",
+    "XLSX",
+    "TXT"
+   ],
+   "licence": {
+    "name": "CC BY 4.0",
+    "url": "https://creativecommons.org/licenses/by/4.0/",
+    "commercial": "yes",
+    "changed": "yes",
+    "credit": "yes",
+    "note": "Give credit and mark your changes."
+   },
+   "access": {
+    "type": "direct",
+    "note": "Open Zenodo record, no account."
+   },
+   "good": "Set porosity and permeability of a static model from cores at a proposed CO₂ storage site on Svalbard.",
+   "watch": "The file names point to earlier studies. Check and cite those studies.",
+   "links": {
+    "data": "https://zenodo.org/records/10819518",
+    "doi": "https://doi.org/10.5281/zenodo.10819518",
+    "paper": null
+   },
+   "year": "2024",
+   "checked": "2026-12-31",
+   "unconfirmed": []
+  },
+  {
+   "id": "digital-porous-media-portal",
+   "name": "Digital Porous Media Portal",
+   "place": null,
+   "publisher": "Digital Porous Media Portal",
+   "kind": "portal",
+   "has": {
+    "grid": null,
+    "maps": null,
+    "wells": null,
+    "seismic": null,
+    "injection": null,
+    "lab": "Rock and porous media images, with flow data for some sets"
+   },
+   "size": {
+    "text": null,
+    "bytes": null,
+    "basis": null
+   },
+   "formats": [],
+   "licence": {
+    "name": "Set by each dataset",
+    "url": null,
+    "commercial": "unclear",
+    "changed": "unclear",
+    "credit": "unclear",
+    "note": "Read the licence on each dataset page."
+   },
+   "access": {
+    "type": "direct",
+    "note": "Download public datasets from the page. Above 2 GB, use Globus or the public Corral web tree."
+   },
+   "good": "Find pore-scale images of storage rocks to build pore networks or to test flow solvers.",
+   "watch": "Many sets are not about CO₂. Check the fluids and conditions of each one.",
+   "links": {
+    "data": "https://digitalporousmedia.org/published-datasets/",
+    "doi": "https://doi.org/10.17612/FGMN-D889",
+    "paper": null
+   },
+   "year": "2026",
+   "checked": "2026-12-31",
+   "unconfirmed": []
+  },
+  {
+   "id": "dpm-eleven-sandstones",
+   "name": "Eleven sandstones, micro-CT",
+   "place": null,
+   "publisher": "Digital Porous Media Portal",
+   "kind": "lab",
+   "has": {
+    "grid": null,
+    "maps": null,
+    "wells": null,
+    "seismic": null,
+    "injection": null,
+    "lab": "Micro-CT images of 11 sandstones with porosity and permeability estimates"
+   },
+   "size": {
+    "text": "25 GB",
+    "bytes": 24600000000,
+    "basis": "stated"
+   },
+   "formats": [
+    "ZIP"
+   ],
+   "licence": {
+    "name": "ODC-BY 1.0",
+    "url": "https://opendatacommons.org/licenses/by/1-0/",
+    "commercial": "yes",
+    "changed": "yes",
+    "credit": "yes",
+    "note": "Give credit to the authors."
+   },
+   "access": {
+    "type": "direct",
+    "note": "Above 2 GB, use Globus or the public Corral web tree."
+   },
+   "good": "Build pore networks and digital rock models of 11 sandstones, including Berea and Bentheimer.",
+   "watch": "The description names no CO₂ experiment.",
+   "links": {
+    "data": "https://digitalporousmedia.org/published-datasets/drp.project.published.DRP-317",
+    "doi": "https://doi.org/10.17612/f4h1-w124",
+    "paper": "https://arxiv.org/abs/2010.10679"
+   },
+   "year": "2020",
+   "checked": "2026-12-31",
+   "unconfirmed": []
+  },
+  {
+   "id": "dpm-scco2-berea-drainage",
+   "name": "CO₂ drainage in a Berea core",
+   "place": null,
+   "publisher": "Digital Porous Media Portal",
+   "kind": "lab",
+   "has": {
+    "grid": null,
+    "maps": null,
+    "wells": null,
+    "seismic": null,
+    "injection": null,
+    "lab": "Porosity and steady-state water saturation images at 8 core positions"
+   },
+   "size": {
+    "text": "7.4 MB",
+    "bytes": 7400000,
+    "basis": "stated"
+   },
+   "formats": [
+    "TIFF",
+    "ZIP"
+   ],
+   "licence": {
+    "name": "ODC-BY 1.0",
+    "url": "https://opendatacommons.org/licenses/by/1-0/",
+    "commercial": "yes",
+    "changed": "yes",
+    "credit": "yes",
+    "note": "Give credit to the authors."
+   },
+   "access": {
+    "type": "direct",
+    "note": "Download from the dataset page."
+   },
+   "good": "Check CO₂ and brine drainage profiles at 40 and 60 °C, about 8 to 12 MPa. The paper reports relative permeability.",
+   "watch": "It covers primary drainage only, in one 45 mD core.",
+   "links": {
+    "data": "https://digitalporousmedia.org/published-datasets/drp.project.published.DRP-98",
+    "doi": "https://doi.org/10.17612/P7D01T",
+    "paper": "https://doi.org/10.1002/2017WR020810"
+   },
+   "year": "2017",
+   "checked": "2026-12-31",
+   "unconfirmed": []
+  },
+  {
+   "id": "dpm-mt-simon-mineral-map",
+   "name": "Mt. Simon mineral map",
+   "place": "United States (Illinois Basin)",
+   "publisher": "Digital Porous Media Portal",
+   "kind": "lab",
+   "has": {
+    "grid": null,
+    "maps": null,
+    "wells": null,
+    "seismic": null,
+    "injection": null,
+    "lab": "Micro-CT image (1.74 µm voxels) with registered QEMSCAN mineral map"
+   },
+   "size": {
+    "text": "629 MB",
+    "bytes": 628700000,
+    "basis": "stated"
+   },
+   "formats": [
+    "ZIP"
+   ],
+   "licence": {
+    "name": "ODC-BY 1.0",
+    "url": "https://opendatacommons.org/licenses/by/1-0/",
+    "commercial": "yes",
+    "changed": "yes",
+    "credit": "yes",
+    "note": "Give credit to the authors."
+   },
+   "access": {
+    "type": "direct",
+    "note": "Download from the dataset page."
+   },
+   "good": "Set mineral content and reactive surface in geochemical models of the Mt. Simon formation.",
+   "watch": "The sample is 2.9 mm wide, and the map groups minerals into five classes.",
+   "links": {
+    "data": "https://digitalporousmedia.org/published-datasets/drp.project.published.DRP-305",
+    "doi": "https://doi.org/10.17612/sx6n-kn96",
+    "paper": null
+   },
+   "year": "2020",
+   "checked": "2026-12-31",
+   "unconfirmed": []
+  },
+  {
+   "id": "nist-webbook-fluid-properties",
+   "name": "NIST WebBook fluid properties",
+   "place": null,
+   "publisher": "National Institute of Standards and Technology",
+   "kind": "lab",
+   "has": {
+    "grid": null,
+    "maps": null,
+    "wells": null,
+    "seismic": null,
+    "injection": null,
+    "lab": "CO₂ density, viscosity and other properties from reference equations"
+   },
+   "size": {
+    "text": null,
+    "bytes": null,
+    "basis": "open"
+   },
+   "formats": [
+    "Web table",
+    "Tab-delimited text"
+   ],
+   "licence": {
+    "name": "NIST Standard Reference Data copyright",
+    "url": "https://www.nist.gov/srd/public-law",
+    "commercial": "unclear",
+    "changed": "no",
+    "credit": "yes",
+    "note": "All rights reserved. NIST requires prior permission to copy, store or send this data."
+   },
+   "access": {
+    "type": "direct",
+    "note": "Free web form for a fluid and a range. No account."
+   },
+   "good": "Check the CO₂ density and viscosity functions of a simulator.",
+   "watch": "The values come from fitted equations, not raw measurements. It gives pure fluids, not brine.",
+   "links": {
+    "data": "https://webbook.nist.gov/chemistry/fluid/",
+    "doi": "https://doi.org/10.18434/T4D303",
+    "paper": null
+   },
+   "year": "2025",
+   "checked": "2026-12-31",
+   "unconfirmed": []
+  },
+  {
+   "id": "nist-thermoml-archive",
+   "name": "NIST ThermoML archive",
+   "place": null,
+   "publisher": "National Institute of Standards and Technology",
+   "kind": "lab",
+   "has": {
+    "grid": null,
+    "maps": null,
+    "wells": null,
+    "seismic": null,
+    "injection": null,
+    "lab": "Published thermophysical measurements from five journals"
+   },
+   "size": {
+    "text": "189 MB",
+    "bytes": 189433115,
+    "basis": "stated"
+   },
+   "formats": [
+    "XML (ThermoML)",
+    "JSON",
+    "TGZ"
+   ],
+   "licence": {
+    "name": "NIST licensing statement for data (not Standard Reference Data)",
+    "url": "https://www.nist.gov/open/license",
+    "commercial": "yes",
+    "changed": "yes",
+    "credit": "yes",
+    "note": "Mark your changes and name NIST as the source."
+   },
+   "access": {
+    "type": "direct",
+    "note": "Open download from data.nist.gov."
+   },
+   "good": "Check fluid models against measured data from published articles, in machine-readable form.",
+   "watch": "It covers data through 2019 from five journals.",
+   "links": {
+    "data": "https://data.nist.gov/od/id/mds2-2422",
+    "doi": "https://doi.org/10.18434/mds2-2422",
+    "paper": "https://doi.org/10.1002/jcc.26842"
+   },
+   "year": "2021",
+   "checked": "2026-12-31",
+   "unconfirmed": []
+  },
+  {
+   "id": "co2-brine-ift-consolidated",
+   "name": "CO₂–brine interfacial tension",
+   "place": null,
+   "publisher": "Zenodo",
+   "kind": "lab",
+   "has": {
+    "grid": null,
+    "maps": null,
+    "wells": null,
+    "seismic": null,
+    "injection": null,
+    "lab": "3,265 measured CO₂–brine interfacial tension points from 15 sources"
+   },
+   "size": {
+    "text": "571 KB",
+    "bytes": 570776,
+    "basis": "sum"
+   },
+   "formats": [
+    "CSV",
+    "Jupyter notebook"
+   ],
+   "licence": {
+    "name": "CC BY 4.0",
+    "url": "https://creativecommons.org/licenses/by/4.0/",
+    "commercial": "yes",
+    "changed": "yes",
+    "credit": "yes",
+    "note": "Give credit and mark your changes."
+   },
+   "access": {
+    "type": "direct",
+    "note": "Open Zenodo record, no account."
+   },
+   "good": "Scale capillary pressure from laboratory fluids to reservoir fluids.",
+   "watch": "The authors compiled it from published studies. Check important values against the sources.",
+   "links": {
+    "data": "https://zenodo.org/records/19889175",
+    "doi": "https://doi.org/10.5281/zenodo.19889174",
+    "paper": "https://doi.org/10.1016/j.ijggc.2026.104739"
+   },
+   "year": "2026",
+   "checked": "2026-12-31",
+   "unconfirmed": []
+  },
+  {
+   "id": "usgs-phreeqc-databases",
+   "name": "PHREEQC databases",
+   "place": null,
+   "publisher": "US Geological Survey",
+   "kind": "lab",
+   "has": {
+    "grid": null,
+    "maps": null,
+    "wells": null,
+    "seismic": null,
+    "injection": null,
+    "lab": "Equilibrium constants and rate laws for water, gas and mineral reactions"
+   },
+   "size": {
+    "text": "5.4 MB",
+    "bytes": 5371620,
+    "basis": "sum"
+   },
+   "formats": [
+    "DAT (PHREEQC)"
+   ],
+   "licence": {
+    "name": "USGS User Rights Notice (PHREEQC)",
+    "url": "https://raw.githubusercontent.com/phreeqc-dev/phreeqc3/master/doc/NOTICE.TXT",
+    "commercial": "yes",
+    "changed": "yes",
+    "credit": "yes",
+    "note": "Keep the notice, mark your changes and name the authors and USGS."
+   },
+   "access": {
+    "type": "direct",
+    "note": "Download PHREEQC from the USGS page. The databases come with it."
+   },
+   "good": "Set mineral dissolution and precipitation in reactive transport models of CO₂ storage.",
+   "watch": "Some databases come from other groups. Check their terms and their pressure range.",
+   "links": {
+    "data": "https://water.usgs.gov/water-resources/software/PHREEQC/index.html",
+    "doi": null,
+    "paper": "https://pubs.usgs.gov/tm/06/a43/"
+   },
+   "year": "2026",
+   "checked": "2026-12-31",
+   "unconfirmed": []
+  },
+  {
+   "id": "draupne-shale-seal",
+   "name": "Draupne Shale tests",
+   "place": "Norway (North Sea)",
+   "publisher": "DataverseNO",
+   "kind": "lab",
+   "has": {
+    "grid": null,
+    "maps": null,
+    "wells": null,
+    "seismic": null,
+    "injection": null,
+    "lab": "One oedometer test and 3 of the paper's 11 triaxial tests on Draupne Shale"
+   },
+   "size": {
+    "text": "6.8 MB",
+    "bytes": 6848991,
+    "basis": "sum"
+   },
+   "formats": [
+    "TXT"
+   ],
+   "licence": {
+    "name": "CC0 1.0",
+    "url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "commercial": "yes",
+    "changed": "yes",
+    "credit": "no",
+    "note": "CC0 asks for no credit. Cite the dataset as good practice."
+   },
+   "access": {
+    "type": "direct",
+    "note": "Open DataverseNO record, no account."
+   },
+   "good": "Check the strength and stiffness of a North Sea caprock in a geomechanical seal model.",
+   "watch": "Only 3 of the 11 triaxial tests are open, and files use a decimal comma.",
+   "links": {
+    "data": "https://dataverse.no/dataset.xhtml?persistentId=doi:10.18710/IYWWO6",
+    "doi": "https://doi.org/10.18710/IYWWO6",
+    "paper": "https://doi.org/10.3390/geosciences11060244"
+   },
+   "year": "2023",
+   "checked": "2026-12-31",
+   "unconfirmed": []
+  },
+  {
+   "id": "gfz-basalt-friction-co2",
+   "name": "Basalt friction with CO₂",
+   "place": null,
+   "publisher": "GFZ Data Services",
+   "kind": "lab",
+   "has": {
+    "grid": null,
+    "maps": null,
+    "wells": null,
+    "seismic": null,
+    "injection": null,
+    "lab": "Raw friction experiment data and microanalyses on basalt faults"
+   },
+   "size": {
+    "text": "76 MB",
+    "bytes": 75700000,
+    "basis": "sum"
+   },
+   "formats": [
+    "ZIP",
+    "TXT"
+   ],
+   "licence": {
+    "name": "CC BY 4.0",
+    "url": "https://creativecommons.org/licenses/by/4.0/",
+    "commercial": "yes",
+    "changed": "yes",
+    "credit": "yes",
+    "note": "Give credit and mark your changes."
+   },
+   "access": {
+    "type": "direct",
+    "note": "Open file list at datapub.gfz.de, no account."
+   },
+   "good": "Set fault friction for reactivation checks in basalt storage.",
+   "watch": "It covers basalt only. Sandstone and shale faults need other data.",
+   "links": {
+    "data": "https://dataservices.gfz.de/10.5880/fidgeo.2018.013/frictional-and-microanalytical-data-of-basalts",
+    "doi": "https://doi.org/10.5880/fidgeo.2018.013",
+    "paper": "https://doi.org/10.1029/2018GL078082"
+   },
+   "year": "2018",
+   "checked": "2026-12-31",
+   "unconfirmed": []
+  },
+  {
+   "id": "bentheimer-low-co2-relperm-steady-state",
+   "name": "CO₂ flow in Bentheimer, micro-CT",
+   "place": null,
+   "publisher": "Zenodo (Imperial College London)",
+   "kind": "lab",
+   "has": {
+    "grid": null,
+    "maps": null,
+    "wells": null,
+    "seismic": null,
+    "injection": null,
+    "lab": "Micro-CT images of steady-state CO₂–brine flow, six flow ratios, 8 MPa and 50 °C"
+   },
+   "size": {
+    "text": "41 GB",
+    "bytes": 41207629901,
+    "basis": "sum"
+   },
+   "formats": [
+    "ZIP"
+   ],
+   "licence": {
+    "name": "CC BY 4.0",
+    "url": "https://creativecommons.org/licenses/by/4.0/",
+    "commercial": "yes",
+    "changed": "yes",
+    "credit": "yes",
+    "note": "Give credit and mark your changes."
+   },
+   "access": {
+    "type": "direct",
+    "note": "Open Zenodo record, no account."
+   },
+   "good": "Test pore-scale flow models against the 3D CO₂ distribution behind a low relative permeability measurement.",
+   "watch": "The record describes images only, not relative permeability tables.",
+   "links": {
+    "data": "https://zenodo.org/records/18622806",
+    "doi": "https://doi.org/10.5281/zenodo.18622805",
+    "paper": "https://doi.org/10.1016/j.advwatres.2026.105479"
+   },
+   "year": "2026",
+   "checked": "2026-12-31",
+   "unconfirmed": []
+  },
+  {
+   "id": "danish-time-grids",
+   "name": "Stenlille, Gassum, Jammerbugt time grids",
+   "place": "Denmark",
+   "publisher": "Geological Survey of Denmark and Greenland (GEUS)",
+   "kind": "co2-site",
+   "has": {
+    "grid": null,
+    "maps": "Interpreted time surfaces of 7 to 10 key horizons for each structure",
+    "wells": null,
+    "seismic": null,
+    "injection": null,
+    "lab": null
+   },
+   "size": {
+    "text": "17 MB",
+    "bytes": 17178034,
+    "basis": "sum"
+   },
+   "formats": [
+    "Zmap+ ASCII grid (.dat)"
+   ],
+   "licence": {
+    "name": "GEUS terms for free subsurface data",
+    "url": "https://dataverse.geus.dk/dataset.xhtml?persistentId=doi:10.22008/FK2/KYVUZQ",
+    "commercial": "yes",
+    "changed": "yes",
+    "credit": "yes",
+    "note": "You can use the data and sell results; you can pass original files on only free, in specific cases."
+   },
+   "access": {
+    "type": "direct",
+    "note": "Accept the GEUS terms in a pop-up window; the files are not restricted."
+   },
+   "good": "Build the structural frame of three Danish storage structures.",
+   "watch": "The surfaces are in time, so depth conversion needs a velocity model. The list page is in Danish.",
+   "links": {
+    "data": "https://www.geus.dk/produkter-ydelser-og-faciliteter/data-og-kort/ccs-data-2022-2024",
+    "doi": null,
+    "paper": null
+   },
+   "year": "2024",
+   "checked": "2026-12-31",
+   "unconfirmed": []
+  }
+ ]
+}

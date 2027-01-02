@@ -194,6 +194,20 @@ const StorageMapStandalone = () => {
   );
 };
 
+// The open data page. OpenDataPage comes from open-data-bundle.js, which only open-data.html loads.
+const OpenDataStandalone = () => {
+  const navigate = (id, event) => siteNavigate('open-data', id, event);
+  useEffect(() => dismissLoader(), []);
+  return (
+    <React.Fragment>
+      <SkipLink />
+      <Header active="projects" onNavigate={navigate} brandName />
+      <main id="main-content" tabIndex={-1}><OpenDataPage /></main>
+      <Footer onNavigate={navigate} />
+    </React.Fragment>
+  );
+};
+
 // The game "Run the storage site". StorageGamePage comes from storage-game-bundle.js, which only storage-game.html loads.
 const StorageGameStandalone = () => {
   const navigate = (id, event) => siteNavigate('storage-game', id, event);
@@ -219,6 +233,7 @@ root.render(
     : sitePage === 'story' && storyAvailable ? <StoryPage />
     : sitePage === 'hackathon' && typeof HackathonPage === 'function' ? <HackathonStandalone />
     : sitePage === 'storage-map' && typeof StorageMapPage === 'function' ? <StorageMapStandalone />
+    : sitePage === 'open-data' && typeof OpenDataPage === 'function' ? <OpenDataStandalone />
     : sitePage === 'storage-game' && typeof StorageGamePage === 'function' ? <StorageGameStandalone />
     : <SiteHome />
 );

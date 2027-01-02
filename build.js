@@ -55,6 +55,8 @@ https.get('https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.5/babel.
     const hackathonFiles = ['hackathon-data.js', 'HackathonPage.jsx', 'HackathonAgent.jsx', 'HackathonBuilder.jsx'];
     // storage-map-bundle.js  The CO2 storage map. Only storage-map.html loads it, before bundle.js.
     const storageMapFiles = ['StorageMapPage.jsx'];
+    // open-data-bundle.js  The finder for open data. Only open-data.html loads it, before bundle.js.
+    const openDataFiles = ['OpenDataPage.jsx'];
     // storage-game-bundle.js  The game "Run the storage site". Only storage-game.html loads it, before bundle.js.
     // The engine and the model are not in it: only storage-game-worker.js loads them.
     const storageGameFiles = ['storage-game-view.js', 'StorageGamePage.jsx'];
@@ -82,10 +84,13 @@ https.get('https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.5/babel.
     const hackathonCombined = compile(hackathonFiles, compact);
 
     const storageMapCombined = compile(storageMapFiles, compact);
+    const openDataCombined = compile(openDataFiles, compact);
     const storageGameCombined = compile(storageGameFiles, compact);
 
     fs.writeFileSync('storage-map-bundle.js', storageMapCombined, 'utf8');
     console.log('✓ Successfully generated storage-map-bundle.js (' + (storageMapCombined.length / 1024).toFixed(1) + ' KB)');
+    fs.writeFileSync('open-data-bundle.js', openDataCombined, 'utf8');
+    console.log('✓ Successfully generated open-data-bundle.js (' + (openDataCombined.length / 1024).toFixed(1) + ' KB)');
     fs.writeFileSync('storage-game-bundle.js', storageGameCombined, 'utf8');
     console.log('✓ Successfully generated storage-game-bundle.js (' + (storageGameCombined.length / 1024).toFixed(1) + ' KB)');
     fs.writeFileSync('bundle.js', combined, 'utf8');
@@ -174,6 +179,7 @@ https.get('https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.5/babel.
       ['simulator', 'simulator', [simulatorCombined, combined]],
       ['hackathon', 'hackathon', [hackathonCombined, combined]],
       ['storage map', 'storage-map', [storageMapCombined, combined]],
+      ['open data', 'open-data', [openDataCombined, combined]],
       ['storage game', 'storage-game', [storageGameCombined, combined]]
     ];
     try {
