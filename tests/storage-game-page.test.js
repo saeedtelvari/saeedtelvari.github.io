@@ -198,6 +198,12 @@ test('the pace gives the mass at the last year, and warns below the target', () 
 
 test('the rock at a well has one of three words, and a trip has its sentences', () => {
   assert.deepEqual([1.3, 1, 0.5].map(sg.sgRock), ['Easy rock', 'Average rock', 'Slow rock']);
+  // The words come from the flow of a well. The permeability alone does not tell the pressure.
+  assert.doesNotMatch(read('StorageGamePage.jsx'), /\.perm\b/);
+  const world = openSite({}, 'box');
+  world.game.drillFree('water');
+  world.settle();
+  assert.ok(world.ui.wells[0].flow > 0.75, 'the button does not put the relief well in slow rock');
   for (const text of [sg.sgTripText(['A'], 11), sg.sgTripText(['A', 'B'], 11), sg.sgReopenText(['A']), sg.sgReopenText(['A', 'B', 'C']), sg.SG_NO_FLOW]) plain(text);
   assert.match(sg.sgTripText(['A'], 1), /for 1 month\./);
   assert.match(sg.sgReopenText(['A', 'B']), /^Wells A and B closed at their pressure limits\./);
@@ -309,7 +315,7 @@ const playPlan = (id, rates, water, at) => {
 };
 
 test('each site has a hint, and a game that follows the hint gets all three marks', () => {
-  const plans = { dome: [[1.1, 1.1]], tight: [[0.4, 0.4, 0.4, 0.4]], fault: [[0.4, 0.4, 0.4]], slope: [[0.4, 0.4, 0.4]], box: [[0.35, 0.35, 0.35], 2] };
+  const plans = { dome: [[1.1, 1.1]], tight: [[0.4, 0.4, 0.4, 0.4]], fault: [[0.4, 0.4, 0.4]], slope: [[0.4, 0.4, 0.4]], box: [[0.4, 0.4, 0.3], 2] };
   assert.deepEqual(Object.keys(sg.SG_HINTS), StorageGame.SITES.map(site => site.id));
   for (const [id, [rates, water]] of Object.entries(plans)) {
     plain(sg.SG_HINTS[id]);

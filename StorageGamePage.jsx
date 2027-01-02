@@ -1243,7 +1243,7 @@ const sgMakeGame = env => {
         if (latest) delete s.wanted[id];
         if (result.ok) {
           const moved = s.latest.wells.find(w => w.id === id);
-          note(`Well ${moved.name} is ${sgPlaceText(g, moved.x, moved.y)}. ${moved.kind === 'co2' ? `${sgRock(moved.flow)}.` : ''}`.trim(), null,
+          note(`Well ${moved.name} is ${sgPlaceText(g, moved.x, moved.y)}. ${sgRock(moved.flow)}.`, null,
             { holds: then => then.wells.some(w => w.id === id) });
         } else if (latest && (result.reason === 'on-hazard' || result.reason === 'on-well')) step(k + 1);
         else note(sgRefusal(result.reason, s.site), 'warn');
@@ -1762,9 +1762,7 @@ const SgWell = ({ game, ui, well, onRemove, mark }) => {
         onChange={event => game.setRate(well.id, Number(event.target.value))}
         onFocus={() => game.select(well.id)} />
       <span className="sg-rate"><strong>{well.asked.toFixed(1)}</strong> Mt per year</span>
-      {well.canMove && water ? (
-        <span className="sg-water">Takes salt water out, so the pressure falls.</span>
-      ) : well.canMove ? (
+      {well.canMove ? (
         // While the well can still move, its rock is the fact that helps. It has no pressure yet.
         <span className={`sg-rock${mark === 'rock' ? ' sg-target' : ''}`}>{sgRock(well.flow)}</span>
       ) : (
@@ -1800,6 +1798,7 @@ const SgControls = ({ game, ui, onDrill, onRemove }) => {
       )}
       {/* In the guided game, step 2 says this. The page does not say it two times. */}
       {!ui.guide && ui.wells.some(w => w.kind === 'co2' && w.canMove) && <p className="sg-rock-note">In easy rock, a well raises the pressure less than in slow rock.</p>}
+      {ui.wells.some(w => w.kind === 'water' && w.canMove) && <p className="sg-rock-note">The relief well takes salt water out, so the pressure falls. In slow rock it gives less water.</p>}
       {live && (
         <div className="sg-drill">
           {co2 < site.maxWells && (
@@ -2050,7 +2049,7 @@ const SgPicture = ({ game, ui, hostRef, viewRef }) => {
           <i className="sg-tag__rod" />
           <i className="sg-tag__foot" />
           <button type="button" className="sg-tag__head" onClick={() => game.select(well.id)} onKeyDown={arrows(well)} onFocus={() => game.select(well.id)}
-            aria-label={`Well ${well.name}, ${sgPlaceText(ui.geometry, well.x, well.y)}.${well.canMove ? `${well.kind === 'co2' ? ` ${sgRock(well.perm)}.` : ''} Use the arrow keys to move it.${ui.geometry.dx < SG_NUDGE_M ? ' With Shift, it moves one square.' : ''}` : ''}`}>
+            aria-label={`Well ${well.name}, ${sgPlaceText(ui.geometry, well.x, well.y)}.${well.canMove ? ` ${sgRock(well.flow)}. Use the arrow keys to move it.${ui.geometry.dx < SG_NUDGE_M ? ' With Shift, it moves one square.' : ''}` : ''}`}>
             <span>{well.name}</span>
           </button>
         </div>
@@ -2458,7 +2457,7 @@ const SgHowTo = ({ known, marked, onBack, onGuide }) => {
       <dl className="sg-controls">
         <dt>Mouse or finger</dt>
         <dd>Tap or click the block to drill. Drag a well to move it. A well can move only before it injects. A well that you drill during the injection starts with a rate of 0.</dd>
-        <dt>Space</dt>
+        <dt>Distance</dt>
         <dd>{sgHold(`Wells stand at least ${geometry.space.well} m apart${site.faultLimits.length || site.oldWells.length ? `, and ${geometry.space.hazard} m from ${site.faultLimits.length ? 'the fault' : 'an old well'}` : ''}.`)}</dd>
         <dt>Keyboard</dt>
         <dd>{sgHold(`Tab goes to each control. The arrow keys move the chosen well by ${SG_NUDGE_M} m${geometry.dx < SG_NUDGE_M ? `, and with Shift by one square of ${geometry.dx} m` : ''}. Delete removes a well. Space plays and pauses.`)}</dd>

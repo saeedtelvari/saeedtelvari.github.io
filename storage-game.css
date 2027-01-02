@@ -242,7 +242,6 @@ html:root.site-game .app-header--site.is-scrolled .app-header__bar { background:
 .sg-pct { grid-area: pct; color: var(--sg-soft); font-size: 12.5px; font-variant-numeric: tabular-nums; line-height: 1.25; text-align: right; text-wrap: balance; }
 .sg-pct.is-warn { color: var(--sg-danger-ink); font-weight: 700; }
 .sg-pct.is-closed { color: var(--sg-danger-ink); }
-.sg-water { grid-area: gauge; color: var(--sg-soft); font-size: 13px; line-height: 1.25; }
 .sg-rock { grid-area: gauge; font-size: 13.5px; font-weight: 700; line-height: 1.25; }
 .sg .sg-rock-note { margin-top: 8px; color: var(--sg-soft); font-size: 13px; line-height: 1.3; }
 .sg .sg-remove { grid-area: pct; justify-self: end; min-height: 30px; margin: -8px 0; padding: 0 0 0 8px; border: 0; background: none; color: var(--sg-soft); font-size: 13px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }

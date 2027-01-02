@@ -112,8 +112,8 @@ All times are on one core of the Ryzen 7 5700X, with no other load. The old solv
 | Part | Old | New | Goal |
 | --- | --- | --- | --- |
 | Cells | 250 m | 62.5 m | 62.5 m |
-| Median month with its picture data | 1.3 to 2.1 ms | 1.6 to 1.9 ms | 2.5 ms |
-| One full game | 0.62 to 1.12 s | 0.92 to 1.15 s | 1 s |
+| Median month with its picture data | 1.3 to 2.1 ms | 1.7 to 2.0 ms | 2.5 ms |
+| One full game | 0.62 to 1.12 s | 0.93 to 1.22 s | 1 s |
 | Iterations for one pressure solve in a game | grows with the grid | 1.1 to 1.4 | does not grow |
 | Radius of a plume at 45° against 0° | −12 % | −0.7 % | 2 % |
 | Well pressure against the radial solution | 10 to 19 % high at 150 mD | within 3 % at 33 and 150 mD | 3 % |
@@ -122,7 +122,7 @@ All times are on one core of the Ryzen 7 5700X, with no other load. The old solv
 - The stencil has an equivalent well radius of 0.162079 × the cell. A five-point stencil has 0.198506.
 - Near a well only CO₂ flows, and buoyancy moves it. The near-well term uses `h² = he² + C ln(re/r)`. It has no fitted number.
 - The pressure kernels need 1.2 to 2.5 times their arithmetic limit. The two kernels of the CO₂ flow need 3 to 4 times their limit, because the runs of active cells are short and the kernels divide.
-- Not reached: two sites need a little more than 1 s, and a site opens in 120 to 200 ms. The depth field of `ve2d-model.js` takes 28 ms of this, and we do not change that file.
+- Not reached: three sites need a little more than 1 s, and a site opens in 130 to 210 ms. The depth field of `ve2d-model.js` takes 28 ms of this, and we do not change that file.
 
 ### 5.2 Picture
 
@@ -137,6 +137,10 @@ The values are for 1.01 million pixels on the RTX 5060.
 
 The largest gain came from the floor mesh. The old mesh had triangles of about 3 pixels, so the card shaded each pixel many times.
 
+At 2.58 million pixels (a large screen with a ratio of 2) one frame takes 0.45 ms, and 0.35 ms of this is the copy of the stored picture. The copy moves 21 MB, so it runs at about 60 GB/s. This is the memory speed of the card at a low load. The shaders of the frame take 0.10 ms.
+
+Each frame first clears the screen buffer (about 0.002 ms at 1.01 million pixels). Chrome owes this clear after each shown frame and does it at the next draw, but not at a copy. Without it, the block disappeared when nothing was drawn before the copy.
+
 ### 5.3 Page
 
 The values are for a processor that is 4 times slower.
@@ -147,6 +151,18 @@ The values are for a processor that is 4 times slower.
 
 ### 5.4 Changes to the sites
 
-- The dome has 90 mD and a target of 24 Mt. With 20 Mt, 29 % of random games reached the target.
+- The dome has 100 mD and a target of 24 Mt. With 20 Mt, 29 % of random games reached the target.
+- The box has 180 mD, because the relief well now has a lower pressure limit.
 - The slope has another roof pattern, and its third mark is 24 Mt or more. With the old mark, 3.2 % of random games won all three marks.
 - The fault multiplier applies to a length of 250 m. Without this rule, smaller cells made the fault more open.
+
+### 5.5 Rules that the reviews changed
+
+Two reviewers looked at the joined game: one checked the physics with separate code, and one played as a beginner.
+
+- **A well closes after the pressure step that reaches its limit.** Before, the engine looked one time in each month.
+- **The third closing ends the game.** Wells that close in the same month count as one closing. Before, a player who set each well to its maximum again and again won the dome with 81 Mt and 24 closings. Now this player loses in year 2, after two warnings.
+- **The relief well has a lower pressure limit:** half of the water pressure at its depth. Before, its pressure went below a vacuum. The limit is a term on the diagonal of the pressure matrix, so the solver finds the rate that the rock gives.
+- **The words "Easy rock", "Average rock" and "Slow rock"** use permeability × thickness. The thickness has more effect on the gauge than the permeability.
+- **The guide** keeps a step open while a well stands in a bad place or has a high rate. So after a loss it starts with the thing that the player must change. In an earlier year it says how to go back.
+- **The advice after a loss** comes from what the player did in that game.
