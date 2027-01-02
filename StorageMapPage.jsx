@@ -417,7 +417,8 @@ const smapState = site => {
   const more = site.status === 'planned' && site.stage ? smapLabelOf(SMAP_STAGES, site.stage) : '';
   // A plan with an end year had a pilot before: 'Planned, permit requested, pilot 2024 to 2025'.
   const tested = site.status === 'planned' && site.until;
-  return [smapLabelOf(SMAP_STATUS, site.status) + (site.pilot && !tested ? ' (pilot)' : ''), more, (tested ? 'pilot ' : '') + smapYears(site)].filter(Boolean).join(', ');
+  const start = site.expected ? `start planned for ${site.expected}` : '';
+  return [smapLabelOf(SMAP_STATUS, site.status) + (site.pilot && !tested ? ' (pilot)' : ''), more, (tested ? 'pilot ' : '') + smapYears(site), start].filter(Boolean).join(', ');
 };
 // The sites of a group in words: '14 in operation, 3 in construction, 52 planned'.
 const smapMix = sites => SMAP_STATUS.map(([id, label]) => [sites.filter(site => site.status === id).length, label.toLowerCase()])
@@ -440,6 +441,65 @@ const smapSources = site => [['Project', site.source], ['Status', site.statusSou
     if (same) same.labels.push(label); else list.push({ labels: [label], source });
     return list;
   }, []);
+// The charts below the map. They use the storage sites only, not the oil projects, so stores has no site of the type oil.
+// How far each site is, from the first plan to the end. Each site is in one row.
+const smapStageRows = stores => {
+  const row = (status, label, stage) => {
+    const sites = stores.filter(site => site.status === status && (!stage || site.stage === stage));
+    return { status, label, sites, count: sites.length };
+  };
+  return [
+    row('planned', 'Announced', 'announced'), row('planned', 'Exploration licence', 'licence'), row('planned', 'Permit requested', 'application'), row('planned', 'Permit granted', 'permit'),
+    row('construction', 'In construction'), row('operating', 'In operation'), row('ended', 'Ended'), row('cancelled', 'Plan stopped'),
+  ];
+};
+// The sites that started in each year, and the sites in construction at their planned year.
+// unknown: the sites that started without a known year. undated: the sites in construction without a planned year.
+const smapStartYears = (stores, now) => {
+  const started = stores.filter(site => ['operating', 'ended'].includes(site.status));
+  const building = stores.filter(site => site.status === 'construction');
+  const known = [...started.filter(site => site.since), ...building.filter(site => site.expected)]
+    .map(site => ({ site, year: Number(String(site.status === 'construction' ? site.expected : site.since).slice(0, 4)) }));
+  const first = known.reduce((least, { year }) => Math.min(least, year), now);
+  const last = known.reduce((most, { year }) => Math.max(most, year), now);
+  const years = Array.from({ length: last - first + 1 }, (_, k) => {
+    const of = status => known.filter(({ site, year }) => year === first + k && site.status === status).map(({ site }) => site);
+    return { year: first + k, operating: of('operating'), ended: of('ended'), construction: of('construction') };
+  });
+  const ahead = building.filter(site => site.expected).length;
+  return { years, last, ahead, undated: building.length - ahead, known: known.length - ahead, unknown: started.length - known.length + ahead };
+};
+// The sites with the largest stored amounts, and the share of the first five in all published amounts.
+const smapStoredRows = (stores, most) => {
+  const list = stores.filter(site => site.storedTonnes).sort((a, b) => b.storedTonnes - a.storedTonnes);
+  const sum = sites => sites.reduce((total, site) => total + site.storedTonnes, 0);
+  return { rows: list.slice(0, most), known: list.length, share: Math.round(100 * sum(list.slice(0, 5)) / sum(list)) };
+};
+// The countries with the most open sites and plans. An ended site or a stopped plan does not count.
+const smapCountryRows = (stores, most) => {
+  const open = stores.filter(site => ['operating', 'construction', 'planned'].includes(site.status));
+  const rows = [...new Set(open.map(site => site.country))].map(country => ({ country, sites: open.filter(site => site.country === country) }));
+  return { total: open.length, rows: rows.sort((a, b) => b.sites.length - a.sites.length || a.country.localeCompare(b.country)).slice(0, most) };
+};
+// The sites of one country, by step and by rock, and the sites with the most room. A step without a site has no row, but 'In operation' always has one.
+const smapHome = (stores, country, most) => {
+  const list = stores.filter(site => site.country === country);
+  const rows = smapStageRows(list).filter(row => row.count || row.status === 'operating');
+  const room = list.filter(site => site.capacityMt && !['ended', 'cancelled'].includes(site.status)).sort((a, b) => b.capacityMt - a.capacityMt);
+  const sum = sites => sites.reduce((total, site) => total + site.capacityMt, 0);
+  return { list, rows, room: room.slice(0, most), known: room.length, fields: Math.round(100 * sum(room.filter(site => site.type === 'field')) / sum(room)) };
+};
+// The places of n dots with the diameter d in one round group, from the centre to the edge (the pattern of a sunflower).
+const smapPack = (n, d) => {
+  const list = Array.from({ length: n }, (_, k) => {
+    const r = d * 0.64 * Math.sqrt(k + 0.4);
+    return [r * Math.cos(k * 2.39996), r * Math.sin(k * 2.39996)];
+  });
+  const middle = [0, 1].map(axis => list.reduce((sum, point) => sum + point[axis], 0) / n);
+  return list.map(([x, y]) => [x - middle[0], y - middle[1]]);
+};
+const smapPackRadius = (n, d) => d * (0.64 * Math.sqrt(n) + 0.5);
+
 // ---- end pure helpers
 
 const smapReduced = () => typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -795,6 +855,7 @@ const SmapMap = ({ sites, all, land, parts, onNeedPart, selected, other, goTo, o
   }, [selected && selected.id]);
   // The search, the list, the tour and the button of the card go near to the site. A link with a site does it when the map has its size.
   useEffect(() => {
+    if (goTo && goTo.box && current.current) { setRegion(null); flyTo(smapViewFor(goTo.box, w, h)); return; }
     const site = goTo && all.find(item => item.id === goTo.id);
     if (site && !other && current.current) flyToSite(site, 18);
   }, [goTo, w > 0]);
@@ -1143,6 +1204,310 @@ const SmapList = ({ title, sites, onSelect }) => (
   </details>
 );
 
+// The charts below the map look like a sea chart: a group of dots is an island with depth lines around it.
+const SmapChart = ({ title, note, children }) => (
+  <figure className="smap-chart">
+    <figcaption><h3>{title}</h3><p>{note}</p></figcaption>
+    {children}
+  </figure>
+);
+const SmapLegend = ({ list, rings = [] }) => <p className="smap-legend" aria-hidden="true">{list.map(id => <span key={id}><i className={`is-${id}${rings.includes(id) ? ' is-ring' : ''}`} />{smapLabelOf(SMAP_STATUS, id) || smapLabelOf(SMAP_TYPES, id)}</span>)}</p>;
+
+// Each dot is one site. A full dot is a site that started. A ring is a site that did not start.
+const SmapDot = ({ site, at: [x, y], d, color }) => {
+  const full = ['operating', 'ended'].includes(site.status);
+  const line = d > 11 ? 2 : 1.4;
+  return <circle data-site={site.id} className={`smap-dot is-${color ? site[color] : site.status}${full ? '' : ' is-ring'}`} cx={x.toFixed(1)} cy={y.toFixed(1)} r={(full ? d / 2 : (d - line) / 2).toFixed(1)} strokeWidth={full ? 0 : line} />;
+};
+// The depth lines: round lines of different widths below the dots join to one shape. steps: how far each one goes, in dots.
+const SMAP_DEPTHS = [2.3, 1.45, 0.7];
+const SmapShoal = ({ points, d, steps = SMAP_DEPTHS }) => {
+  const path = points.map(([x, y]) => `M${x.toFixed(1)} ${y.toFixed(1)}h0`).join('');
+  return <g className="smap-shoal">{steps.map((step, k) => <React.Fragment key={step}><path className="is-line" d={path} strokeWidth={d + 2 * step * d + 2} /><path className={`is-depth-${k}`} d={path} strokeWidth={d + 2 * step * d} /></React.Fragment>)}</g>;
+};
+// A row of islands with a number and a name below each one.
+const SmapIslands = ({ list, d, color }) => (
+  <ul className="smap-islands">
+    {list.map(({ label, sites }) => {
+      const half = smapPackRadius(Math.max(1, sites.length), d) + 1.5 * d;
+      const points = smapPack(sites.length, d);
+      return (
+        <li key={label}>
+          <svg aria-hidden="true" width={half * 2} height={half * 2} viewBox={`${-half} ${-half} ${half * 2} ${half * 2}`}>
+            {sites.length ? <SmapShoal points={points} d={d} steps={[1.4, 0.6]} /> : <circle className="smap-empty" r={d * 0.9} />}
+            {sites.map((site, k) => <SmapDot key={site.id} site={site} at={points[k]} d={d} color={color} />)}
+          </svg>
+          <b>{sites.length}</b><span>{label}</span>
+        </li>
+      );
+    })}
+  </ul>
+);
+
+// The sites by the year of the start. Some known sites have their name above the dots.
+const SMAP_NAMED = ['sleipner', 'snohvit', 'gorgon', 'northern-lights', 'endurance'];
+const SmapTimeline = ({ years, now, w }) => {
+  const step = w / years.length;
+  const d = Math.min(step * 0.74, 17);
+  const up = d * 1.14;
+  const top = Math.max(...years.map(item => item.operating.length + item.ended.length + item.construction.length));
+  const reach = (step - d) / 2 + 0.35 * d;
+  const base = top * up + (w < 700 ? 34 : 60 + reach);
+  const x = year => (year - years[0].year + 0.5) * step;
+  const place = years.flatMap(({ year, operating, ended, construction }) => [...ended, ...operating, ...construction]
+    .sort((a, b) => SMAP_NAMED.includes(a.id) - SMAP_NAMED.includes(b.id)).map((site, k) => ({ site, at: [x(year), base - d * 0.8 - k * up] })));
+  const line = x(now) + step / 2;
+  // A name keeps away from the line of the plans and from a higher column on its right side.
+  const named = ({ site, at: [px, py] }) => {
+    const higher = place.some(item => item.at[0] > px && item.at[0] < px + step * 1.5 && item.at[1] < py - 1);
+    const near = line > px && line - px < 60;
+    return { site, px, py, end: higher || near, tx: near ? line - 7 : higher ? px + 6 : px };
+  };
+  return (
+    <svg className="smap-years" aria-hidden="true" width={w} height={base + 32}>
+      <clipPath id="smap-ground"><rect x="-60" y="-60" width={w + 120} height={base + 60} /></clipPath>
+      <g clipPath="url(#smap-ground)"><SmapShoal points={place.map(item => item.at)} d={d} steps={[reach / d]} /></g>
+      <path className="smap-axis" d={`M0 ${base}H${w}`} />
+      <path className="smap-axis is-now" d={`M${line} ${base}V0`} />
+      <text x={line + 8} y="12">Planned</text>
+      {place.map(({ site, at }) => <SmapDot key={site.id} site={site} at={at} d={d} />)}
+      {w >= 1000 && place.filter(({ site }) => SMAP_NAMED.includes(site.id)).map(named).map(({ site, px, py, end, tx }) => (
+        <g key={site.id}><path className="smap-axis" d={`M${px} ${py - d * 0.7}V${py - d / 2 - reach - 5}`} /><text className="is-name" x={tx} y={py - d / 2 - reach - 12} textAnchor={end ? 'end' : 'middle'}>{site.name}</text></g>
+      ))}
+      {years.filter(({ year }) => year % 5 === 0).map(({ year }) => <text key={year} x={x(year)} y={base + 22} textAnchor="middle">{year}</text>)}
+    </svg>
+  );
+};
+
+// The route from a plan to a store. The islands on the line are the steps, in their order. The two islands off the line are the ways out.
+const SmapRoute = ({ stages, w }) => {
+  const path = stages.filter(row => !['ended', 'cancelled'].includes(row.status));
+  const [ended, stopped] = ['ended', 'cancelled'].map(status => stages.find(row => row.status === status));
+  const wide = w >= 900;
+  const d = wide ? Math.min(11.5, w / 104) : w >= 600 ? 9.5 : 8;
+  const radius = row => smapPackRadius(row.count, d);
+  const items = [];
+  let height;
+  if (wide) {
+    const gap = (w - path.reduce((sum, row) => sum + 2 * radius(row), 0) - 5 * d) / (path.length - 1);
+    const middle = radius(path[0]) + 3.6 * d;
+    let x = 2.5 * d;
+    path.forEach((row, k) => {
+      const r = radius(row);
+      items.push({ row, r, x: x + r, y: middle + [0, 1.3, -0.7, 1.9, -0.9, 0.7][k] * d });
+      x += 2 * r + gap;
+    });
+    const low = items[1].y + radius(path[1]) + radius(stopped) + 4.8 * d + 24;
+    // A plan can stop at each step, so this way out starts on the line and not at one island.
+    const fork = { x: (items[1].x + radius(path[1]) + items[2].x - radius(path[2])) / 2, y: (items[1].y + items[2].y) / 2 };
+    items.push({ row: stopped, r: radius(stopped), x: fork.x, y: low + d, off: fork });
+    items.push({ row: ended, r: radius(ended), x: items[4].x, y: low, off: items[5] });
+    height = low + d + radius(stopped) + 2.6 * d;
+  } else {
+    let y = 2.6 * d;
+    [...path, ended, stopped].forEach((row, k) => {
+      const r = radius(row);
+      const side = 2.5 * d + r + (w > 600 ? 90 : 0);
+      if (k === path.length) y += 3.6 * d;
+      items.push({ row, r, x: k % 2 ? w - side : side, y: y + r, left: k % 2 });
+      y += 2 * r + 2.1 * d;
+    });
+    height = y + d;
+  }
+  const steps = items.slice(0, path.length);
+  const curve = steps.map(({ x, y }, k) => {
+    if (!k) return `M${x} ${y}`;
+    const from = steps[k - 1];
+    return wide ? `C${(from.x + x) / 2} ${from.y} ${(from.x + x) / 2} ${y} ${x} ${y}` : `C${from.x} ${(from.y + y) / 2} ${x} ${(from.y + y) / 2} ${x} ${y}`;
+  }).join('');
+  const dots = items.flatMap(({ row, x, y }) => smapPack(row.count, d).map(([a, b], k) => ({ site: row.sites[k], at: [x + a, y + b] })));
+  return (
+    <React.Fragment>
+      <ol className="visually-hidden">{stages.map(row => <li key={row.label}>{row.label}: {row.count}</li>)}</ol>
+      <svg className="smap-route" aria-hidden="true" width={w} height={height}>
+        <SmapShoal points={dots.map(item => item.at)} d={d} />
+        {items.filter(({ off }) => off).map(({ row, x, y, off }) => <path key={row.label} className="smap-way is-out" d={`M${off.x} ${off.y}L${x} ${y}`} />)}
+        <path className="smap-way" d={curve} />
+        {dots.map(({ site, at }) => <SmapDot key={site.id} site={site} at={at} d={d} />)}
+        {items.map(({ row, r, x, y, off, left }) => {
+          const beside = !wide || off;
+          const tx = beside ? x + (left ? -1 : 1) * (r + 3 * d) : x;
+          const ty = beside ? y : y + r + 3 * d + 22;
+          return <g key={row.label} textAnchor={beside ? (left ? 'end' : 'start') : 'middle'}><text className="is-count" x={tx} y={ty}>{row.count}</text><text className="is-step" x={tx} y={ty + 23}>{row.label}</text></g>;
+        })}
+      </svg>
+    </React.Fragment>
+  );
+};
+
+// The dots of the charts show their name. A mouse click opens the site, and a finger gets a button for it.
+const SmapDotArea = ({ stores, onSelect, boxRef, children }) => {
+  const [tip, setTip] = useState(null);
+  const show = event => {
+    const dot = event.target.closest('[data-site]');
+    if (!dot) { setTip(null); return; }
+    const [area, at] = [boxRef.current.getBoundingClientRect(), dot.getBoundingClientRect()];
+    const half = Math.min(130, area.width / 2 - 8);
+    setTip({ site: stores.find(site => site.id === dot.dataset.site), x: Math.min(area.width - half - 8, Math.max(half + 8, at.left + at.width / 2 - area.left)), y: at.top - area.top - 7 });
+  };
+  const touch = () => window.matchMedia('(hover: none)').matches;
+  const click = event => {
+    const dot = event.target.closest('[data-site]');
+    if (touch()) { if (!event.target.closest('.smap-dot-tip')) show(event); } else if (dot) { setTip(null); onSelect(dot.dataset.site, true); }
+  };
+  return (
+    <section ref={boxRef} className="smap-charts" id="smap-charts" aria-labelledby="smap-charts-title" onPointerOver={event => { if (event.pointerType === 'mouse') show(event); }} onPointerLeave={event => { if (event.pointerType === 'mouse') setTip(null); }} onClick={click}>
+      {children}
+      {tip && (
+        <div className="smap-dot-tip" style={{ left: tip.x, top: tip.y }}>
+          <strong>{tip.site.name}, {tip.site.country}</strong>{smapState(tip.site)}
+          {touch() && <button type="button" onClick={() => { setTip(null); onSelect(tip.site.id, true); }}>Show on the map</button>}
+        </div>
+      )}
+    </section>
+  );
+};
+
+// A chart of the United Kingdom, where the author of the site works. The colours show the rock, and the size of a circle shows the room.
+const SMAP_HOME = 'United Kingdom';
+const SMAP_HOME_BOX = [-7, 50, 4, 62];
+const SmapHomeMap = ({ list, room, land, part, onNeedPart, onSelect }) => {
+  const box = useRef(null);
+  const [w] = useSmapSize(box);
+  // The finer coast loads when the reader comes near to this chart.
+  useEffect(() => {
+    if (typeof IntersectionObserver !== 'function') { onNeedPart('europe'); return undefined; }
+    const watch = new IntersectionObserver(seen => { if (seen.some(item => item.isIntersecting)) { onNeedPart('europe'); watch.disconnect(); } }, { rootMargin: '700px' });
+    watch.observe(box.current);
+    return () => watch.disconnect();
+  }, []);
+  const names = w < 500 ? 150 : 190;
+  const [north, south] = [smapY(61.95), smapY(49.7)];
+  const s = Math.min((w - names) / 10.6, 660 / (south - north));
+  const h = Math.round(s * (south - north));
+  const left = Math.max(0, w - names - 10.6 * s) * 0.45;
+  const at = site => [left + (site.lon + 7) * s, (smapY(site.lat) - north) * s];
+  const size = site => Math.sqrt(site.capacityMt / 1000) * s * 0.95;
+  const open = list.filter(site => !['ended', 'cancelled'].includes(site.status));
+  // The names of the crowded southern North Sea stand in the open sea, from north to south. The other names stand beside their circle.
+  const labels = room.map(site => ({ site, at: at(site), r: size(site) }));
+  const crowd = labels.filter(({ site }) => site.lon > -1 && site.lat < 56).sort((a, b) => 2 * (b.site.lat - a.site.lat) - (b.site.lon - a.site.lon));
+  const first = (smapY(57) - north) * s;
+  const line = Math.min(30, ((smapY(53.6) - north) * s - first) / Math.max(1, crowd.length - 1));
+  crowd.forEach((label, k) => { label.to = [left + (3.7 + 7) * s, first + k * line]; });
+  labels.filter(label => !label.to).forEach(label => { label.to = label.site.lon < -1 ? [Math.max(8, label.at[0] - 80), label.at[1] + (w < 500 ? -1 : 1) * (label.r + 14)] : [label.at[0] + label.r + 5, label.at[1]]; });
+  const lines = [];
+  for (let lon = -20; lon < 25; lon += 2) lines.push(`M${(left + (lon + 7) * s).toFixed(1)} 0V${h}`);
+  for (let lat = 50; lat < 62; lat += 2) lines.push(`M0 ${((smapY(lat) - north) * s).toFixed(1)}H${w}`);
+  const coast = part ? part.path : land;
+  return (
+    <div ref={box} className="smap-home__map" style={{ height: h > 0 ? h : 500 }}>
+      {w > 0 && (
+        <React.Fragment>
+          <svg aria-hidden="true" width={w} height={h}>
+            <g transform={`translate(${left + 7 * s} ${-north * s}) scale(${s})`}>
+              {[64, 38, 17].map((width, k) => <React.Fragment key={width}><path className="is-line" d={coast} strokeWidth={width + 2} /><path className={`is-depth-${k}`} d={coast} strokeWidth={width} /></React.Fragment>)}
+            </g>
+            <path className="smap-home__grid" d={lines.join('')} />
+            <path className="smap-home__land" fillRule="evenodd" d={coast} transform={`translate(${left + 7 * s} ${-north * s}) scale(${s})`} />
+            {crowd.map(({ site, at: [x, y], to }) => <path key={site.id} className="smap-axis" d={`M${x} ${y}L${to[0] - 26} ${to[1]}H${to[0] - 4}`} />)}
+            {open.slice().sort((a, b) => (b.capacityMt || 0) - (a.capacityMt || 0)).map(site => {
+              const [x, y] = at(site);
+              return <circle key={site.id} data-site={site.id} className={`smap-dot is-${site.type}${site.capacityMt ? ' is-room' : ' is-ring'}`} cx={x} cy={y} r={site.capacityMt ? Math.max(5, size(site)) : 4} strokeWidth="1.6" />;
+            })}
+          </svg>
+          {labels.map(({ site, to }) => <button key={site.id} type="button" style={{ left: to[0], top: to[1] }} onClick={() => onSelect(site.id, true)}><span>{w < 1000 ? site.name.split(': ').pop() : site.name}</span> <b>{site.capacityMt.toLocaleString('en-GB')}</b></button>)}
+        </React.Fragment>
+      )}
+    </div>
+  );
+};
+const SmapHome = ({ stores, w, land, part, onNeedPart, onSelect, onPlace }) => {
+  const { list, rows, room, known, fields } = smapHome(stores, SMAP_HOME, 8);
+  const count = status => list.filter(site => site.status === status).length;
+  return (
+    <section className="smap-home" aria-labelledby="smap-home-title">
+      <div>
+        <h2 id="smap-home-title">In the United Kingdom</h2>
+        <SmapLegend list={['field', 'saline']} />
+        <SmapChart title={`${count('operating') || 'No'} UK ${count('operating') === 1 ? 'site is' : 'sites are'} in operation, and ${count('construction')} are in construction`}
+          note="From the public register and the news of the North Sea Transition Authority. A stopped plan can be a licence that the holder gave up.">
+          <SmapIslands list={rows.map(row => ({ ...row, sites: [...row.sites].sort((a, b) => a.type.localeCompare(b.type)) }))} d={17} color="type" />
+        </SmapChart>
+        <div className="smap-chart">
+          <h3>{fields}% of the published UK room is in old gas and oil fields</h3>
+          <p>The size of a circle shows the room, with the {room.length} largest in million tonnes of CO₂. {known} open sites have an amount. Many are early estimates, and some are for two stores together. A small ring has no published amount.</p>
+          <button type="button" className="smap-link" onClick={() => onPlace(SMAP_HOME_BOX)}>Show the UK on the large map</button>
+        </div>
+      </div>
+      <SmapHomeMap list={list} room={room} land={land} part={part} onNeedPart={onNeedPart} onSelect={onSelect} />
+    </section>
+  );
+};
+
+// All numbers and titles come from the data file, so an update of the sites also updates the charts.
+const SmapCharts = React.memo(({ stores, updated, land, part, onNeedPart, onSelect, onPlace }) => {
+  const box = useRef(null);
+  const sheet = useRef(null);
+  const [w] = useSmapSize(sheet);
+  const stages = smapStageRows(stores);
+  const planned = stores.filter(site => site.status === 'planned').length;
+  const permits = stages.find(row => row.label === 'Permit granted').count;
+  const now = Number(updated.slice(0, 4));
+  const { years, last, ahead, undated, known, unknown } = smapStartYears(stores, now);
+  const late = years.reduce((sum, item) => sum + (item.year >= 2019 ? item.operating.length + item.ended.length : 0), 0);
+  const stored = smapStoredRows(stores, 8);
+  const countries = smapCountryRows(stores, 8);
+  const lead = countries.rows[0];
+  // Two charts stand side by side on a wide page.
+  const half = w > 900 ? (w - 80) / 2 : w;
+  const four = w > 1700;
+  const wide = site => 2 * Math.sqrt(site.storedTonnes / 1e6);
+  const unit = Math.min(21, Math.max(w > 900 ? 7.5 : 11, (half - 8 * 36) / stored.rows.reduce((sum, site) => sum + wide(site), 0)));
+  const dot = Math.min(11, Math.max(8, ((four ? half : w) - 7 * 14) / countries.rows.reduce((sum, row) => sum + 2 * (smapPackRadius(row.sites.length, 1) + 1.5), 0)));
+  return (
+    <SmapDotArea stores={stores} onSelect={onSelect} boxRef={box}>
+      <div ref={sheet} className="smap-charts__head">
+        <h2 id="smap-charts-title">Each dot is one storage site</h2>
+        <SmapLegend list={['operating', 'ended', 'construction', 'planned', 'cancelled']} rings={['construction', 'planned', 'cancelled']} />
+      </div>
+      {w > 0 && (
+        <React.Fragment>
+          <div className="smap-charts__pair">
+            <SmapChart title={`${late} of ${known} sites started in 2019 or later, and ${ahead} more plan to start by ${last}`}
+              note={`Sites in construction stand at their planned year. ${undated} of them have no current start year in our sources, and ${unknown} ended sites have no known year.`}>
+              <ul className="visually-hidden">{years.map(({ year, operating, ended, construction }) => <li key={year}>{year}: {smapMix([...operating, ...ended, ...construction]) || 'no sites'}</li>)}</ul>
+              <SmapTimeline years={years} now={now} w={half} />
+            </SmapChart>
+            <SmapChart title={`Five sites hold ${stored.share}% of the published stored CO₂`}
+              note={`Million tonnes, for the ${stored.rows.length} largest of ${stored.known} sites with an amount. The dates of the amounts differ.`}>
+              <ul className="smap-coins">{stored.rows.map(site => (
+                <li key={site.id}>
+                  <button type="button" data-site={site.id} onClick={() => onSelect(site.id, true)}>
+                    <b className={`is-${site.status}`} style={{ width: wide(site) * unit, height: wide(site) * unit, fontSize: Math.max(14, wide(site) * unit / 6.5) }}><i>{(site.storedTonnes / 1e6).toFixed(1)}</i></b><span>{site.name}</span>
+                  </button>
+                </li>
+              ))}</ul>
+            </SmapChart>
+          </div>
+          <div className={four ? 'smap-charts__pair' : undefined}>
+            <SmapChart title={`${permits} of ${planned} planned sites have a storage permit`}
+              note="The line shows the order of the steps. Each site is at the last step that our sources show. Some stopped plans are not in public lists, so their real number is probably higher.">
+              <SmapRoute stages={stages} w={four ? half : w} />
+            </SmapChart>
+            <SmapChart title={`${lead.country}: ${lead.sites.length} of ${countries.total} open sites and plans`}
+              note="Not a ranking of progress. Countries with open permit lists have more entries, and our sources are weaker for China and Russia.">
+              <SmapIslands d={dot} list={countries.rows.map(({ country, sites }) => ({ label: country, sites: ['operating', 'construction', 'planned'].flatMap(status => sites.filter(site => site.status === status)) }))} />
+            </SmapChart>
+          </div>
+        </React.Fragment>
+      )}
+      <SmapHome stores={stores} w={w} land={land} part={part} onNeedPart={onNeedPart} onSelect={onSelect} onPlace={onPlace} />
+      <p className="smap-charts__note">The charts do not include the projects that use CO₂ to produce more oil.</p>
+    </SmapDotArea>
+  );
+});
+
 // The names that the owners of the data ask for, with their licences.
 const SmapCredits = ({ credits }) => (
   <details className="smap-list">
@@ -1268,6 +1633,16 @@ const StorageMapPage = () => {
     setStop(-1);
     open(id, jump);
   };
+  // The charts stay the same while the map changes, so they get a function that does not change.
+  const selectRef = useRef(select);
+  selectRef.current = select;
+  const openFromChart = useCallback((id, jump) => selectRef.current(id, jump), []);
+  const showPlace = useCallback(box => {
+    setStop(-1);
+    setOtherId(null);
+    setGoTo({ box });
+    topRef.current.querySelector('.smap-stage').scrollIntoView({ behavior: smapReduced() ? 'auto' : 'smooth', block: window.innerWidth <= 960 ? 'start' : 'end' });
+  }, []);
   const compare = id => { setDialog(null); setStop(-1); setOtherId(id); setGoTo(null); showMap(); };
   const goToStop = index => {
     const [id] = tour[index];
@@ -1315,7 +1690,7 @@ const StorageMapPage = () => {
               <button key={id} type="button" aria-pressed={!off.has(id)} onClick={() => toggle(id)}><SmapKeyMark status={id} /><span>{label}</span>{data && <small>{smapCount(all, off, 'status', id)}</small>}</button>
             ))}
             <button type="button" className="smap-key__oil" aria-pressed={!off.has('oil')} onClick={() => toggle('oil')}><SmapKeyMark type="oil" /><span>Oil production</span>{data && <small>{smapCount(all, off, 'type', 'oil')}</small>}</button>
-            <a href="#smap-about"><SmapIcon name="info" size={17} />About the map</a>
+            <a href="#smap-charts"><SmapIcon name="bars" size={17} />Charts and notes</a>
           </div>
           <aside className="smap-detail" aria-label={other ? 'Comparison of two sites' : 'Selected site'}>
             <div className="smap-summary" aria-live="polite">
@@ -1344,6 +1719,7 @@ const StorageMapPage = () => {
           </aside>
         </div>
       </section>
+      {stores.length > 0 && <SmapCharts stores={stores} updated={data.updated} land={land} part={parts.europe} onNeedPart={needPart} onSelect={openFromChart} onPlace={showPlace} />}
       <section className="smap-notes" id="smap-about" aria-label="About the data">
         <h2>About the map</h2>
         <div className="smap-notes__text">

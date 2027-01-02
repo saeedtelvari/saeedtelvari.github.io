@@ -14,7 +14,7 @@ const names = ['smapY', 'smapLimit', 'smapViewFor', 'smapZoomAt', 'smapProject',
   'smapAmount', 'smapDate', 'smapDepth', 'smapYears', 'smapBaseScale', 'smapRadius', 'smapPlates', 'smapGrid',
   'smapDots', 'smapDepthY', 'smapDetail', 'smapShown', 'smapMix', 'smapSources',
   'smapGroups', 'smapGroupView', 'smapFind', 'smapPartsIn', 'smapRate', 'smapState', 'SMAP_PARTS', 'SMAP_STATUS', 'SMAP_TYPES', 'SMAP_STAGES',
-  'smapPlain', 'smapPairView', 'smapCount', 'smapFacts', 'SMAP_HIDDEN', 'SMAP_FIRST'];
+  'smapPlain', 'smapPairView', 'smapCount', 'smapFacts', 'smapStageRows', 'smapStartYears', 'smapStoredRows', 'smapCountryRows', 'smapHome', 'smapPack', 'smapPackRadius', 'SMAP_HIDDEN', 'SMAP_FIRST'];
 const lib = new Function(`${block}\nreturn { ${names.join(', ')} };`)();
 const pick = id => data.sites.find(site => site.id === id);
 // The size of the map on a small laptop, on a large screen and on a phone.
@@ -278,6 +278,43 @@ test('the page and the checker know the same status, rock types and stages', () 
   });
 });
 
+test('the charts count each storage site one time, and no oil project', () => {
+  const stores = data.sites.filter(site => site.type !== 'oil');
+  const sum = list => list.reduce((total, item) => total + item, 0);
+  assert.equal(sum(lib.smapStageRows(stores).map(row => row.count)), stores.length);
+  const now = Number(data.updated.slice(0, 4));
+  const { years, last, ahead, undated, known, unknown } = lib.smapStartYears(stores, now);
+  assert.equal(sum(years.filter(item => item.year <= now).map(item => item.operating.length + item.ended.length)), known, 'no site started after the last update');
+  assert.equal(sum(years.map(item => item.construction.length)), ahead);
+  assert.equal(ahead + undated, stores.filter(site => site.status === 'construction').length);
+  assert.equal(years[years.length - 1].year, last);
+  assert.equal(known + unknown, stores.filter(site => ['operating', 'ended'].includes(site.status)).length);
+  const stored = lib.smapStoredRows(stores, 8);
+  assert.equal(stored.rows.length, 8);
+  stored.rows.forEach((site, k) => assert.ok(site.storedTo && (!k || site.storedTonnes <= stored.rows[k - 1].storedTonnes), site.id));
+  assert.ok(stored.share > 0 && stored.share <= 100);
+  const all = lib.smapCountryRows(stores, 999);
+  assert.equal(sum(all.rows.map(row => row.sites.length)), all.total);
+  // The note below the chart names these countries, so they must stay in the data.
+  ['China', 'Russia'].forEach(country => assert.ok(all.rows.some(row => row.country === country)));
+  const small = [{ status: 'ended', since: '2004-05', storedTonnes: 1 }, { status: 'operating', since: 2006, storedTonnes: 3 }, { status: 'ended', until: 2018 }, { status: 'construction', expected: 2009 }, { status: 'construction' }];
+  const few = lib.smapStartYears(small, 2007);
+  assert.deepEqual(few.years.map(item => [item.year, item.operating.length, item.ended.length]), [[2004, 0, 1], [2005, 0, 0], [2006, 1, 0], [2007, 0, 0], [2008, 0, 0], [2009, 0, 0]]);
+  assert.deepEqual([few.known, few.unknown, few.ahead, few.undated, few.last], [2, 1, 1, 1, 2009]);
+});
+
+test('the UK part counts each UK site one time, by rock', () => {
+  const stores = data.sites.filter(site => site.type !== 'oil');
+  const { list, rows, room, known, fields } = lib.smapHome(stores, 'United Kingdom', 10);
+  assert.ok(list.length > 20 && known >= room.length && room.length === 10);
+  assert.equal(rows.reduce((sum, row) => sum + row.count, 0), list.length);
+  assert.ok(rows.some(row => row.status === 'operating'), 'the row In operation stays, also without a site');
+  // The colours of this part have only these two kinds of rock.
+  list.forEach(site => assert.ok(['field', 'saline'].includes(site.type), site.id));
+  room.forEach(site => assert.ok(!['ended', 'cancelled'].includes(site.status), site.id));
+  assert.ok(fields > 0 && fields <= 100);
+});
+
 test('no text of the map shows a date as a number with a line', () => {
   data.sites.forEach(site => {
     const text = [lib.smapState(site), ...lib.smapFacts(site).flat()].join(' ');
@@ -293,6 +330,18 @@ test('the styles of the map change only the map page', () => {
   // Each class in the styles is in the page, so no old rule stays.
   const used = page + read('App.jsx') + read('Header.jsx') + read('Footer.jsx') + read('Primitives.jsx');
   new Set([...sheet.matchAll(/\.(smap[\w-]*)/g)].map(match => match[1])).forEach(name => assert.ok(used.includes(name), name + ' is not in the page'));
+});
+
+test('the dots of a group do not touch, and they stay in the group', () => {
+  assert.equal(lib.smapPack(0, 10).length, 0);
+  [1, 4, 25, 225].forEach(n => {
+    const list = lib.smapPack(n, 10);
+    assert.equal(list.length, n);
+    list.forEach(([x, y], k) => {
+      assert.ok(Math.hypot(x, y) + 5 <= lib.smapPackRadius(n, 10) + 2, `${n}: dot ${k} is out of the group`);
+      list.slice(0, k).forEach(([a, b]) => assert.ok(Math.hypot(x - a, y - b) >= 9.5, `${n}: dot ${k} is on a different dot`));
+    });
+  });
 });
 
 test('the page asks for the pictures of the mountains one time, and they are small', () => {
