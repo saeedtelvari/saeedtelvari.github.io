@@ -152,6 +152,16 @@ const SITE_PROJECTS = [
       alt: 'World map with marks for CO₂ storage sites, and a drawing of the rock layers with one well.' },
   },
   {
+    id: 'open-data',
+    title: 'Open data for CO₂ storage models',
+    body: 'A finder for public datasets that suit CO₂ storage models. It filters by grid, maps, wells, seismic, injection history and lab data, and shows the size and the licence of each one.',
+    links: [
+      { label: 'Open the finder', href: './open-data.html' },
+    ],
+    image: { src: './assets/project-open-data.webp', width: 640, height: 360,
+      alt: 'Four rock cores of different lengths in a steel tray. Each core stands for one public dataset.' },
+  },
+  {
     id: 'fault-detection',
     title: '3D fault detection for MRST',
     body: 'Extended a 2D tool to 3D. It finds fault faces with signed distance fields on Cartesian and unstructured grids, and members of the MuPhi group use it.',
